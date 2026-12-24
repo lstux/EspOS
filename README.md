@@ -48,7 +48,6 @@ Il faut Python et `pip install esptool`. Remplace `PORT` par le port série (`CO
 | `http://ADRESSE_IP/` dans un navigateur | demande le compte `admin` et le mot de passe (`passwd` le réaffiche) |
 | `hello un deux` | « Hello from… », puis retour au shell |
 | `app run /sd/bin/hello.bin` | copie l'image, redémarre sur l'app ; un reset ramène à EspOS |
-
 | l'écran | le menu d'accueil s'affiche, avec des couleurs normales (fond noir, sélection verte) |
 | les 3 boutons | gauche et droite déplacent la sélection, celui du milieu valide, et revient en arrière s'il reste appuyé |
 | `keys`, avec une face branchée | « Face keyboard » pour le clavier et la calculatrice, « Face gamepad » pour le gamepad |
@@ -120,4 +119,4 @@ Un module n'est pas isolé : s'il plante, la carte redémarre.
 
 ## Licences
 
-Code tiers inclus, avec ses licences : commandes de BreezyBox (MIT, `components/eos_shell/breezybox`), et `elf_loader`, `cmake_utilities`, `littlefs` et `lvgl` (MIT) dans `third_party`. La séquence de démarrage de l'écran vient de M5GFX (FreeBSD). Les polices sont Montserrat (OFL) et DejaVu Sans Mono (`components/eos_ui/fonts`). EspOS lui-même est sous GPL v3 (`LICENSE`).
+Code tiers inclus, avec ses licences : commandes de BreezyBox (MIT, `components/eos_shell/breezybox`), et `elf_loader`, `cmake_utilities`, `littlefs` et `lvgl` (MIT) dans `third_party`. La séquence de démarrage de l'écran vient de M5GFX (FreeBSD). Les polices sont Montserrat (OFL) et DejaVu Sans Mono (`components/eos_display/fonts`). EspOS lui-même est sous GPL v3 (`LICENSE`).
