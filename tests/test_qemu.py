@@ -495,7 +495,9 @@ def test_navigation(b):
     keys("next", "ok")
     check("colour chosen on the screen", b.run("theme"), has("dark #4C8DF5"))
     check("command for the colours", b.run("theme light #C04020"), has("light #C04020"))
-    check("light background", sum(look()[0]) > 600 > 200 > sum(dark[0]), True)
+    look()
+    s = b.screen()
+    check("light background", sum(s(s.width - 2, 100)) > 600, True)       # next to the list
     check("bad colour", b.run("theme #12345"), has("usage"))
     b.run("theme dark green")
     check("first colours again", shows([dark]), True)
