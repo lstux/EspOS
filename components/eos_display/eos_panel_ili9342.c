@@ -21,6 +21,7 @@
 static const char *TAG = "eos_panel";
 static esp_lcd_panel_io_handle_t s_io;
 static SemaphoreHandle_t s_sent;
+static bool s_sending;
 
 typedef struct { uint8_t command, size; uint8_t data[15]; } step_t;
 
@@ -63,17 +64,33 @@ static bool on_sent(esp_lcd_panel_io_handle_t io, esp_lcd_panel_io_event_data_t 
 }
 
 /* Lets other tasks run during the transfer. A transfer that never ends must not freeze the interface. */
-static void wait_sent(lv_display_t *display) { xSemaphoreTake(s_sent, pdMS_TO_TICKS(200)); }
+static void wait_sent(void)
+{
+    if (s_sending) xSemaphoreTake(s_sent, pdMS_TO_TICKS(200));
+    s_sending = false;
+}
 
-static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
+/* The pixels must stay in place until wait_sent() */
+static void start_sending(const lv_area_t *area, const uint8_t *pixels)
 {
     const uint8_t columns[] = { area->x1 >> 8, area->x1, area->x2 >> 8, area->x2 };
     const uint8_t rows[] = { area->y1 >> 8, area->y1, area->y2 >> 8, area->y2 };
+    wait_sent();
     xSemaphoreTake(s_sent, 0);
     esp_err_t err = esp_lcd_panel_io_tx_param(s_io, LCD_CMD_CASET, columns, sizeof(columns));
     if (err == ESP_OK) err = esp_lcd_panel_io_tx_param(s_io, LCD_CMD_RASET, rows, sizeof(rows));
     if (err == ESP_OK) err = esp_lcd_panel_io_tx_color(s_io, LCD_CMD_RAMWR, pixels, lv_area_get_size(area) * 2);
-    if (err != ESP_OK) xSemaphoreGive(s_sent);
+    s_sending = err == ESP_OK;
+}
+
+static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels) { start_sending(area, pixels); }
+
+static void wait_flush(lv_display_t *display) { wait_sent(); }
+
+static void write_pixels(const lv_area_t *area, const uint8_t *pixels)
+{
+    start_sending(area, pixels);
+    wait_sent();
 }
 
 esp_err_t eos_panel_ili9342_init(lv_display_t *display)
@@ -105,6 +122,9 @@ esp_err_t eos_panel_ili9342_init(lv_display_t *display)
 
     lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565_SWAPPED);
     lv_display_set_flush_cb(display, flush);
-    lv_display_set_flush_wait_cb(display, wait_sent);
+    lv_display_set_flush_wait_cb(display, wait_flush);
+    eos_panel_write = write_pixels;
+    eos_panel_wait = wait_sent;
+    eos_panel_swapped = true;
     return ESP_OK;
 }

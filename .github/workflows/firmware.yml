@@ -35,6 +35,7 @@ jobs:
           tools/build.sh os ${{ matrix.board }}
           tools/build.sh elf ${{ matrix.board }} apps/hello
           tools/build.sh elf ${{ matrix.board }} apps/keys
+          tools/build.sh elf ${{ matrix.board }} apps/snake
           tools/build.sh standalone ${{ matrix.board }} apps/hello
       - name: Prépare les fichiers à flasher
         run: |
@@ -58,7 +59,10 @@ jobs:
           tools/build.sh os qemu
           tools/build.sh elf m5stack_core apps/hello
           tools/build.sh elf m5stack_core apps/keys
+          tools/build.sh elf m5stack_core apps/snake
+          tools/build.sh elf m5stack_core tests/drawing
           tools/build.sh standalone qemu apps/hello
+          tools/build.sh standalone qemu apps/snake
       - name: Tests dans l'émulateur ESP32
         run: |
           . "$IDF_PATH/export.sh" > /dev/null

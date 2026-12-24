@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Runs EspOS in Espressif's ESP32 emulator and checks milestone 1.
+"""Runs EspOS in Espressif's ESP32 emulator and checks its functions.
 
 Needs qemu-system-xtensa, mkfs.fat and mtools, and these builds:
     tools/build.sh os qemu
-    tools/build.sh elf m5stack_core apps/hello
-    tools/build.sh standalone qemu apps/hello
+    tools/build.sh elf m5stack_core apps/hello          (also apps/keys, apps/snake and tests/drawing)
+    tools/build.sh standalone qemu apps/hello           (also apps/snake)
 """
 import base64
 import json
@@ -61,6 +61,8 @@ class Board:
         subprocess.run(["mmd", "-i", str(self.sd), "::bin"], check=True)
         for source, name in ((BUILD / "m5stack_core/elf-hello/hello.app.elf", "hello.elf"),
                              (BUILD / "m5stack_core/elf-keys/keys.app.elf", "keys.elf"),
+                             (BUILD / "m5stack_core/elf-drawing/drawing.app.elf", "drawing.elf"),
+                             (BUILD / "m5stack_core/elf-snake/snake.app.elf", "snake.elf"),
                              (BUILD / "qemu/standalone-hello/hello.bin", "hello.bin"), (broken, "broken.bin"), (junk, "junk.elf")):
             subprocess.run(["mcopy", "-i", str(self.sd), str(source), f"::bin/{name}"], check=True)
 
@@ -69,7 +71,7 @@ class Board:
                 "-drive", f"file={self.flash},if=mtd,format=raw",
                 "-nic", f"user,id=net,model=open_eth,hostfwd=tcp:127.0.0.1:{self.web}-:80",
                 "-object", f"filter-dump,id=dump,netdev=net,file={self.traffic}",
-                "-serial", "stdio", "-monitor", "none", "-global", "driver=timer.esp32.timg,property=wdt_disable,value=true"]
+                "-serial", "stdio", "-monitor", f"unix:{self.dir / 'monitor'},server,nowait", "-global", "driver=timer.esp32.timg,property=wdt_disable,value=true"]
         if sd:
             args += ["-drive", f"file={self.sd},if=sd,format=raw"]
         self.log, self.pos = "", 0
@@ -110,6 +112,22 @@ class Board:
         output = self.expect(r"(?:^|\n)?/\S* \$ ", timeout)[1]
         # Printed when the shell on the screen isn't done yet: files are slow in the emulator
         return output.replace("waiting for the command of the other shell...\n", "").strip()
+
+    def screen(self):
+        """The display's content, as a function: (x, y) -> (red, green, blue)"""
+        path = self.dir / "screen.ppm"
+        path.unlink(missing_ok=True)
+        with socket.socket(socket.AF_UNIX) as monitor:
+            monitor.connect(str(self.dir / "monitor"))
+            monitor.sendall(f"screendump {path}\n".encode())
+            end = time.time() + 10
+            while not path.exists() or path.stat().st_size < 320 * 240 * 3:
+                if time.time() > end:
+                    raise AssertionError("no image of the screen")
+                time.sleep(0.05)
+        header, size, _, pixels = path.read_bytes().split(b"\n", 3)
+        width = int(size.split()[0])
+        return lambda x, y: tuple(pixels[(y * width + x) * 3:(y * width + x) * 3 + 3])
 
     def boot(self):
         self.expect(r"Type 'help'.*?\$ ", 40)
@@ -338,7 +356,10 @@ def test_network_name_and_time(b):
           ("", "salon-2 (http://salon-2.local)", True))
     check("name: bad ones", (b.run("hostname -x"), b.run("hostname a.b"), settings(hostname="é"), settings(hostname="a" * 33), get()["hostname"]),
           lambda t: "usage" in t[0] and "usage" in t[1] and t[2:] == (400, 400, "salon-2"))
-    check("time: unknown", get(), lambda s: s["time"] == "" and not s["synced"])
+    # With Internet access, the board may already have the real time
+    check("time: the default server", get()["ntp"], "pool.ntp.org")
+    b.run("ntp off")
+    check("time: not synchronised", (get()["ntp"], get()["synced"]), ("", False))
     b.run('timezone UTC0')
     b.run('date "2026-07-01 12:00:00"')
     check("time: zone", (b.run("timezone CET-1CEST,M3.5.0,M10.5.0/3"), b.run("date")), lambda t: t[1].startswith("2026-07-01 14:00"))
@@ -361,7 +382,7 @@ def free_ram(b):
 def test_elf(b):
     check("list", b.run("app list"), has("module      /sd/bin/hello.elf", "standalone  /sd/bin/hello.bin"))
     check("run by name, with arguments", b.run('hello one "two three"'),
-          has("Hello from hello, on ESP32 emulator with EspOS 0.2.0", "argument 1: one", "argument 2: two three"))
+          has("Hello from hello, on ESP32 emulator with EspOS 0.3.0", "argument 1: one", "argument 2: two three"))
     check("run by path, into a file", (b.run("app run /sd/bin/hello.elf > /data/out"), b.run("cat /data/out")), lambda t: "Hello from" in t[1])
     b.run("rm /data/out")
     check("a file that isn't an app", b.run("junk"), has("cannot be loaded"))
@@ -407,6 +428,39 @@ def test_screen(b):
     keys("start")
 
 
+def test_drawing(b):
+    red, green, blue, white, black = (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255), (0, 0, 0)
+    before = b.screen()
+    b.run("keys send start ok")     # Home > Terminal
+    time.sleep(1.5)
+    b.run('keys send "drawing > /data/s.txt" enter')
+    time.sleep(3)
+    s = b.screen()
+    check("fill, cut at the edges", [s(0, 0), s(9, 9), s(10, 9), s(9, 10), s(319, 239)], [red, red, blue, blue, blue])
+    check("rectangle", [s(20, 20), s(69, 49), s(21, 21), s(70, 49), s(20, 50)], [green, green, blue, blue, blue])
+    check("lines", [s(100, 20), s(130, 35), s(160, 50), s(160, 60), s(155, 80), s(150, 100)], [green] * 3 + [red] * 3)
+    check("circle", [s(200, 60), s(260, 60), s(230, 30), s(230, 90), s(210, 60), s(230, 60), s(245, 60), s(247, 60)],
+          [white] * 4 + [blue, red, red, blue])
+    check("image", [s(40, 100), s(43, 103), s(44, 100), s(47, 103), s(48, 100), s(316, 100), s(319, 103), s(319, 104)],
+          [red, red, green, green, blue, red, red, blue])
+    accent = [s(x, y) for x in range(20, 40) for y in range(130, 141)]
+    check("big text with its accent", (black in accent, white in accent), (True, True))
+    check("text cut at the edge", white in [s(x, y) for x in range(290, 320) for y in range(200, 213)], True)
+    b.run("keys send x")
+    time.sleep(2)
+    s = b.screen()
+    check("the interface comes back", [s(x, 5) for x in (2, 160)], [before(x, 5) for x in (2, 160)])
+    width = re.search(r"text (\d+) (\d+)", b.run("cat /data/s.txt"))
+    check("width of a text", width and width[1] == width[2] and int(width[1]) > 80, True)
+
+    b.run('keys send "snake > /data/s.txt" enter')
+    time.sleep(6)                   # runs into the right wall
+    b.run("keys send back")
+    time.sleep(1.5)
+    check("snake ends", b.run("cat /data/s.txt"), has("Best score:"))
+    b.run("keys send start")
+
+
 def test_standalone(b):
     check("a damaged image is refused", b.run("app run /sd/bin/broken.bin", 60), has("app: /sd/bin/broken.bin"))
     for attempt in ("first start", "second start, no copy"):
@@ -436,6 +490,7 @@ def main():
             b.run(f"passwd {PASSWORD}")
             test_files(b)
             test_screen(b)
+            test_drawing(b)
             test_web(b)
             test_web_files(b)
             test_web_apps(b)
@@ -458,6 +513,14 @@ def main():
             try:
                 standalone.expect(r"Hello from hello, .*finished with code 0", 40)
                 check("standalone image flashed on its own", True, True)
+            finally:
+                standalone.stop()
+            standalone.make_flash(BUILD / "qemu/standalone-snake")
+            standalone.start(sd=False)
+            try:
+                time.sleep(8)
+                s = standalone.screen()
+                check("standalone app that draws", [s(0, 0), s(2, 100)], [(16, 20, 16), (57, 77, 74)])
             finally:
                 standalone.stop()
         except AssertionError as e:

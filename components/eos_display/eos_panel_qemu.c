@@ -23,7 +23,7 @@ typedef volatile struct {
 #define SCREEN ((screen_t *)0x21000000)
 #define FRAME_BUFFER ((uint8_t *)0x20000000)
 
-static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
+static void write_pixels(const lv_area_t *area, const uint8_t *pixels)
 {
     const int stride = eos_board()->display.width * 2;
     const int length = lv_area_get_width(area) * 2;
@@ -31,6 +31,13 @@ static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
         memcpy(FRAME_BUFFER + y * stride + area->x1 * 2, pixels, length);
     }
     SCREEN->update = 1;
+}
+
+static void no_wait(void) {}
+
+static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
+{
+    write_pixels(area, pixels);
     lv_display_flush_ready(display);
 }
 
@@ -42,6 +49,9 @@ esp_err_t eos_panel_qemu_init(lv_display_t *display)
     SCREEN->update_from = 0;
     SCREEN->update_to = size;
     SCREEN->update_content = (uint32_t)FRAME_BUFFER;
+    eos_panel_write = write_pixels;
+    eos_panel_wait = no_wait;
+    eos_panel_swapped = false;
     lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
     lv_display_set_flush_cb(display, flush);
     return ESP_OK;
