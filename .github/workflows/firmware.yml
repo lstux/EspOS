@@ -68,7 +68,7 @@ jobs:
       - name: Tests dans l'émulateur ESP32
         run: |
           . "$IDF_PATH/export.sh" > /dev/null
-          python tests/test_qemu.py
+          SLOW=2 python tests/test_qemu.py
 
   site:
     needs: build

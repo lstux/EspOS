@@ -8,6 +8,7 @@ Needs qemu-system-xtensa, mkfs.fat and mtools, and these builds:
 """
 import base64
 import json
+import os
 import re
 import shutil
 import socket
@@ -152,6 +153,11 @@ class Board:
                 return response.status, data if raw else data.decode()
         except urllib.error.HTTPError as e:
             return e.code, e.read().decode()
+
+
+def pause(seconds):
+    """Lets the board act. SLOW=2 in the environment doubles it, for a slower machine."""
+    time.sleep(seconds * float(os.environ.get("SLOW", 1)))
 
 
 def check(name, got, wanted):
@@ -404,7 +410,7 @@ def test_screen(b):
     """Uses the interface with simulated keys, and looks at what it did through the USB shell."""
     def keys(*args, wait=0.8):
         b.run("keys send " + " ".join(args))
-        time.sleep(wait)
+        pause(wait)
 
     check("keys status", b.run("keys"), has("Face    none", "Layout  qwerty"))
     keys("ok", wait=1.5)        # Home > Terminal
@@ -440,7 +446,7 @@ def test_navigation(b):
     """Back, home and recent apps, on whatever size of display"""
     def keys(*args, wait=1):
         b.run("keys send " + " ".join(args))
-        time.sleep(wait)
+        pause(wait)
 
     def look():
         """The right half, once it no longer changes: a large display has the free memory on the left."""
@@ -451,21 +457,28 @@ def test_navigation(b):
             if now == last:
                 break
             last = now
-            time.sleep(0.6)
+            pause(0.6)
         return now
+
+    def shows(wanted, same=True):
+        """The keys can take a while to act on a busy machine"""
+        for _ in range(6):
+            if (look() in wanted) == same:
+                return True
+        return False
 
     b.run("rm /data/n.txt")
     keys("start")
     home = look()
     keys("next", "ok")
+    check("another screen", shows([home], same=False), True)
     apps = look()
-    check("another screen", apps != home, True)
     keys("select")
-    check("recent apps", look() not in (home, apps), True)
+    check("recent apps", shows([home, apps], same=False), True)
     keys("back")
-    check("back to the screen below", look() == apps, True)
+    check("back to the screen below", shows([apps]), True)
     keys("start")
-    check("home", look() == home, True)
+    check("home", shows([home]), True)
     keys("next", "ok", "ok", wait=3)                    # the first app
     keys("start", "select", "ok", wait=3)               # the last one again
     keys('"echo typed > /data/n.txt"', "enter")
@@ -485,17 +498,17 @@ def test_navigation(b):
     check("light background", sum(look()[0]) > 600 > 200 > sum(dark[0]), True)
     check("bad colour", b.run("theme #12345"), has("usage"))
     b.run("theme dark green")
-    check("first colours again", look() == dark, True)
+    check("first colours again", shows([dark]), True)
     keys("start")
 
 
 def test_drawing(b):
     red, green, blue, white, black = (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255), (0, 0, 0)
     b.run("keys send start ok")     # Home > Terminal
-    time.sleep(1.5)
+    pause(1.5)
     before = b.screen()
     b.run('keys send "drawing > /data/s.txt" enter')
-    time.sleep(3)
+    pause(3)
     s = b.screen()
     check("fill, cut at the edges", [s(0, 0), s(9, 9), s(10, 9), s(9, 10), s(319, 239)], [red, red, blue, blue, blue])
     check("rectangle", [s(20, 20), s(69, 49), s(21, 21), s(70, 49), s(20, 50)], [green, green, blue, blue, blue])
@@ -508,16 +521,16 @@ def test_drawing(b):
     check("big text with its accent", (black in accent, white in accent), (True, True))
     check("text cut at the edge", white in [s(x, y) for x in range(290, 320) for y in range(200, 213)], True)
     b.run("keys send x")
-    time.sleep(2)
+    pause(2)
     s = b.screen()
     check("the interface comes back", [s(x, y) for x in range(320) for y in (5, 228)] == [before(x, y) for x in range(320) for y in (5, 228)], True)
     width = re.search(r"text (\d+) (\d+)", b.run("cat /data/s.txt"))
     check("width of a text", width and width[1] == width[2] and int(width[1]) > 80, True)
 
     b.run('keys send "snake > /data/s.txt" enter')
-    time.sleep(6)                   # runs into the right wall
+    pause(6)                        # runs into the right wall
     b.run("keys send back")
-    time.sleep(1.5)
+    pause(1.5)
     check("snake ends", b.run("cat /data/s.txt"), has("Best score:"))
     b.run("keys send start")
 
