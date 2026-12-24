@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EspOS</title>
+<style>
+:root { color-scheme: light dark; --line: #8884; --accent: #0a7d5a; }
+body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+h1 { font-size: 1.4rem; margin: 0 0 1rem; }
+h2 { font-size: 1.1rem; margin: 2rem 0 .5rem; }
+dl { display: grid; grid-template-columns: 9rem 1fr; margin: 0; }
+dt, dd { margin: 0; padding: .3rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+dt { opacity: .7; }
+label { display: block; margin: .8rem 0 .2rem; }
+input, button { font: inherit; padding: .5rem .7rem; border-radius: 6px; border: 1px solid var(--line); box-sizing: border-box; }
+input { width: 100%; }
+button { cursor: pointer; }
+button.main { background: var(--accent); color: #fff; border: 0; margin-top: 1rem; }
+#networks button { display: flex; justify-content: space-between; width: 100%; margin: .3rem 0; background: none; color: inherit; text-align: left; }
+#message { min-height: 1.5em; }
+</style>
+</head>
+<body>
+<h1>EspOS</h1>
+<h2>WiFi</h2>
+<dl id="wifi"></dl>
+<p><button id="scan">Chercher les réseaux</button></p>
+<div id="networks"></div>
+<form id="form">
+  <label for="ssid">Nom du réseau</label>
+  <input id="ssid" maxlength="32" required autocomplete="off">
+  <label for="password">Mot de passe du réseau</label>
+  <input id="password" type="password" maxlength="64" autocomplete="off">
+  <button class="main">Se connecter</button>
+</form>
+<p id="message" role="status"></p>
+<h2>Carte</h2>
+<dl id="info"></dl>
+<script>
+const $ = id => document.getElementById(id);
+const say = text => { $('message').textContent = text; };
+const size = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.round(n / 1024) + ' Ko';
+
+// Always textContent: network names come from strangers
+function rows(list, entries) {
+  list.replaceChildren(...entries.flatMap(([name, value]) => {
+    const dt = document.createElement('dt'), dd = document.createElement('dd');
+    dt.textContent = name;
+    dd.textContent = value;
+    return [dt, dd];
+  }));
+}
+async function api(path, options) {
+  const response = await fetch(path, options);
+  if (!response.ok) throw new Error(response.status);
+  return response.json();
+}
+async function showWifi() {
+  const w = await api('/api/wifi');
+  const states = { off: 'arrêté', idle: 'aucun réseau enregistré', connecting: 'connexion en cours…', connected: 'connecté' };
+  const entries = [['État', states[w.state]]];
+  if (w.ssid) entries.push(['Réseau', w.ssid]);
+  if (w.ip) entries.push(['Adresse', w.ip]);
+  if (w.state === 'connected') entries.push(['Signal', w.rssi + ' dBm']);
+  if (w.last_error) entries.push(['Dernier échec', 'code ' + w.last_error]);
+  if (w.ap) entries.push(["Point d'accès", w.ap]);
+  rows($('wifi'), entries);
+}
+async function showInfo() {
+  const i = await api('/api/info');
+  rows($('info'), [
+    ['Version', i.version], ['Carte', i.board], ['Puce', `${i.chip}, ${i.cores} cœurs`], ['Flash', size(i.flash)],
+    ['RAM libre', `${size(i.ram_free)} (minimum ${size(i.ram_min_free)})`],
+    ["Code d'app", `${size(i.exec_largest)} au plus`],
+    ...i.disks.map(d => [d.path, `${size(d.used)} utilisés sur ${size(d.total)}`]),
+    ['Allumée depuis', Math.floor(i.uptime / 60) + ' min'],
+  ]);
+}
+async function refresh() {
+  try { await showWifi(); await showInfo(); } catch { /* the next try may work: the network can change */ }
+  setTimeout(refresh, 5000);
+}
+$('scan').onclick = async () => {
+  $('scan').disabled = true;
+  say('Recherche…');
+  try {
+    const list = (await api('/api/wifi/scan')).filter(n => n.ssid);
+    $('networks').replaceChildren(...list.map(n => {
+      const button = document.createElement('button'), name = document.createElement('span'), signal = document.createElement('span');
+      name.textContent = n.ssid + (n.secured ? '' : ' (ouvert)');
+      signal.textContent = n.rssi + ' dBm';
+      button.append(name, signal);
+      button.onclick = () => { $('ssid').value = n.ssid; $('password').focus(); };
+      return button;
+    }));
+    say(list.length ? '' : 'Aucun réseau trouvé.');
+  } catch { say('La recherche a échoué. Réessaie dans quelques secondes.'); }
+  $('scan').disabled = false;
+};
+$('form').onsubmit = async event => {
+  event.preventDefault();
+  try {
+    await api('/api/wifi', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ssid: $('ssid').value, password: $('password').value }),
+    });
+    $('password').value = '';
+    say("Enregistré. La carte se connecte : son adresse s'affiche ci-dessus et sur la console.");
+  } catch { say('Refusé : le mot de passe doit avoir 8 à 64 caractères, ou être vide pour un réseau ouvert.'); }
+};
+refresh();
+</script>
+</body>
+</html>

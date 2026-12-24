@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""Runs EspOS in Espressif's ESP32 emulator and checks milestone 1.
+
+Needs qemu-system-xtensa, mkfs.fat and mtools, and these builds:
+    tools/build.sh os qemu
+    tools/build.sh elf m5stack_core apps/hello
+    tools/build.sh standalone qemu apps/hello
+"""
+import base64
+import json
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BUILD = ROOT / "build"
+PASSWORD = "test-password"
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class Board:
+    def __init__(self, workdir):
+        self.dir = Path(workdir)
+        self.flash = self.dir / "flash.bin"
+        self.sd = self.dir / "sd.img"
+        self.web = free_port()
+        self.log = ""
+        self.pos = 0
+        self.process = None
+
+    def make_flash(self, build):
+        subprocess.run([sys.executable, "-m", "esptool", "--chip", "esp32", "merge_bin", "--fill-flash-size", "16MB",
+                        "-o", str(self.flash), "@flash_args"], cwd=build, check=True, capture_output=True)
+
+    def make_sd(self):
+        with open(self.sd, "wb") as f:
+            f.truncate(64 * 1024 * 1024)
+        subprocess.run(["mkfs.fat", "-F", "32", str(self.sd)], check=True, capture_output=True)
+        broken = self.dir / "broken.bin"
+        image = (BUILD / "qemu/standalone-hello/hello.bin").read_bytes()
+        broken.write_bytes(image[:100000] + bytes([image[100000] ^ 1]) + image[100001:])
+        junk = self.dir / "junk.elf"
+        junk.write_bytes(b"\x7fELF" + b"junk" * 100)
+        subprocess.run(["mmd", "-i", str(self.sd), "::bin"], check=True)
+        for source, name in ((BUILD / "m5stack_core/elf-hello/hello.app.elf", "hello.elf"),
+                             (BUILD / "qemu/standalone-hello/hello.bin", "hello.bin"), (broken, "broken.bin"), (junk, "junk.elf")):
+            subprocess.run(["mcopy", "-i", str(self.sd), str(source), f"::bin/{name}"], check=True)
+
+    def start(self, sd=True):
+        args = ["qemu-system-xtensa", "-nographic", "-machine", "esp32", "-m", "4M",
+                "-drive", f"file={self.flash},if=mtd,format=raw",
+                "-nic", f"user,model=open_eth,hostfwd=tcp:127.0.0.1:{self.web}-:80",
+                "-serial", "stdio", "-monitor", "none", "-global", "driver=timer.esp32.timg,property=wdt_disable,value=true"]
+        if sd:
+            args += ["-drive", f"file={self.sd},if=sd,format=raw"]
+        self.log, self.pos = "", 0
+        self.process = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        import os
+        os.set_blocking(self.process.stdout.fileno(), False)
+
+    def stop(self):
+        if self.process:
+            self.process.kill()
+            self.process.wait()
+
+    def expect(self, pattern, timeout=20):
+        end = time.time() + timeout
+        while True:
+            chunk = self.process.stdout.read()
+            if chunk:
+                self.log += chunk.decode("utf-8", "replace").replace("\r\n", "\n")
+            match = re.compile(pattern, re.S).search(self.log, self.pos)
+            if match:
+                before = self.log[self.pos:match.start()]
+                self.pos = match.end()
+                return match, before
+            if time.time() > end or self.process.poll() is not None:
+                raise AssertionError(f"no {pattern!r} in:\n{self.log[self.pos:][-1500:]}")
+            time.sleep(0.02)
+
+    def send(self, line):
+        self.process.stdin.write(line.encode() + b"\r")
+        self.process.stdin.flush()
+
+    def run(self, line, timeout=60):   # deleting directories takes seconds in the emulator
+        """Runs a command and returns what it printed."""
+        self.send(line)
+        self.expect(re.escape(line) + r"\s*?\n", timeout)
+        return self.expect(r"(?:^|\n)?/\S* \$ ", timeout)[1].strip()
+
+    def boot(self):
+        self.expect(r"Type 'help'.*?\$ ", 40)
+
+    def http(self, path, body=None, password=PASSWORD, content_type="application/json"):
+        request = urllib.request.Request(f"http://127.0.0.1:{self.web}{path}", data=body)
+        if body is not None:
+            request.add_header("Content-Type", content_type)
+        if password:
+            request.add_header("Authorization", "Basic " + base64.b64encode(f"admin:{password}".encode()).decode())
+        try:
+            with urllib.request.urlopen(request, timeout=10) as response:
+                return response.status, response.read().decode()
+        except urllib.error.HTTPError as e:
+            return e.code, e.read().decode()
+
+
+def check(name, got, wanted):
+    ok = wanted(got) if callable(wanted) else got == wanted
+    print(f"{'ok  ' if ok else 'FAIL'}  {name}" + ("" if ok else f"\n      got: {got!r}"), flush=True)
+    check.failed += not ok
+
+
+check.failed = 0
+has = lambda *parts: lambda text: all(p in text for p in parts)
+
+
+def test_files(b):
+    check("cwd at start", b.run("pwd"), "/data")
+    check("/ lists the mounts", b.run("ls /"), lambda t: t.split() == ["data", "<DIR>", "sd", "<DIR>"])
+    b.run("rm -rf /data/t")
+    check("mkdir and cd", (b.run("mkdir t"), b.run("cd t"), b.run("pwd")), ("", "", "/data/t"))
+    check("nested mkdir -p, cd with ..", (b.run("mkdir -p a/b/c"), b.run("cd a/b/c/../../../a"), b.run("pwd")), ("", "", "/data/t/a"))
+    check("cd ..", (b.run("cd .."), b.run("pwd")), ("", "/data/t"))
+    check("cd to a missing directory", b.run("cd nope"), has("no such directory"))
+    check("redirection and cat", (b.run("echo one > f.txt"), b.run("echo two >> f.txt"), b.run("cat f.txt")), ("", "", "one\ntwo"))
+    check("quoted > is text", b.run('echo "a > b | c"'), "a > b | c")
+    check("three-stage pipe", b.run("cat f.txt | cat | wc -l"), "2")
+    check("input redirection", b.run("cat < f.txt"), "one\ntwo")
+    check("cp and mv", (b.run("cp f.txt g.txt"), b.run("mv g.txt a/h.txt"), b.run("cat a/h.txt")), ("", "", "one\ntwo"))
+    check("copy to the SD card and back", (b.run("cp f.txt /sd/f.txt"), b.run("mv /sd/f.txt back.txt"), b.run("cat back.txt")), ("", "", "one\ntwo"))
+    check("mv removed the source", b.run("ls /sd"), lambda t: "f.txt" not in t)
+    check("rm keeps directories", b.run("rm a"), has("Is a directory"))
+    check("mount points can't be removed", (b.run("mv /sd /data/x"), b.run("ls /")), lambda t: "cannot" in t[0] and "sd" in t[1])
+    check("rm -r", (b.run("cd /data"), b.run("rm -r t"), b.run("ls t")), lambda t: "cannot access" in t[2])
+    check("df", b.run("df"), has("/data", "littlefs", "/sd", "fat"))
+    check("unknown command", b.run("nope"), "nope: command not found")
+    check("sd unmount and mount", (b.run("sd unmount"), b.run("ls /"), b.run("sd mount"), b.run("ls /sd")),
+          lambda t: "sd" not in t[1] and "bin" in t[3])
+
+
+def test_web(b):
+    check("no password is refused", b.http("/", password=None)[0], 401)
+    check("wrong password is refused", b.http("/api/info", password="wrong-password")[0], 401)
+    check("the page", b.http("/"), lambda r: r[0] == 200 and "Chercher les réseaux" in r[1])
+    status, body = b.http("/api/info")
+    info = json.loads(body)
+    check("info", (status, info["board"], [d["path"] for d in info["disks"]]), (200, "ESP32 emulator", ["/data", "/sd"]))
+    check("scan", [n["ssid"] for n in json.loads(b.http("/api/wifi/scan")[1])], ['Maison "5G" <b>', "Invités"])
+    good = json.dumps({"ssid": "Maison", "password": "12345678"}).encode()
+    check("a form from another site is refused", b.http("/api/wifi", good, content_type="text/plain")[0], 415)
+    check("a short WiFi password is refused", b.http("/api/wifi", b'{"ssid":"x","password":"short"}')[0], 400)
+    check("bad JSON is refused", b.http("/api/wifi", b'{"ssid":')[0], 400)
+    check("a large body is refused", b.http("/api/wifi", b"x" * 5000)[0], 400)
+    check("WiFi settings are accepted", b.http("/api/wifi", good)[0], 200)
+    check("the shell sees them", b.run("wifi status"), has("Maison"))
+
+
+def free_ram(b):
+    return int(re.search(r"Free RAM: (\d+)", b.run("hello"))[1])
+
+
+def test_elf(b):
+    check("list", b.run("app list"), has("module      /sd/bin/hello.elf", "standalone  /sd/bin/hello.bin"))
+    check("run by name, with arguments", b.run('hello one "two three"'),
+          has("Hello from hello, on ESP32 emulator with EspOS 0.1.0", "argument 1: one", "argument 2: two three"))
+    check("run by path, into a file", (b.run("app run /sd/bin/hello.elf > /data/out"), b.run("cat /data/out")), lambda t: "Hello from" in t[1])
+    b.run("rm /data/out")
+    check("a file that isn't an app", b.run("junk"), has("cannot be loaded"))
+    before = free_ram(b)
+    for _ in range(20):
+        after = free_ram(b)
+    check(f"20 runs leak no memory ({before} then {after} bytes)", before - after, 0)
+
+
+def test_standalone(b):
+    check("a damaged image is refused", b.run("app run /sd/bin/broken.bin", 60), has("app: /sd/bin/broken.bin"))
+    for attempt in ("first start", "second start, no copy"):
+        b.send("app run /sd/bin/hello.bin")
+        _, before = b.expect(r"Starting /sd/bin/hello.bin", 60)
+        check(f"{attempt}: image copied only when needed", "Installing" in before, attempt == "first start")
+        b.expect(r"Hello from hello, on ESP32 emulator", 40)
+        b.expect(r"hello: finished with code 0\s+Returning to EspOS", 20)
+        b.boot()
+        check(f"{attempt}: back in EspOS", b.run("pwd"), "/data")
+
+
+def main():
+    with tempfile.TemporaryDirectory() as workdir:
+        b = Board(workdir)
+        b.make_flash(BUILD / "qemu/os")
+        b.make_sd()
+        try:
+            b.start()
+            match, _ = b.expect(r"password '([a-z2-9]{12})'", 40)
+            b.boot()
+            check("the first password works on the web", b.http("/", password=match[1])[0], 200)
+            check("passwd refuses a short password", b.run("passwd short"), has("usage"))
+            b.run(f"passwd {PASSWORD}")
+            test_files(b)
+            test_web(b)
+            test_elf(b)
+            test_standalone(b)
+            print(b.run("info"))
+            b.stop()
+            b.start(sd=False)
+            b.boot()
+            check("boots without an SD card", b.run("ls /"), lambda t: "sd" not in t)
+            check("the settings survive a restart", (b.run("passwd"), b.run("wifi status")), lambda t: PASSWORD in t[0] and "Maison" in t[1])
+
+            standalone = Board(workdir)
+            standalone.flash = Path(workdir) / "alone.bin"
+            standalone.make_flash(BUILD / "qemu/standalone-hello")
+            standalone.start(sd=False)
+            try:
+                standalone.expect(r"Hello from hello, .*finished with code 0", 40)
+                check("standalone image flashed on its own", True, True)
+            finally:
+                standalone.stop()
+        except AssertionError as e:
+            print(f"FAIL  {e}")
+            check.failed += 1
+        finally:
+            b.stop()
+    print(f"\n{check.failed} failed" if check.failed else "\nAll passed")
+    return 1 if check.failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

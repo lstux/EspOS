@@ -1,0 +1,8 @@
+file(GLOB unix_cmds "breezybox/*.c")
+idf_component_register(
+    SRCS "eos_shell.c" "eos_exec.c" "eos_commands.c" ${unix_cmds}
+    INCLUDE_DIRS "include"
+    PRIV_INCLUDE_DIRS "." "breezybox"
+    REQUIRES eos_core
+    PRIV_REQUIRES console eos_app eos_net esp_driver_uart esp_driver_usb_serial_jtag heap esp_system)
+set_source_files_properties(${unix_cmds} PROPERTIES COMPILE_OPTIONS "-Wno-format-truncation")

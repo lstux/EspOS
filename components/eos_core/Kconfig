@@ -1,0 +1,17 @@
+menu "EspOS"
+
+    choice EOS_BOARD
+        prompt "Board profile"
+        default EOS_BOARD_GENERIC
+
+        config EOS_BOARD_GENERIC
+            bool "Generic (no SD card, no display)"
+        config EOS_BOARD_M5STACK_CORE
+            bool "M5Stack Core (Basic / Gray / Fire)"
+            depends on IDF_TARGET_ESP32
+        config EOS_BOARD_QEMU
+            bool "ESP32 emulator (tests)"
+            depends on IDF_TARGET_ESP32
+    endchoice
+
+endmenu

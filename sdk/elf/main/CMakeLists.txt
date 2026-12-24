@@ -1,0 +1,3 @@
+file(GLOB sources "$ENV{EOS_APP_DIR}/*.c")
+idf_component_register(SRCS ${sources} INCLUDE_DIRS "../../../components/eos_core/include")
+target_compile_definitions(${COMPONENT_LIB} PRIVATE EOS_APP_ELF)
