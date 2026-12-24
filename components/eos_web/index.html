@@ -13,8 +13,9 @@ dl { display: grid; grid-template-columns: 9rem 1fr; margin: 0; }
 dt, dd { margin: 0; padding: .3rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 dt { opacity: .7; }
 label { display: block; margin: .8rem 0 .2rem; }
-input, button { font: inherit; padding: .5rem .7rem; border-radius: 6px; border: 1px solid var(--line); box-sizing: border-box; }
-input { width: 100%; }
+input, select, button { font: inherit; padding: .5rem .7rem; border-radius: 6px; border: 1px solid var(--line); box-sizing: border-box; }
+input, select { width: 100%; }
+input[type=range] { padding: 0; }
 button { cursor: pointer; }
 button.main { background: var(--accent); color: #fff; border: 0; margin-top: 1rem; }
 #networks button { display: flex; justify-content: space-between; width: 100%; margin: .3rem 0; background: none; color: inherit; text-align: left; }
@@ -27,6 +28,9 @@ li button, li a { font-size: .9rem; padding: .3rem .5rem; }
 a, button.link { color: inherit; }
 button.link { background: none; border: 0; padding: .3rem 0; text-decoration: underline; font-size: 1rem; }
 .soft { opacity: .7; }
+li input { flex: 1 1 8rem; width: auto; }
+li input[type=number] { flex: 0 0 6rem; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .6rem; }
 progress { width: 100%; }
 pre { background: #8882; border-radius: 6px; padding: .6rem; margin: .5rem 0; max-height: 50vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 [hidden] { display: none !important; }
@@ -62,6 +66,31 @@ pre { background: #8882; border-radius: 6px; padding: .6rem; margin: .5rem 0; ma
   <p id="runState" role="status"></p>
   <pre id="output"></pre>
 </div>
+<h2>Broches (GPIO)</h2>
+<ul id="pins"></ul>
+<form id="pinForm">
+  <div class="fields">
+    <div><label for="pin">Broche libre</label><select id="pin" required></select></div>
+    <div><label for="mode">Usage</label><select id="mode">
+      <option value="out">Sortie</option><option value="pwm">PWM</option><option value="in">Entrée</option>
+      <option value="in_up">Entrée, tirage au +3,3 V</option><option value="in_down">Entrée, tirage à la masse</option>
+    </select></div>
+  </div>
+  <button class="main">Utiliser cette broche</button>
+</form>
+<p id="pinMessage" role="status"></p>
+<h2>Nom et heure</h2>
+<dl id="clock"></dl>
+<form id="settings">
+  <label for="hostname">Nom de la carte sur le réseau</label>
+  <input id="hostname" maxlength="32" pattern="[A-Za-z0-9]([A-Za-z0-9\-]*[A-Za-z0-9])?" title="Lettres, chiffres et tirets" required autocomplete="off">
+  <label for="ntp">Serveur de temps (vide pour ne pas synchroniser)</label>
+  <input id="ntp" maxlength="64" autocomplete="off">
+  <label for="zone">Fuseau horaire</label>
+  <select id="zone"></select>
+  <button class="main">Enregistrer</button>
+</form>
+<p id="settingsMessage" role="status"></p>
 <h2>Carte</h2>
 <dl id="info"></dl>
 <script>
@@ -78,6 +107,7 @@ function rows(list, entries) {
     return [dt, dd];
   }));
 }
+const make = (tag, text, props) => Object.assign(document.createElement(tag), { textContent: text }, props);
 async function api(path, options) {
   const response = await fetch(path, options);
   if (!response.ok) {
@@ -110,7 +140,7 @@ async function showInfo() {
   ]);
 }
 async function refresh() {
-  try { await showWifi(); await showInfo(); } catch { /* the next try may work: the network can change */ }
+  try { await showWifi(); await showInfo(); await showClock(); if (pinsInUse()) showPins(await api('/api/gpio')); } catch { /* the next try may work: the network can change */ }
   setTimeout(refresh, 5000);
 }
 $('scan').onclick = async () => {
@@ -141,10 +171,7 @@ $('form').onsubmit = async event => {
     say("Enregistré. La carte se connecte : son adresse s'affiche ci-dessus et sur la console.");
   } catch { say('Refusé : le mot de passe doit avoir 8 à 64 caractères, ou être vide pour un réseau ouvert.'); }
 };
-refresh();
-
 /* ---- Files ---- */
-const make = (tag, text, props) => Object.assign(document.createElement(tag), { textContent: text }, props);
 const sayFiles = text => { $('filesMessage').textContent = text; };
 const problems = {
   missing: "il n'existe plus", exists: 'ce nom est déjà pris', busy: 'il est utilisé', full: 'la mémoire est pleine',
@@ -298,6 +325,87 @@ async function watch(standalone) {
     }
   }
 }
+/* ---- Pins ---- */
+const inputs = { in: 'entrée', in_up: 'entrée, tirage au +3,3 V', in_down: 'entrée, tirage à la masse' };
+let pinList = [];
+const pinsInUse = () => pinList.some(p => p.mode !== 'free');
+
+async function setPin(body) {
+  $('pinMessage').textContent = '';
+  try {
+    showPins(await post('/api/gpio', body), true);
+  } catch (e) {
+    $('pinMessage').textContent = e.code === 'pwm' ? 'Au plus 7 broches en PWM, et 3 fréquences différentes.'
+      : e.code === 'values' ? 'Le rapport va de 0 à 100 %, la fréquence de 10 à 40 000 Hz.'
+      : e.code === 'pin' ? 'Cette broche ne permet pas cet usage.' : 'La carte ne répond pas correctement.';
+  }
+}
+/* Leaves a control alone while it is being used, unless @a now */
+function showPins(list, now) {
+  pinList = list;
+  if (now || !$('pins').contains(document.activeElement)) $('pins').replaceChildren(...list.filter(p => p.mode !== 'free').map(pinRow));
+  const free = list.filter(p => p.mode === 'free').map(p => String(p.pin));
+  if ([...$('pin').options].map(o => o.value).join() !== free.join()) $('pin').replaceChildren(...free.map(p => new Option('GPIO ' + p, p)));
+  limitModes();
+}
+function limitModes() {
+  const pin = pinList.find(p => p.pin === Number($('pin').value));
+  for (const option of $('mode').options) option.disabled = !!pin && pin.input_only && option.value !== 'in';
+  if ($('mode').selectedOptions[0].disabled) $('mode').value = 'in';
+}
+function pinRow(p) {
+  const li = make('li', ''), name = make('span', 'GPIO ' + p.pin, { className: 'name' });
+  li.append(name);
+  if (p.mode === 'pwm') {
+    const label = make('span', `${p.duty} %`, { className: 'soft' });
+    const duty = make('input', '', { type: 'range', min: 0, max: 100, step: 0.5, value: p.duty, ariaLabel: `Rapport cyclique de GPIO ${p.pin}` });
+    const frequency = make('input', '', { type: 'number', min: 10, max: 40000, value: p.frequency, ariaLabel: `Fréquence de GPIO ${p.pin} en hertz` });
+    duty.oninput = () => { label.textContent = `${duty.value} %`; };
+    duty.onchange = frequency.onchange = () => setPin({ pin: p.pin, mode: 'pwm', duty: Number(duty.value), frequency: Number(frequency.value) });
+    name.textContent += ' : PWM';
+    li.append(duty, label, frequency, make('span', 'Hz', { className: 'soft' }));
+  } else {
+    name.textContent += ` : ${inputs[p.mode] || 'sortie'}, ${p.level ? 'haut' : 'bas'}`;
+    if (p.mode === 'out') li.append(make('button', p.level ? 'Mettre en bas' : 'Mettre en haut', { onclick: () => setPin({ pin: p.pin, mode: 'out', level: p.level ? 0 : 1 }) }));
+  }
+  li.append(make('button', 'Libérer', { onclick: () => setPin({ pin: p.pin, mode: 'free' }) }));
+  return li;
+}
+$('pin').onchange = limitModes;
+$('pinForm').onsubmit = event => {
+  event.preventDefault();
+  setPin({ pin: Number($('pin').value), mode: $('mode').value });
+};
+
+/* ---- Name and time ---- */
+const zones = [
+  ['Paris, Bruxelles, Berlin, Madrid', 'CET-1CEST,M3.5.0,M10.5.0/3'], ['Londres, Lisbonne', 'GMT0BST,M3.5.0/1,M10.5.0'],
+  ['Athènes, Helsinki', 'EET-2EEST,M3.5.0/3,M10.5.0/4'], ['Temps universel (UTC)', 'UTC0'], ['La Réunion', '<+04>-4'],
+  ['Guadeloupe, Martinique', 'AST4'], ['Guyane', '<-03>3'], ['Nouméa', '<+11>-11'], ['Tahiti', '<-10>10'],
+  ['Montréal, New York', 'EST5EDT,M3.2.0,M11.1.0'], ['Los Angeles, Vancouver', 'PST8PDT,M3.2.0,M11.1.0'], ['Tokyo', 'JST-9'],
+];
+$('zone').replaceChildren(...zones.map(([name, value]) => new Option(name, value)));
+async function showClock(fill) {
+  const s = await api('/api/settings');
+  rows($('clock'), [
+    ['Heure', s.time ? s.time : "pas encore à l'heure"], ['Synchronisée', !s.ntp ? 'désactivé' : s.synced ? 'oui' : 'pas encore de réponse du serveur'],
+    ['Adresse', `http://${s.hostname}.local`],
+  ]);
+  if (!fill) return;
+  $('hostname').value = s.hostname;
+  $('ntp').value = s.ntp;
+  if (!zones.some(z => z[1] === s.timezone)) $('zone').add(new Option(s.timezone, s.timezone));
+  $('zone').value = s.timezone;
+}
+$('settings').onsubmit = async event => {
+  event.preventDefault();
+  try {
+    await post('/api/settings', { hostname: $('hostname').value, ntp: $('ntp').value.trim(), timezone: $('zone').value });
+    await showClock(true);
+    $('settingsMessage').textContent = 'Enregistré.';
+  } catch { $('settingsMessage').textContent = 'Refusé : le nom ne doit contenir que des lettres, des chiffres et des tirets.'; }
+};
+
 (async () => {
   await open('/');
   await showApps();
@@ -305,6 +413,11 @@ async function watch(standalone) {
     showRun(await api('/api/run'));
     watch(false);
   } catch { /* no app was started */ }
+  try {
+    showPins(await api('/api/gpio'));
+    await showClock(true);
+  } catch { /* the page can be reloaded */ }
+  refresh();
 })();
 </script>
 </body>

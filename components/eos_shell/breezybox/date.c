@@ -23,7 +23,7 @@ int cmd_date(int argc, char **argv)
             timeinfo.tm_hour = h;
             timeinfo.tm_min = m;
             timeinfo.tm_sec = s;
-            timeinfo.tm_isdst = 0;
+            timeinfo.tm_isdst = -1;      /* found from the time zone */
             
             struct timeval tv = { .tv_sec = mktime(&timeinfo), .tv_usec = 0 };
             settimeofday(&tv, NULL);

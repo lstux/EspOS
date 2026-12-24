@@ -13,6 +13,10 @@
  * GET  /api/apps       the apps in /data/bin and /sd/bin
  * POST /api/run        {"path": "..."}  starts an app
  * GET  /api/run        what the last app printed, and its state
+ * GET  /api/gpio       the free pins
+ * POST /api/gpio       {"pin": 26, "mode": "free|in|in_up|in_down|out|pwm", "level": 1, "duty": 50, "frequency": 1000}
+ * GET  /api/settings   name on the network, time
+ * POST /api/settings   {"hostname": "...", "ntp": "...", "timezone": "..."}, each one optional
  */
 #include "eos_web.h"
 #include "eos.h"
@@ -229,6 +233,10 @@ esp_err_t eos_web_start(void)
         { "/api/apps", HTTP_GET, eos_web_get_apps },
         { "/api/run", HTTP_GET, eos_web_get_run },
         { "/api/run", HTTP_POST, eos_web_post_run },
+        { "/api/gpio", HTTP_GET, eos_web_get_gpio },
+        { "/api/gpio", HTTP_POST, eos_web_post_gpio },
+        { "/api/settings", HTTP_GET, eos_web_get_settings },
+        { "/api/settings", HTTP_POST, eos_web_post_settings },
     };
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.stack_size = 8192;

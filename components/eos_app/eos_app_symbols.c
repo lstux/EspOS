@@ -1,5 +1,6 @@
 #include "eos.h"
 #include "eos_app_symbols.h"
+#include "eos_gpio.h"
 #include "eos_input.h"
 #include "eos_wifi.h"
 
@@ -25,6 +26,12 @@ static const struct esp_elfsym s_symbols[] = {
     ESP_ELFSYM_EXPORT(eos_key_grab),
     ESP_ELFSYM_EXPORT(eos_key_name),
     ESP_ELFSYM_EXPORT(eos_gamepad_state),
+    ESP_ELFSYM_EXPORT(eos_gpio_count),
+    ESP_ELFSYM_EXPORT(eos_gpio_get),
+    ESP_ELFSYM_EXPORT(eos_gpio_input),
+    ESP_ELFSYM_EXPORT(eos_gpio_write),
+    ESP_ELFSYM_EXPORT(eos_gpio_pwm),
+    ESP_ELFSYM_EXPORT(eos_gpio_release),
     ESP_ELFSYM_EXPORT(eos_wifi_start),
     ESP_ELFSYM_EXPORT(eos_wifi_status),
     ESP_ELFSYM_EXPORT(esp_timer_get_time),

@@ -2,6 +2,7 @@
 #include "eos.h"
 #include "eos_apps.h"
 #include "eos_input.h"
+#include "eos_net.h"
 #include "eos_shell.h"
 #include "eos_ui.h"
 #include "eos_web.h"
@@ -20,6 +21,7 @@ void app_main(void)
     start("Apps", eos_apps_init());
     start("Keys", eos_input_start());
     start("WiFi", eos_wifi_start());
+    start("Network name and time", eos_net_start());
     start("Web", eos_web_start());
 
     char password[EOS_WIFI_PASSWORD_SIZE];

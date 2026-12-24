@@ -11,9 +11,11 @@ import json
 import re
 import shutil
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -37,6 +39,8 @@ class Board:
         self.flash = self.dir / "flash.bin"
         self.sd = self.dir / "sd.img"
         self.web = free_port()
+        self.traffic = self.dir / "traffic.pcap"
+        self.traffic_seen = 0
         self.log = ""
         self.pos = 0
         self.process = None
@@ -63,11 +67,14 @@ class Board:
     def start(self, sd=True):
         args = ["qemu-system-xtensa", "-nographic", "-machine", "esp32", "-m", "4M",
                 "-drive", f"file={self.flash},if=mtd,format=raw",
-                "-nic", f"user,model=open_eth,hostfwd=tcp:127.0.0.1:{self.web}-:80",
+                "-nic", f"user,id=net,model=open_eth,hostfwd=tcp:127.0.0.1:{self.web}-:80",
+                "-object", f"filter-dump,id=dump,netdev=net,file={self.traffic}",
                 "-serial", "stdio", "-monitor", "none", "-global", "driver=timer.esp32.timg,property=wdt_disable,value=true"]
         if sd:
             args += ["-drive", f"file={self.sd},if=sd,format=raw"]
         self.log, self.pos = "", 0
+        self.traffic.unlink(missing_ok=True)
+        self.traffic_seen = 0
         self.process = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         import os
         os.set_blocking(self.process.stdout.fileno(), False)
@@ -261,6 +268,92 @@ def test_web_apps(b):
     check(f"apps: 10 runs leak no memory ({before} then {after} bytes)", before - after, lambda lost: lost < 200)
 
 
+def test_gpio(b):
+    def post(**body):
+        status, answer = b.http("/api/gpio", json.dumps(body).encode())
+        return next(p for p in json.loads(answer) if p["pin"] == body["pin"]) if status == 200 else (status, json.loads(answer)["error"])
+
+    pins = {p["pin"]: p for p in json.loads(b.http("/api/gpio")[1])}
+    check("gpio: the free pins", (pins[26]["mode"], pins[26]["input_only"], pins[34]["input_only"]), ("free", False, True))
+    check("gpio: the pins of the board are hidden", [p for p in (1, 2, 3, 6, 11, 14, 24) if p in pins], [])
+    check("gpio: and refused", (b.run("gpio 1 up"), b.run("gpio 6 up"), b.run("gpio 24 up"), b.run("gpio 34 up")),
+          lambda t: "used by the board" in t[0] and "used by the board" in t[1] and "no such pin" in t[2] and "input only" in t[3])
+    check("gpio: refused on the web", (post(pin=6, mode="out"), post(pin=26, mode="busy"), post(pin=26), post(pin=-1, mode="free"), post(pin=1000, mode="in")),
+          ((400, "pin"), (400, "values"), (400, "values"), (400, "pin"), (400, "pin")))
+    check("gpio: output", (b.run("gpio 26 up"), b.run("gpio 26 down"), post(pin=26, mode="out", level=1)["level"], b.run("gpio 26")),
+          lambda t: "output: high" in t[0] and "output: low" in t[1] and t[2] == 1 and "high" in t[3])
+    check("gpio: input", (b.run("gpio 25 in up"), b.run("gpio 34 in")), lambda t: "input, pull-up" in t[0] and "input:" in t[1])
+    check("gpio: PWM", (b.run("gpio 26 pwm 7.5 50"), b.run("gpio 26 pwm 100"), b.run("gpio 26 pwm 101"), b.run("gpio 26 pwm 5 9"), b.run("gpio 26 pwm nan")),
+          lambda t: "pwm 7.5 % at 50 Hz" in t[0] and "pwm 100 % at 1000 Hz" in t[1] and all("the duty goes" in x for x in t[2:]))
+    many = [post(pin=p, mode="pwm", duty=50, frequency=1000).__class__ for p in (16, 17, 18, 19, 21, 22, 23)]
+    check("gpio: 7 PWM pins", many.count(dict), 6)
+    b.run("gpio 16 off")
+    check("gpio: a PWM pin can change its frequency", post(pin=17, mode="pwm", duty=1, frequency=10)["frequency"], 10)
+    b.run("gpio 18 pwm 5 20000")
+    check("gpio: 3 frequencies", b.run("gpio 19 pwm 5 5000"), has("too many PWM pins"))
+    for pin in (17, 18, 19, 21, 22, 23, 25, 26, 34):
+        b.run(f"gpio {pin} off")
+    check("gpio: all free again", [p["pin"] for p in json.loads(b.http("/api/gpio")[1]) if p["mode"] != "free"], [])
+
+
+def mdns_announces(b, name, timeout=15):
+    """Looks for "<name>.local is at 10.0.2.15" in what the board sent since the last call."""
+    end = time.time() + timeout
+    while time.time() < end:
+        data = b.traffic.read_bytes()
+        at = max(b.traffic_seen, 24)            # the header of the file
+        while at + 16 <= len(data):
+            length = struct.unpack("<I", data[at + 8:at + 12])[0]
+            packet = data[at + 16:at + 16 + length]
+            if len(packet) < length:
+                break
+            at += 16 + length
+            # An answer, from the UDP port of mDNS
+            if packet[12:14] == b"\x08\0" and packet[23] == 17 and packet[34:36] == struct.pack(">H", 5353) and packet[44] & 0x80 \
+                    and bytes([len(name)]) + name.encode() in packet and socket.inet_aton("10.0.2.15") in packet[42:]:
+                b.traffic_seen = at
+                return True
+        b.traffic_seen = at
+        time.sleep(0.3)
+    return False
+
+
+def serve_time(sock, seconds):
+    while True:
+        try:
+            data, address = sock.recvfrom(100)
+        except OSError:
+            return
+        now = struct.pack(">2I", seconds + 2208988800, 0)
+        sock.sendto(struct.pack(">4B", 0x24, 1, 4, 0xEC) + bytes(8) + b"TEST" + now + data[40:48] + now + now, address)
+
+
+def test_network_name_and_time(b):
+    def settings(**body):
+        return b.http("/api/settings", json.dumps(body).encode())[0]
+
+    get = lambda: json.loads(b.http("/api/settings")[1])
+    check("name: by default", (b.run("hostname"), mdns_announces(b, "espos")), ("espos (http://espos.local)", True))
+    check("name: changed", (b.run("hostname Salon-2"), b.run("hostname"), mdns_announces(b, "salon-2")),
+          ("", "salon-2 (http://salon-2.local)", True))
+    check("name: bad ones", (b.run("hostname -x"), b.run("hostname a.b"), settings(hostname="é"), settings(hostname="a" * 33), get()["hostname"]),
+          lambda t: "usage" in t[0] and "usage" in t[1] and t[2:] == (400, 400, "salon-2"))
+    check("time: unknown", get(), lambda s: s["time"] == "" and not s["synced"])
+    b.run('timezone UTC0')
+    b.run('date "2026-07-01 12:00:00"')
+    check("time: zone", (b.run("timezone CET-1CEST,M3.5.0,M10.5.0/3"), b.run("date")), lambda t: t[1].startswith("2026-07-01 14:00"))
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as server:
+        server.bind(("127.0.0.1", 123))
+        threading.Thread(target=serve_time, args=(server, 1798131600), daemon=True).start()       # 2026-12-24 17:00 UTC
+        check("time: server", settings(ntp="10.0.2.2"), 200)
+        end = time.time() + 20
+        while not get()["synced"] and time.time() < end:
+            time.sleep(0.5)
+        check("time: synchronised", (get(), b.run("ntp"), b.run("date")),
+              lambda t: t[0]["synced"] and t[0]["time"].startswith("2026-12-24 18:00") and "synchronised" in t[1] and t[2].startswith("2026-12-24 18:00"))
+    check("time: off", (b.run("ntp off"), b.run("ntp")), ("", "off"))
+
+
 def free_ram(b):
     return int(re.search(r"Free RAM: (\d+)", b.run("hello"))[1])
 
@@ -346,6 +439,8 @@ def main():
             test_web(b)
             test_web_files(b)
             test_web_apps(b)
+            test_gpio(b)
+            test_network_name_and_time(b)
             test_elf(b)
             test_standalone(b)
             print(b.run("info"))
@@ -354,6 +449,7 @@ def main():
             b.boot()
             check("boots without an SD card", b.run("ls /"), lambda t: "sd" not in t)
             check("the settings survive a restart", (b.run("passwd"), b.run("wifi status")), lambda t: PASSWORD in t[0] and "Maison" in t[1])
+            check("the name and the time settings too", (b.run("hostname"), b.run("ntp"), mdns_announces(b, "salon-2")), lambda t: "salon-2" in t[0] and t[1:] == ("off", True))
 
             standalone = Board(workdir)
             standalone.flash = Path(workdir) / "alone.bin"

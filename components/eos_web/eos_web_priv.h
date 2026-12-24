@@ -29,3 +29,9 @@ esp_err_t eos_web_apps_init(void);
 esp_err_t eos_web_get_apps(httpd_req_t *req);
 esp_err_t eos_web_get_run(httpd_req_t *req);
 esp_err_t eos_web_post_run(httpd_req_t *req);
+
+/* eos_web_system.c */
+esp_err_t eos_web_get_gpio(httpd_req_t *req);
+esp_err_t eos_web_post_gpio(httpd_req_t *req);
+esp_err_t eos_web_get_settings(httpd_req_t *req);
+esp_err_t eos_web_post_settings(httpd_req_t *req);

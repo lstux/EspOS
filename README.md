@@ -1,6 +1,6 @@
 # EspOS
 
-Socle réutilisable pour ESP32 et ESP32-S3 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.2.0 (jalon 2) : les GPIO, mDNS, NTP et le Bluetooth ne sont pas encore pris en charge.
+Socle réutilisable pour ESP32 et ESP32-S3 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.2.0 (jalon 2) : le Bluetooth n'est pas encore pris en charge.
 
 ![L'interface dans l'émulateur](docs/ecran.png)
 
@@ -54,9 +54,24 @@ Il faut Python et `pip install esptool`. Remplace `PORT` par le port série (`CO
 
 Sans réseau enregistré, ou après 5 échecs de connexion, la carte crée son propre réseau `EspOS-XXXX`. Son mot de passe est celui de la page web.
 
-La page web de la carte (`http://ADRESSE_IP/`) règle le WiFi, gère les fichiers de `/data` et `/sd` (envoyer, télécharger, renommer, supprimer, créer un dossier) et lance les apps de `/data/bin` et `/sd/bin` en affichant leur texte. Une app lancée depuis la page ne reçoit rien sur son entrée standard ; elle lit les touches de la carte. On ne peut pas l'arrêter depuis la page.
+La page web de la carte (`http://ADRESSE_IP/`) règle le WiFi, le nom, l'heure et les broches libres, gère les fichiers de `/data` et `/sd` (envoyer, télécharger, renommer, supprimer, créer un dossier) et lance les apps de `/data/bin` et `/sd/bin` en affichant leur texte. Une app lancée depuis la page ne reçoit rien sur son entrée standard ; elle lit les touches de la carte. On ne peut pas l'arrêter depuis la page.
 
-Elle est en HTTP : le mot de passe circule sans chiffrement sur le réseau local. Ne pas l'exposer sur Internet.
+Elle est aussi à l'adresse `http://espos.local/`, sauf si le nom a été changé. L'heure vient de `pool.ntp.org` dès que la carte a Internet.
+
+| Commande | Effet |
+|---|---|
+| `gpio` | les broches utilisables ; celles de l'écran, de la SD, des faces et de la flash sont refusées |
+| `gpio 26 up`, `gpio 26 down` | sortie, à l'état haut ou bas |
+| `gpio 26 in`, `gpio 26 in up`, `gpio 26 in down` | entrée, sans tirage, ou tirée vers 3,3 V ou la masse |
+| `gpio 26 pwm 7.5 50` | PWM : rapport en %, puis fréquence en Hz (1000 par défaut) |
+| `gpio 26 off` | libère la broche ; un redémarrage les libère toutes |
+| `hostname salon` | change le nom : `http://salon.local/` |
+| `ntp SERVEUR`, `ntp off` | change le serveur de temps, ou arrête la synchronisation |
+| `timezone CET-1CEST,M3.5.0,M10.5.0/3` | change le fuseau horaire (celui de Paris par défaut) |
+
+Les apps ont les mêmes fonctions : `components/eos_gpio/include/eos_gpio.h`.
+
+La page est en HTTP : le mot de passe circule sans chiffrement sur le réseau local. Ne pas l'exposer sur Internet.
 
 ## L'écran et les faces
 
@@ -106,4 +121,4 @@ Un module n'est pas isolé : s'il plante, la carte redémarre.
 
 ## Licences
 
-Code tiers inclus, avec ses licences : commandes de BreezyBox (MIT, `components/eos_shell/breezybox`), et `elf_loader`, `cmake_utilities`, `littlefs` et `lvgl` (MIT) dans `third_party`. La séquence de démarrage de l'écran vient de M5GFX (FreeBSD). Les polices sont Montserrat (OFL) et DejaVu Sans Mono (`components/eos_ui/fonts`). EspOS lui-même est sous GPL v3 (`LICENSE`).
+Code tiers inclus, avec ses licences : commandes de BreezyBox (MIT, `components/eos_shell/breezybox`), et `mdns`, `elf_loader`, `cmake_utilities`, `littlefs` et `lvgl` (MIT) dans `third_party`. La séquence de démarrage de l'écran vient de M5GFX (FreeBSD). Les polices sont Montserrat (OFL) et DejaVu Sans Mono (`components/eos_ui/fonts`). EspOS lui-même est sous GPL v3 (`LICENSE`).
