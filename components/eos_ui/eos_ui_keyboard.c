@@ -1,5 +1,7 @@
-/* Text entry, with the keyboard face or with an on-screen AZERTY keyboard and the front buttons. */
+/* Text entry, with the keyboard face or with an on-screen AZERTY keyboard and the front buttons or a finger. */
 #include "eos_ui_priv.h"
+
+#include <string.h>
 
 static lv_obj_t *s_field;
 static lv_obj_t *s_keyboard;
@@ -58,24 +60,54 @@ static void submit(void)
 
 static void keyboard_ready(lv_event_t *event) { submit(); }
 
+/* A key of a keyboard without a text field. Before LVGL handles it, as it can change the letters. */
+static void typed(lv_event_t *event)
+{
+    lv_obj_t *keyboard = lv_event_get_current_target(event);
+    void (*type)(eos_key_t key) = lv_event_get_user_data(event);
+    const uint32_t index = lv_buttonmatrix_get_selected_button(keyboard);
+    const char *text = index == LV_BUTTONMATRIX_BUTTON_NONE ? NULL : lv_buttonmatrix_get_button_text(keyboard, index);
+    if (text) {
+        if (strcmp(text, LV_SYMBOL_BACKSPACE) == 0) type(EOS_KEY_BACKSPACE);
+        else if (strcmp(text, LV_SYMBOL_LEFT) == 0) type(EOS_KEY_UP);         /* the shell's history */
+        else if (strcmp(text, LV_SYMBOL_RIGHT) == 0) type(EOS_KEY_DOWN);
+        else if (strcmp(text, LV_SYMBOL_OK) == 0) type(EOS_KEY_ENTER);
+        else if (!text[1]) type((unsigned char)text[0]);
+    }
+    lv_keyboard_def_event_cb(event);
+}
+
+lv_obj_t *eos_ui_keyboard(lv_obj_t *parent, int bottom, lv_obj_t *field, void (*type)(eos_key_t key))
+{
+    lv_obj_t *keyboard = lv_keyboard_create(parent);
+    lv_group_remove_obj(keyboard);          /* the physical keys go elsewhere */
+    lv_obj_set_size(keyboard, lv_pct(100), eos_ui_layout()->keyboard_height);
+    lv_obj_align(keyboard, LV_ALIGN_BOTTOM_MID, 0, -bottom);
+    lv_keyboard_set_map(keyboard, LV_KEYBOARD_MODE_TEXT_LOWER, s_lower, s_letters_ctrl);
+    lv_keyboard_set_map(keyboard, LV_KEYBOARD_MODE_TEXT_UPPER, s_upper, s_letters_ctrl);
+    lv_keyboard_set_map(keyboard, LV_KEYBOARD_MODE_SPECIAL, s_symbols, s_symbols_ctrl);
+    if (field) {
+        lv_keyboard_set_textarea(keyboard, field);
+    } else {
+        lv_obj_remove_event_cb(keyboard, lv_keyboard_def_event_cb);
+        lv_obj_add_event_cb(keyboard, typed, LV_EVENT_VALUE_CHANGED, type);
+    }
+    if (eos_ui_layout()->level == EOS_UI_SMALL) {
+        lv_obj_set_style_pad_all(keyboard, 2, 0);
+        lv_obj_set_style_pad_gap(keyboard, 1, 0);
+        lv_obj_set_style_text_letter_space(keyboard, -1, LV_PART_ITEMS);
+    }
+    return keyboard;
+}
+
 static void open_keyboard(void)
 {
-    s_keyboard = lv_keyboard_create(lv_screen_active());
-    lv_group_remove_obj(s_keyboard);        /* it gets its keys from eos_ui_text_field_key() */
-    lv_obj_set_size(s_keyboard, lv_pct(100), eos_ui_layout()->keyboard_height);
-    lv_obj_align(s_keyboard, LV_ALIGN_BOTTOM_MID, 0, -eos_ui_layout()->navigation_height);
-    lv_keyboard_set_map(s_keyboard, LV_KEYBOARD_MODE_TEXT_LOWER, s_lower, s_letters_ctrl);
-    lv_keyboard_set_map(s_keyboard, LV_KEYBOARD_MODE_TEXT_UPPER, s_upper, s_letters_ctrl);
-    lv_keyboard_set_map(s_keyboard, LV_KEYBOARD_MODE_SPECIAL, s_symbols, s_symbols_ctrl);
-    lv_keyboard_set_textarea(s_keyboard, s_field);
-    lv_buttonmatrix_set_selected_button(s_keyboard, 0);
-    lv_obj_add_state(s_keyboard, LV_STATE_FOCUSED | LV_STATE_FOCUS_KEY);
-    lv_obj_add_event_cb(s_keyboard, keyboard_ready, LV_EVENT_READY, NULL);
-    if (eos_ui_layout()->level == EOS_UI_SMALL) {
-        lv_obj_set_style_pad_all(s_keyboard, 2, 0);
-        lv_obj_set_style_pad_gap(s_keyboard, 1, 0);
-        lv_obj_set_style_text_letter_space(s_keyboard, -1, LV_PART_ITEMS);
+    s_keyboard = eos_ui_keyboard(lv_screen_active(), eos_ui_layout()->navigation_height, s_field, NULL);
+    if (!eos_ui_touching()) {
+        lv_buttonmatrix_set_selected_button(s_keyboard, 0);
+        lv_obj_add_state(s_keyboard, LV_STATE_FOCUSED | LV_STATE_FOCUS_KEY);
     }
+    lv_obj_add_event_cb(s_keyboard, keyboard_ready, LV_EVENT_READY, NULL);
 
     /* Keeps the field in sight, just above the keyboard */
     lv_obj_t *list = lv_obj_get_parent(s_field);
@@ -87,6 +119,11 @@ static void open_keyboard(void)
     if (field.y2 + 3 > keyboard.y1) lv_obj_scroll_by(list, 0, keyboard.y1 - field.y2 - 3, LV_ANIM_OFF);
 
     eos_ui_navigation(false);       /* holding left or right moves along the keyboard */
+}
+
+static void field_touched(lv_event_t *event)
+{
+    if (!s_keyboard) open_keyboard();
 }
 
 static void keyboard_key(uint32_t key)
@@ -149,6 +186,7 @@ lv_obj_t *eos_ui_text_field(lv_obj_t *parent, const char *placeholder, void (*ca
     lv_textarea_set_one_line(s_field, true);
     lv_textarea_set_placeholder_text(s_field, placeholder);
     lv_obj_set_style_pad_ver(s_field, eos_ui_layout()->level == EOS_UI_SMALL ? 2 : 6, 0);
+    lv_obj_add_event_cb(s_field, field_touched, LV_EVENT_CLICKED, NULL);
     lv_group_focus_obj(s_field);
     return s_field;
 }

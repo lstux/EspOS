@@ -13,7 +13,6 @@
 #include <string.h>
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
-#include "esp_log.h"
 #include "esp_timer.h"
 
 #define FACE_ADDRESS 0x08
@@ -130,21 +129,10 @@ esp_err_t eos_face_init(void)
             if (strcmp(text, s_type_names[i]) == 0) s_selected = i;
         }
     }
-    if (board->face_sda < 0) return ESP_OK;
+    if (board->face_irq < 0) return ESP_OK;
     gpio_config_t irq = { .pin_bit_mask = 1ULL << board->face_irq, .mode = GPIO_MODE_INPUT, .pull_up_en = GPIO_PULLUP_ENABLE };
     esp_err_t err = gpio_config(&irq);
-    if (err != ESP_OK) return err;
-    /* Without a face, each probe would log an error */
-    esp_log_level_set("i2c.master", ESP_LOG_NONE);
-    const i2c_master_bus_config_t bus = {
-        .i2c_port = -1,
-        .sda_io_num = board->face_sda,
-        .scl_io_num = board->face_scl,
-        .clk_source = I2C_CLK_SRC_DEFAULT,
-        .glitch_ignore_cnt = 7,
-        .flags.enable_internal_pullup = true,
-    };
-    err = i2c_new_master_bus(&bus, &s_bus);
+    if (err == ESP_OK) err = eos_board_i2c(&s_bus);
     if (err != ESP_OK) return err;
     const i2c_device_config_t device = { .dev_addr_length = I2C_ADDR_BIT_LEN_7, .device_address = FACE_ADDRESS, .scl_speed_hz = FACE_HZ };
     return i2c_master_bus_add_device(s_bus, &device, &s_device);

@@ -7,7 +7,7 @@
 
 #define CELL_WIDTH 6            /* pixels */
 #define LINES 100
-#define CELL_HEIGHT 13
+#define CELL_HEIGHT EOS_TERM_LINE_HEIGHT
 
 /* Latin-1, one byte per cell. A ring: s_first is the oldest line. */
 static char *s_cells;

@@ -68,6 +68,16 @@ static esp_err_t mount_sdmmc(const esp_vfs_fat_mount_config_t *config)
 #if SOC_SDMMC_HOST_SUPPORTED
     sdmmc_host_t host = SDMMC_HOST_DEFAULT();
     sdmmc_slot_config_t slot = SDMMC_SLOT_CONFIG_DEFAULT();
+#if SOC_SDMMC_USE_GPIO_MATRIX
+    const eos_board_t *board = eos_board();
+    if (board->sd_clk >= 0) {
+        slot.width = 1;
+        slot.clk = board->sd_clk;
+        slot.cmd = board->sd_cmd;
+        slot.d0 = board->sd_d0;
+        slot.flags |= SDMMC_SLOT_FLAG_INTERNAL_PULLUP;
+    }
+#endif
     return esp_vfs_fat_sdmmc_mount(s_mounts[MOUNT_SD].path, &host, &slot, config, &s_card);
 #else
     return ESP_ERR_NOT_SUPPORTED;

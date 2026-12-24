@@ -40,7 +40,11 @@ esp_err_t eos_wifi_start(void)
     return esp_eth_start(eth);
 }
 
-void eos_wifi_status(eos_wifi_status_t *out) { *out = s_status; }
+void eos_wifi_status(eos_wifi_status_t *out)
+{
+    *out = s_status;
+    if (out->state == EOS_WIFI_CONNECTED) out->rssi = -62;
+}
 
 esp_err_t eos_wifi_scan(eos_wifi_network_t *out, uint16_t *count)
 {

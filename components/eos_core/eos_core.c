@@ -47,8 +47,13 @@ void eos_info(eos_info_t *out)
     out->psram_size = heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
     out->ram_free = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     out->ram_min_free = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    out->exec_free = heap_caps_get_free_size(MALLOC_CAP_EXEC);
-    out->exec_largest = heap_caps_get_largest_free_block(MALLOC_CAP_EXEC);
+#if CONFIG_ELF_LOADER_LOAD_PSRAM
+    const uint32_t app_caps = MALLOC_CAP_SPIRAM;        /* where the loader puts them */
+#else
+    const uint32_t app_caps = MALLOC_CAP_EXEC;
+#endif
+    out->exec_free = heap_caps_get_free_size(app_caps);
+    out->exec_largest = heap_caps_get_largest_free_block(app_caps);
     out->uptime_s = esp_timer_get_time() / 1000000;
     esp_efuse_mac_get_default(out->mac);
 }

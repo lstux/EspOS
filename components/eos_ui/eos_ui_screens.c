@@ -13,7 +13,49 @@
 
 /* ---- Terminal ---- */
 
-static void build_terminal(lv_obj_t *content) { eos_term_create(content); }
+static lv_obj_t *s_keys;        /* the on-screen keyboard. Only valid while the terminal is shown. */
+
+static void fit_terminal(lv_obj_t *terminal)
+{
+    const bool typing = s_keys && !lv_obj_is_hidden(s_keys);
+    lv_obj_set_height(terminal, lv_obj_get_content_height(lv_obj_get_parent(terminal)) - (typing ? eos_ui_layout()->keyboard_height : 0));
+    lv_obj_update_layout(terminal);
+}
+
+/* Dragging the text scrolls it, and a touch shows or hides the keyboard */
+static void terminal_touched(lv_event_t *event)
+{
+    static int moved, total;
+    lv_obj_t *terminal = lv_event_get_current_target(event);
+    if (lv_event_get_code(event) == LV_EVENT_PRESSED) {
+        moved = total = 0;
+    } else if (lv_event_get_code(event) == LV_EVENT_PRESSING) {
+        lv_point_t step;
+        lv_indev_get_vect(lv_indev_active(), &step);
+        moved += step.y;
+        total += LV_ABS(step.y);
+        const int lines = moved / EOS_TERM_LINE_HEIGHT;
+        if (lines) eos_term_scroll(lines);
+        moved -= lines * EOS_TERM_LINE_HEIGHT;
+    } else if (total < EOS_TERM_LINE_HEIGHT) {
+        lv_obj_set_hidden(s_keys, !lv_obj_is_hidden(s_keys));
+        fit_terminal(terminal);
+    }
+}
+
+static void build_terminal(lv_obj_t *content)
+{
+    lv_obj_t *terminal = eos_term_create(content);
+    s_keys = NULL;
+    if (!eos_ui_touch()) return;
+    s_keys = eos_ui_keyboard(content, 0, NULL, eos_term_shell_key);
+    lv_obj_update_layout(content);
+    lv_obj_set_scrollable(content, false);
+    lv_obj_add_event_cb(terminal, terminal_touched, LV_EVENT_PRESSED, NULL);
+    lv_obj_add_event_cb(terminal, terminal_touched, LV_EVENT_PRESSING, NULL);
+    lv_obj_add_event_cb(terminal, terminal_touched, LV_EVENT_CLICKED, NULL);
+    fit_terminal(terminal);
+}
 
 static bool terminal_key(eos_key_t key)
 {

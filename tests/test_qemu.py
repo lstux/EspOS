@@ -396,7 +396,7 @@ def free_ram(b):
 def test_elf(b):
     check("list", b.run("app list"), has("module      /sd/bin/hello.elf", "standalone  /sd/bin/hello.bin"))
     check("run by name, with arguments", b.run('hello one "two three"'),
-          has("Hello from hello, on ESP32 emulator with EspOS 0.5.0", "argument 1: one", "argument 2: two three"))
+          has("Hello from hello, on ESP32 emulator with EspOS 0.6.0", "argument 1: one", "argument 2: two three"))
     check("run by path, into a file", (b.run("app run /sd/bin/hello.elf > /data/out"), b.run("cat /data/out")), lambda t: "Hello from" in t[1])
     b.run("rm /data/out")
     check("a file that isn't an app", b.run("junk"), has("cannot be loaded"))
@@ -502,6 +502,46 @@ def test_navigation(b):
     keys("start")
 
 
+def test_touch(b):
+    """With the 480x320 display, that has a touch screen"""
+    def touch(*args, wait=1):
+        b.run("touch " + " ".join(map(str, args)))
+        pause(wait)
+
+    b.run("rm /data/t.txt")
+    touch(240, 304)
+    s = b.screen()
+    home = [s(x, y) for y in range(28, 140, 3) for x in range(240, 480, 3)]
+    touch(240, 10)                                      # status bar: quick settings
+    s = b.screen()
+    check("quick settings from the status bar", home != [s(x, y) for y in range(28, 140, 3) for x in range(240, 480, 3)], True)
+    touch(240, 304)
+    touch(244, 146)                                     # Settings
+    touch(240, 226)                                     # name of the board
+    touch(240, 100)                                     # the field: opens the keyboard
+    touch(26, 159, wait=0.3)                            # a
+    touch(48, 231, wait=0.3)                            # ABC
+    touch(72, 159, wait=0.3)                            # Z
+    touch(430, 268)                                     # OK
+    check("text typed with a finger", b.run("hostname"), has("esposaz"))
+    b.run("hostname espos")
+
+    touch(240, 304)
+    touch(244, 60)                                      # Terminal
+    b.run('keys send "app run /sd/bin/keys.elf > /data/t.txt" enter')
+    pause(2)
+    touch(200, 150)
+    touch(200, 100, 300, 100)
+    touch(200, 200, 200, 120)
+    touch(200, 150, 800)                                # held: ends the app
+    check("gestures are keys for an app", b.run("cat /data/t.txt"), lambda t: re.search(r"\nok\n(right\n)+(up\n)+$", t + "\n"))
+    touch(26, 159, wait=0.3)                            # the keyboard of the terminal
+    touch(430, 268)
+    touch(240, 304)
+    s = b.screen()
+    check("home again, nothing highlighted", home == [s(x, y) for y in range(28, 140, 3) for x in range(240, 480, 3)], True)
+
+
 def test_drawing(b):
     red, green, blue, white, black = (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255), (0, 0, 0)
     b.run("keys send start ok")     # Home > Terminal
@@ -592,6 +632,8 @@ def main():
                 try:
                     other.boot()
                     test_navigation(other)
+                    if size == "large":
+                        test_touch(other)
                 finally:
                     other.stop()
 

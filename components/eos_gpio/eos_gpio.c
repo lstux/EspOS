@@ -50,7 +50,8 @@ static bool board_uses(int pin)
     const int pins[] = {
         b->spi_mosi, b->spi_miso, b->spi_sclk, b->sd_cs,
         b->display.cs, b->display.dc, b->display.reset, b->display.backlight,
-        b->buttons[0], b->buttons[1], b->buttons[2], b->face_sda, b->face_scl, b->face_irq,
+        b->buttons[0], b->buttons[1], b->buttons[2], b->i2c_sda, b->i2c_scl, b->face_irq,
+        b->sd_clk, b->sd_cmd, b->sd_d0, b->battery.kind == EOS_BATTERY_ADC ? b->battery.adc_pin : -1,
 #if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG && CONFIG_IDF_TARGET_ESP32S3
         19, 20,
 #elif !CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG

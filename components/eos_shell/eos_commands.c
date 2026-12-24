@@ -1,6 +1,7 @@
 #include "eos_commands.h"
 #include "breezy_cmd.h"
 #include "eos.h"
+#include "eos_board.h"
 #include "eos_apps.h"
 #include "eos_input.h"
 #include "eos_wifi.h"
@@ -69,6 +70,8 @@ static int cmd_info(int argc, char **argv)
     printf("Flash     %u MB\n", (unsigned)(i.flash_size / (1024 * 1024)));
     printf("RAM       %u KB free, %u KB at the lowest\n", KB(i.ram_free), KB(i.ram_min_free));
     printf("App code  %u KB free, largest block %u KB\n", KB(i.exec_free), KB(i.exec_largest));
+    eos_battery_t battery;
+    if (eos_battery(&battery)) printf("Battery   %d%%%s\n", battery.percent, battery.charging ? ", charging" : "");
     printf("MAC       %02x:%02x:%02x:%02x:%02x:%02x\n", i.mac[0], i.mac[1], i.mac[2], i.mac[3], i.mac[4], i.mac[5]);
     printf("Uptime    %u s\n", (unsigned)i.uptime_s);
     return 0;
@@ -252,6 +255,41 @@ static void keys_send(const char *text)
     }
 }
 
+static int cmd_touch(int argc, char **argv)
+{
+    int values[5];
+    bool valid = argc == 1 || argc == 3 || argc == 4 || argc == 5 || argc == 6;
+    for (int i = 1; valid && i < argc; i++) {
+        char *end;
+        values[i - 1] = strtol(argv[i], &end, 10);
+        valid = !*end && values[i - 1] >= 0 && values[i - 1] < 10000;
+    }
+    if (!valid) {
+        printf("usage: touch                            show the touches for 10 seconds\n"
+               "       touch <x> <y> [<ms>]             as if a finger touched the screen\n"
+               "       touch <x> <y> <x2> <y2> [<ms>]   as if it moved\n");
+        return 2;
+    }
+    if (!eos_board()->touch) {
+        printf("touch: no touch screen\n");
+        return 1;
+    }
+    if (argc == 1) {
+        printf("Touch the screen.\n");
+        for (int i = 0; i < 100; i++) {
+            int x, y;
+            if (eos_touch_read(&x, &y)) printf("%d %d\n", x, y);
+            fflush(stdout);
+            vTaskDelay(pdMS_TO_TICKS(100));
+        }
+    } else if (argc <= 4) {
+        eos_touch_simulate(values[0], values[1], values[0], values[1], argc == 4 ? values[2] : 80);
+    } else {
+        eos_touch_simulate(values[0], values[1], values[2], values[3], argc == 6 ? values[4] : 200);
+    }
+    return 0;
+}
+
 static int cmd_keys(int argc, char **argv)
 {
     const char *action = argc > 1 ? argv[1] : "status";
@@ -347,6 +385,7 @@ esp_err_t eos_commands_register(void)
         { .command = "passwd", .help = "Show or change the web password", .hint = "[new]", .func = cmd_passwd },
         { .command = "app", .help = "List or run apps", .hint = "list | run <file>", .func = cmd_app },
         { .command = "keys", .help = "Set up and test the keyboard, gamepad or calculator face", .hint = "[test|layout|map|reset|face|send|code]", .func = cmd_keys },
+        { .command = "touch", .help = "Test the touch screen", .hint = "[x y [x2 y2] [ms]]", .func = cmd_touch },
         { .command = "reboot", .help = "Restart the board", .func = cmd_reboot },
     };
     for (size_t i = 0; i < sizeof(commands) / sizeof(commands[0]); i++) {

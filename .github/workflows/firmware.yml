@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        board: [m5stack_core, m5stack_core_4mb, esp32s3]
+        board: [m5stack_core, m5stack_core_4mb, esp32s3, onx3248g035, onx2432g028]
     steps:
       - uses: actions/checkout@v7
       - name: Compile EspOS et l'app d'exemple

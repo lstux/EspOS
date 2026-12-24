@@ -1,5 +1,5 @@
 if(CONFIG_EOS_DISPLAY)
-    set(sources "eos_display.c" "eos_panel_ili9342.c" "eos_panel_qemu.c" "eos_gfx.c"
+    set(sources "eos_display.c" "eos_panel_spi.c" "eos_panel_qemu.c" "eos_gfx.c"
         "fonts/eos_font_text.c" "fonts/eos_font_big.c" "fonts/eos_font_mono.c" "fonts/eos_font_icons.c")
 else()
     set(sources "eos_gfx_none.c")

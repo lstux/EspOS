@@ -60,6 +60,7 @@ static const struct esp_elfsym s_symbols[] = {
     ESP_ELFSYM_EXPORT(eos_key_grab),
     ESP_ELFSYM_EXPORT(eos_key_name),
     ESP_ELFSYM_EXPORT(eos_gamepad_state),
+    ESP_ELFSYM_EXPORT(eos_touch_read),
     ESP_ELFSYM_EXPORT(eos_gpio_count),
     ESP_ELFSYM_EXPORT(eos_gpio_get),
     ESP_ELFSYM_EXPORT(eos_gpio_input),

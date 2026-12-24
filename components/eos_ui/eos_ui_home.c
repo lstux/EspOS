@@ -250,6 +250,8 @@ static lv_obj_t *add_tile(lv_obj_t *row, const char *icon, const char *text, lv_
     lv_obj_set_style_bg_opa(tile, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(tile, EOS_COLOR_ACCENT, LV_STATE_FOCUS_KEY);
     lv_obj_set_style_text_color(tile, EOS_COLOR_ON_ACCENT, LV_STATE_FOCUS_KEY);
+    lv_obj_set_style_bg_color(tile, EOS_COLOR_ACCENT, LV_STATE_PRESSED);
+    lv_obj_set_style_text_color(tile, EOS_COLOR_ON_ACCENT, LV_STATE_PRESSED);
     lv_obj_t *image = lv_label_create(tile);
     lv_obj_set_style_text_font(image, &eos_font_icons, 0);
     lv_label_set_text(image, icon);

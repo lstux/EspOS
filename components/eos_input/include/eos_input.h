@@ -52,7 +52,7 @@ enum {
 };
 
 /**
- * Waits for a key. An app calls eos_key_grab(true) first, or the graphical interface gets the keys.
+ * Waits for a key. On a touch screen, a tap is OK, a swipe is an arrow and a long touch is BACK. An app calls eos_key_grab(true) first, or the graphical interface gets the keys.
  * @return false when none came in time
  */
 bool eos_key_read(eos_key_t *key, uint32_t timeout_ms);
@@ -61,6 +61,9 @@ void eos_key_grab(bool grab);
 bool eos_key_grabbed(void);
 /** The gamepad's buttons that are down right now. 0 without a gamepad. */
 uint8_t eos_gamepad_state(void);
+
+/** Where the finger is, in pixels. @return false when nothing touches the screen, or it isn't a touch screen */
+bool eos_touch_read(int *x, int *y);
 
 /* ---- For the system ---- */
 
@@ -73,6 +76,11 @@ esp_err_t eos_input_start(void);
  * Android. False, as in apps: the left and right ones repeat, the middle one is EOS_KEY_BACK.
  */
 void eos_buttons_navigate(bool navigate);
+/** Like eos_touch_read(), without the touches that an app gets or that started in one. */
+bool eos_touch_pointer(int *x, int *y);
+/** Acts as if a finger went from one place to the other in that time. Blocks. */
+void eos_touch_simulate(int x1, int y1, int x2, int y2, int duration_ms);
+
 /** Adds a key to the queue, as if it had been pressed. */
 void eos_key_send(eos_key_t key);
 /** Handles a byte as if the keyboard face had sent it. */

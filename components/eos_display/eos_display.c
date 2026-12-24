@@ -107,7 +107,7 @@ esp_err_t eos_display_start(void)
     lv_tick_set_cb(tick_ms);
     lv_display_t *display = lv_display_create(board->display.width, board->display.height);
     if (!display) return ESP_ERR_NO_MEM;
-    esp_err_t err = board->display.kind == EOS_DISPLAY_QEMU ? eos_panel_qemu_init(display) : eos_panel_ili9342_init(display);
+    esp_err_t err = board->display.kind == EOS_DISPLAY_QEMU ? eos_panel_qemu_init(display) : eos_panel_spi_init(display);
     if (err != ESP_OK) return err;
     lv_display_set_buffers(display, s_buffer, NULL, s_buffer_size, LV_DISPLAY_RENDER_MODE_PARTIAL);
 

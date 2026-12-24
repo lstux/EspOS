@@ -15,7 +15,7 @@
 extern "C" {
 #endif
 
-#define EOS_VERSION "0.5.0"
+#define EOS_VERSION "0.6.0"
 
 /** Raised whenever a change breaks apps that were built against an older API. */
 #define EOS_ABI_VERSION 1
@@ -38,6 +38,14 @@ typedef struct {
     uint32_t uptime_s;
     uint8_t mac[6];
 } eos_info_t;
+
+typedef struct {
+    int percent;                /* 0 to 100. Estimated from the voltage, or in steps of 25 on an M5Stack. */
+    bool charging;
+} eos_battery_t;
+
+/** Measures the battery. Takes up to 20 ms. @return false when the board has none, or can't measure it */
+bool eos_battery(eos_battery_t *out);
 
 /** Mounts the file systems and opens the settings. Safe to call more than once. */
 esp_err_t eos_init(void);
