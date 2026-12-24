@@ -16,6 +16,7 @@
 static const eos_screen_t *s_screen;
 static lv_obj_t *s_clock, *s_sd, *s_wifi, *s_title, *s_content;
 static lv_obj_t *s_icons[3];        /* back, home and recent apps */
+static lv_obj_t *s_hints[3];
 static lv_group_t *s_group;
 static uint32_t s_pending_key;      /* LVGL key to report as released */
 
@@ -112,30 +113,37 @@ static void build_navigation_bar(lv_obj_t *root)
             lv_line_set_points(s_icons[i], triangle, 4);
             lv_obj_set_style_line_width(s_icons[i], 2, 0);
             lv_obj_set_style_line_rounded(s_icons[i], true, 0);
-            lv_obj_set_style_line_color(s_icons[i], EOS_COLOR_TEXT, 0);
         } else {
             s_icons[i] = create_box(cell, 12, 12);
             lv_obj_set_style_border_width(s_icons[i], 2, 0);
-            lv_obj_set_style_border_color(s_icons[i], EOS_COLOR_TEXT, 0);
             lv_obj_set_style_radius(s_icons[i], i == 1 ? LV_RADIUS_CIRCLE : 2, 0);
         }
-        lv_obj_t *hint = lv_label_create(cell);
-        lv_label_set_text(hint, hints[i]);
-        lv_obj_set_style_text_color(hint, EOS_COLOR_MUTED, 0);
+        s_hints[i] = lv_label_create(cell);
+        lv_label_set_text(s_hints[i], hints[i]);
+    }
+}
+
+void eos_ui_color_frame(void)
+{
+    lv_obj_t *root = lv_screen_active();
+    lv_obj_set_style_bg_grad_color(root, EOS_COLOR_BACKGROUND, 0);
+    lv_obj_set_style_text_color(root, EOS_COLOR_TEXT, 0);
+    for (int i = 0; i < 3; i++) {
+        lv_obj_set_style_line_color(s_icons[i], EOS_COLOR_TEXT, 0);
+        lv_obj_set_style_border_color(s_icons[i], EOS_COLOR_TEXT, 0);
+        lv_obj_set_style_text_color(s_hints[i], EOS_COLOR_MUTED, 0);
     }
 }
 
 static void build_frame(void)
 {
     lv_obj_t *root = lv_screen_active();
-    lv_obj_set_style_bg_color(root, EOS_COLOR_BACKGROUND, 0);
-    lv_obj_set_style_bg_grad_color(root, EOS_COLOR_BACKGROUND, 0);
-    lv_obj_set_style_text_color(root, EOS_COLOR_TEXT, 0);
     lv_obj_set_scrollable(root, false);
     build_status_bar(root);
     build_navigation_bar(root);
     s_title = lv_label_create(root);
     lv_obj_set_pos(s_title, 14, eos_ui_layout()->status_height + (eos_ui_layout()->title_height - lv_font_get_line_height(&eos_font_text)) / 2);
+    eos_ui_color_frame();
 }
 
 void eos_ui_navigation(bool shown)
@@ -284,8 +292,7 @@ esp_err_t eos_ui_start(void)
     esp_console_cmd_register(&command);
 
     eos_display_lock();
-    lv_display_t *display = lv_display_get_default();
-    lv_display_set_theme(display, lv_theme_default_init(display, EOS_COLOR_ACCENT, EOS_COLOR_ACCENT, true, &eos_font_text));
+    eos_ui_theme_start();
     s_group = lv_group_create();
     lv_group_set_default(s_group);
     lv_indev_t *indev = lv_indev_create();

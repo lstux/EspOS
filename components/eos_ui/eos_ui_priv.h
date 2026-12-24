@@ -3,12 +3,24 @@
 #include "eos_fonts.h"
 #include "lvgl.h"
 
-#define EOS_COLOR_BACKGROUND lv_color_hex(0x101514)
-#define EOS_COLOR_WALLPAPER lv_color_hex(0x1D5A4C)
-#define EOS_COLOR_SURFACE lv_color_hex(0x1F2927)
-#define EOS_COLOR_TEXT lv_color_hex(0xE6ECEA)
-#define EOS_COLOR_MUTED lv_color_hex(0x93A19D)
-#define EOS_COLOR_ACCENT lv_color_hex(0x2BB08A)
+/** Set by the theme that was chosen in the settings */
+typedef struct {
+    lv_color_t background, wallpaper, surface;
+    lv_color_t icon;            /* behind the system's icons */
+    lv_color_t text, muted;
+    lv_color_t accent, on_accent;
+} eos_ui_colors_t;
+
+const eos_ui_colors_t *eos_ui_colors(void);
+
+#define EOS_COLOR_BACKGROUND (eos_ui_colors()->background)
+#define EOS_COLOR_WALLPAPER (eos_ui_colors()->wallpaper)
+#define EOS_COLOR_SURFACE (eos_ui_colors()->surface)
+#define EOS_COLOR_ICON (eos_ui_colors()->icon)
+#define EOS_COLOR_TEXT (eos_ui_colors()->text)
+#define EOS_COLOR_MUTED (eos_ui_colors()->muted)
+#define EOS_COLOR_ACCENT (eos_ui_colors()->accent)
+#define EOS_COLOR_ON_ACCENT (eos_ui_colors()->on_accent)
 
 /*
  * The interface has three levels, by the size of the display. Small ones, around 160x160, show the essentials. Large
@@ -59,6 +71,13 @@ void eos_ui_recents(void);
 void eos_ui_terminal(void);
 void eos_ui_wifi(void);
 void eos_ui_settings(void);
+/** The choice of the colours */
+void eos_ui_theme(void);
+
+/** Loads the saved colours. Call before creating objects. */
+void eos_ui_theme_start(void);
+/** Gives the bars the colours of the theme */
+void eos_ui_color_frame(void);
 
 /**
  * True: the front buttons go back, home and to the recent apps when they are held down, and the navigation bar
@@ -73,6 +92,8 @@ bool eos_ui_time(char *out, size_t size, const char *format);
 /** "jeudi 24 décembre". @return false when the clock isn't set */
 bool eos_ui_date(char *out, size_t size);
 void eos_ui_wifi_summary(char *out, size_t size);
+/** "Bleu, fond sombre" */
+void eos_ui_theme_summary(char *out, size_t size);
 /** @return the new brightness */
 int eos_ui_next_brightness(void);
 

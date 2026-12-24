@@ -390,7 +390,7 @@ def free_ram(b):
 def test_elf(b):
     check("list", b.run("app list"), has("module      /sd/bin/hello.elf", "standalone  /sd/bin/hello.bin"))
     check("run by name, with arguments", b.run('hello one "two three"'),
-          has("Hello from hello, on ESP32 emulator with EspOS 0.4.0", "argument 1: one", "argument 2: two three"))
+          has("Hello from hello, on ESP32 emulator with EspOS 0.5.0", "argument 1: one", "argument 2: two three"))
     check("run by path, into a file", (b.run("app run /sd/bin/hello.elf > /data/out"), b.run("cat /data/out")), lambda t: "Hello from" in t[1])
     b.run("rm /data/out")
     check("a file that isn't an app", b.run("junk"), has("cannot be loaded"))
@@ -471,10 +471,21 @@ def test_navigation(b):
     keys('"echo typed > /data/n.txt"', "enter")
     check("terminal after two apps", b.run("cat /data/n.txt"), "typed")
     keys("start", "next", "next", "next", "ok")         # Home > Settings
-    keys("next", "next", "ok")                          # name of the board
+    keys("next", "next", "next", "ok")                  # name of the board
     keys("backspace " * 20, "salon", "enter")
     check("name set from the screen", b.run("hostname"), has("salon"))
     b.run("hostname espos")
+
+    keys("start", "next", "next", "next", "ok")
+    keys("next", "next", "ok")                          # colours: the one in use is selected
+    dark = look()
+    keys("next", "ok")
+    check("colour chosen on the screen", b.run("theme"), has("dark #4C8DF5"))
+    check("command for the colours", b.run("theme light #C04020"), has("light #C04020"))
+    check("light background", sum(look()[0]) > 600 > 200 > sum(dark[0]), True)
+    check("bad colour", b.run("theme #12345"), has("usage"))
+    b.run("theme dark green")
+    check("first colours again", look() == dark, True)
     keys("start")
 
 
@@ -550,11 +561,13 @@ def main():
             test_elf(b)
             test_standalone(b)
             print(b.run("info"))
+            b.run("theme light blue")
             b.stop()
             b.start(sd=False)
             b.boot()
             check("boots without an SD card", b.run("ls /"), lambda t: "sd" not in t)
-            check("the settings survive a restart", (b.run("passwd"), b.run("wifi status")), lambda t: PASSWORD in t[0] and "Maison" in t[1])
+            check("the settings survive a restart", (b.run("passwd"), b.run("wifi status"), b.run("theme")),
+                  lambda t: PASSWORD in t[0] and "Maison" in t[1] and "light #4C8DF5" in t[2])
             check("the name and the time settings too", (b.run("hostname"), b.run("ntp"), mdns_announces(b, "salon-2")), lambda t: "salon-2" in t[0] and t[1:] == ("off", True))
 
             for size in ("small", "large"):

@@ -269,6 +269,8 @@ static void change_brightness(lv_event_t *event)
 
 static void open_wifi(lv_event_t *event) { eos_ui_wifi(); }
 
+static void open_theme(lv_event_t *event) { eos_ui_theme(); }
+
 static void build_settings(lv_obj_t *content)
 {
     char text[64];
@@ -277,6 +279,8 @@ static void build_settings(lv_obj_t *content)
     eos_ui_button(list, LV_SYMBOL_WIFI, "WiFi", text, open_wifi, NULL);
     snprintf(text, sizeof(text), "%d %%", eos_display_brightness());
     eos_ui_button(list, LV_SYMBOL_EYE_OPEN, "Luminosité", text, change_brightness, NULL);
+    eos_ui_theme_summary(text, sizeof(text));
+    eos_ui_button(list, LV_SYMBOL_TINT, "Couleurs", text, open_theme, NULL);
     eos_net_settings_t net;
     eos_net_get(&net);
     snprintf(text, sizeof(text), "%s.local", net.hostname);

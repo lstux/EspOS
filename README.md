@@ -1,6 +1,6 @@
 # EspOS
 
-Socle réutilisable pour ESP32 et ESP32-S3 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.4.0 : le Bluetooth n'est pas encore pris en charge.
+Socle réutilisable pour ESP32 et ESP32-S3 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.5.0 : le Bluetooth n'est pas encore pris en charge.
 
 ![L'interface dans l'émulateur](docs/ecran.png)
 
@@ -85,6 +85,10 @@ Sans clavier, OK sur un champ de texte ouvre un clavier AZERTY à l'écran. `scr
 | Boutons, dans une app ou sur le clavier à l'écran | gauche, droite (se répètent) | milieu | milieu, appui long | | |
 | Clavier | Fn + K, M, N, $ | Entrée | Alt + effacer | | |
 | Gamepad | croix | A | B | Start | Select |
+
+**Couleurs.** Réglages, « Couleurs » propose huit couleurs et un fond sombre ou clair. La commande `theme` fait de même et accepte n'importe quelle couleur, par exemple `theme light #C04020`. Le choix est enregistré. Les apps qui dessinent gardent leurs propres couleurs.
+
+![Trois thèmes](docs/themes.png)
 
 L'interface s'adapte à la taille de l'écran, avec trois niveaux (`eos_ui_layout()` dans `components/eos_ui/eos_ui.c`) :
 

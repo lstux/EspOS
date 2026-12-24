@@ -1,5 +1,5 @@
 if(CONFIG_EOS_DISPLAY)
-    set(sources "eos_ui.c" "eos_ui_home.c" "eos_ui_widgets.c" "eos_ui_screens.c" "eos_ui_keyboard.c" "eos_term.c" "eos_term_shell.c")
+    set(sources "eos_ui.c" "eos_ui_home.c" "eos_ui_theme.c" "eos_ui_widgets.c" "eos_ui_screens.c" "eos_ui_keyboard.c" "eos_term.c" "eos_term_shell.c")
 endif()
 idf_component_register(
     SRCS ${sources}

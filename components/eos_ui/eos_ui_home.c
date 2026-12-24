@@ -161,7 +161,7 @@ static void add_system_icons(lv_obj_t *grid)
         { EOS_ICON_SETTINGS, "Réglages", eos_ui_settings },
     };
     for (size_t i = 0; i < sizeof(items) / sizeof(items[0]); i++) {
-        lv_obj_t *icon = eos_ui_icon(grid, items[i].icon, &eos_font_icons, lv_color_hex(0x33423E), NULL, items[i].name, open_screen, items[i].show);
+        lv_obj_t *icon = eos_ui_icon(grid, items[i].icon, &eos_font_icons, EOS_COLOR_ICON, NULL, items[i].name, open_screen, items[i].show);
         if (i == 0) lv_group_focus_obj(icon);
     }
 }
@@ -249,7 +249,7 @@ static lv_obj_t *add_tile(lv_obj_t *row, const char *icon, const char *text, lv_
     lv_obj_set_style_bg_color(tile, EOS_COLOR_SURFACE, 0);
     lv_obj_set_style_bg_opa(tile, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(tile, EOS_COLOR_ACCENT, LV_STATE_FOCUS_KEY);
-    lv_obj_set_style_text_color(tile, lv_color_black(), LV_STATE_FOCUS_KEY);
+    lv_obj_set_style_text_color(tile, EOS_COLOR_ON_ACCENT, LV_STATE_FOCUS_KEY);
     lv_obj_t *image = lv_label_create(tile);
     lv_obj_set_style_text_font(image, &eos_font_icons, 0);
     lv_label_set_text(image, icon);
@@ -293,7 +293,8 @@ static void build_recents(lv_obj_t *content)
         eos_ui_text(list, text);
     }
     eos_ui_text(list, s_recent[0][0] ? "Apps récentes" : "Aucune app récente");
-    lv_obj_t *grid = eos_ui_icon_grid(list, eos_ui_width() - 16);
+    lv_obj_t *grid = eos_ui_icon_grid(list, eos_ui_width());
+    lv_obj_set_width(grid, lv_pct(100));
     lv_obj_set_style_pad_hor(grid, 0, 0);
     for (int i = 0; i < RECENT_COUNT && s_recent[i][0]; i++) add_app(grid, s_recent[i]);
     lv_group_focus_obj(s_recent[0][0] ? lv_obj_get_child(grid, 0) : wifi_tile);

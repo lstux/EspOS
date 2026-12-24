@@ -29,7 +29,7 @@ lv_obj_t *eos_ui_button(lv_obj_t *list, const char *icon, const char *text, cons
     lv_obj_set_style_bg_color(button, EOS_COLOR_SURFACE, 0);
     lv_obj_set_style_bg_opa(button, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(button, EOS_COLOR_ACCENT, LV_STATE_FOCUS_KEY);
-    lv_obj_set_style_text_color(button, lv_color_black(), LV_STATE_FOCUS_KEY);
+    lv_obj_set_style_text_color(button, EOS_COLOR_ON_ACCENT, LV_STATE_FOCUS_KEY);
     lv_obj_t *image = lv_label_create(button);
     lv_label_set_text(image, icon);
     lv_obj_align(image, LV_ALIGN_LEFT_MID, 0, 0);
@@ -88,7 +88,7 @@ lv_obj_t *eos_ui_icon(lv_obj_t *grid, const char *icon, const lv_font_t *font, l
     lv_obj_set_size(cell, (intptr_t)lv_obj_get_user_data(grid), eos_ui_icon_height());
     lv_obj_set_style_pad_ver(cell, 4, 0);
     lv_obj_set_style_radius(cell, 12, 0);
-    lv_obj_set_style_bg_color(cell, lv_color_white(), 0);
+    lv_obj_set_style_bg_color(cell, EOS_COLOR_TEXT, 0);
     lv_obj_set_style_bg_opa(cell, LV_OPA_30, LV_STATE_FOCUS_KEY);
 
     lv_obj_t *disc = lv_obj_create(cell);
