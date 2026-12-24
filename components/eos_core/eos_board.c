@@ -18,7 +18,7 @@ static const eos_board_t s_board = {
     .name = "ESP32 emulator",
     .spi_mosi = -1,
     .sd = EOS_SD_SDMMC, .sd_cs = -1,
-    .display = { EOS_DISPLAY_QEMU, 320, 240, .cs = -1, .dc = -1, .reset = -1, .backlight = -1 },
+    .display = { EOS_DISPLAY_QEMU, CONFIG_EOS_QEMU_WIDTH, CONFIG_EOS_QEMU_HEIGHT, .cs = -1, .dc = -1, .reset = -1, .backlight = -1 },
     .buttons = { -1, -1, -1 },
     .face_sda = -1, .face_scl = -1, .face_irq = -1,
 };

@@ -30,15 +30,15 @@ static const char *const s_symbols[] = {
 static const lv_buttonmatrix_ctrl_t s_letters_ctrl[] = {
     KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1),
     KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1),
-    SPECIAL(3), KEY(2), KEY(2), KEY(2), KEY(2), KEY(2), KEY(2), SPECIAL(3),
-    SPECIAL(3), SPECIAL(2), KEY(8), SPECIAL(2), SPECIAL(3),
+    SPECIAL(4), KEY(2), KEY(2), KEY(2), KEY(2), KEY(2), KEY(2), SPECIAL(4),
+    SPECIAL(4), SPECIAL(2), KEY(8), SPECIAL(2), SPECIAL(4),
 };
 static const lv_buttonmatrix_ctrl_t s_symbols_ctrl[] = {
     KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1),
     KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1),
     KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), SPECIAL(1),
     KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1),
-    SPECIAL(3), SPECIAL(2), KEY(4), KEY(2), KEY(2), KEY(2), SPECIAL(2), SPECIAL(3),
+    SPECIAL(4), SPECIAL(2), KEY(2), KEY(2), KEY(2), KEY(2), SPECIAL(2), SPECIAL(4),
 };
 
 static void close_keyboard(void)
@@ -46,6 +46,8 @@ static void close_keyboard(void)
     if (!s_keyboard) return;
     lv_obj_delete_async(s_keyboard);
     s_keyboard = NULL;
+    lv_obj_set_style_pad_bottom(lv_obj_get_parent(s_field), 0, 0);
+    eos_ui_navigation(true);
 }
 
 static void submit(void)
@@ -60,8 +62,8 @@ static void open_keyboard(void)
 {
     s_keyboard = lv_keyboard_create(lv_screen_active());
     lv_group_remove_obj(s_keyboard);        /* it gets its keys from eos_ui_text_field_key() */
-    lv_obj_set_size(s_keyboard, lv_pct(100), 120);
-    lv_obj_align(s_keyboard, LV_ALIGN_BOTTOM_MID, 0, -22);
+    lv_obj_set_size(s_keyboard, lv_pct(100), eos_ui_layout()->keyboard_height);
+    lv_obj_align(s_keyboard, LV_ALIGN_BOTTOM_MID, 0, -eos_ui_layout()->navigation_height);
     lv_keyboard_set_map(s_keyboard, LV_KEYBOARD_MODE_TEXT_LOWER, s_lower, s_letters_ctrl);
     lv_keyboard_set_map(s_keyboard, LV_KEYBOARD_MODE_TEXT_UPPER, s_upper, s_letters_ctrl);
     lv_keyboard_set_map(s_keyboard, LV_KEYBOARD_MODE_SPECIAL, s_symbols, s_symbols_ctrl);
@@ -69,6 +71,22 @@ static void open_keyboard(void)
     lv_buttonmatrix_set_selected_button(s_keyboard, 0);
     lv_obj_add_state(s_keyboard, LV_STATE_FOCUSED | LV_STATE_FOCUS_KEY);
     lv_obj_add_event_cb(s_keyboard, keyboard_ready, LV_EVENT_READY, NULL);
+    if (eos_ui_layout()->level == EOS_UI_SMALL) {
+        lv_obj_set_style_pad_all(s_keyboard, 2, 0);
+        lv_obj_set_style_pad_gap(s_keyboard, 1, 0);
+        lv_obj_set_style_text_letter_space(s_keyboard, -1, LV_PART_ITEMS);
+    }
+
+    /* Keeps the field in sight, just above the keyboard */
+    lv_obj_t *list = lv_obj_get_parent(s_field);
+    lv_obj_set_style_pad_bottom(list, eos_ui_layout()->keyboard_height, 0);
+    lv_obj_update_layout(lv_screen_active());
+    lv_area_t field, keyboard;
+    lv_obj_get_coords(s_field, &field);
+    lv_obj_get_coords(s_keyboard, &keyboard);
+    if (field.y2 + 3 > keyboard.y1) lv_obj_scroll_by(list, 0, keyboard.y1 - field.y2 - 3, LV_ANIM_OFF);
+
+    eos_ui_navigation(false);       /* holding left or right moves along the keyboard */
 }
 
 static void keyboard_key(uint32_t key)
@@ -117,7 +135,7 @@ bool eos_ui_text_field_key(eos_key_t key)
     }
 }
 
-static void deleted(lv_event_t *event)
+void eos_ui_text_field_leave(void)
 {
     close_keyboard();
     s_field = NULL;
@@ -125,12 +143,12 @@ static void deleted(lv_event_t *event)
 
 lv_obj_t *eos_ui_text_field(lv_obj_t *parent, const char *placeholder, void (*callback)(const char *text))
 {
-    close_keyboard();
+    eos_ui_text_field_leave();
     s_submit = callback;
     s_field = lv_textarea_create(parent);
     lv_textarea_set_one_line(s_field, true);
     lv_textarea_set_placeholder_text(s_field, placeholder);
-    lv_obj_add_event_cb(s_field, deleted, LV_EVENT_DELETE, NULL);
+    lv_obj_set_style_pad_ver(s_field, eos_ui_layout()->level == EOS_UI_SMALL ? 2 : 6, 0);
     lv_group_focus_obj(s_field);
     return s_field;
 }

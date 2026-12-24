@@ -14,6 +14,15 @@ menu "EspOS"
             depends on IDF_TARGET_ESP32
     endchoice
 
+    config EOS_QEMU_WIDTH
+        int "Width of the emulated display"
+        depends on EOS_BOARD_QEMU
+        default 320
+    config EOS_QEMU_HEIGHT
+        int "Height of the emulated display"
+        depends on EOS_BOARD_QEMU
+        default 240
+
     config EOS_DISPLAY
         bool
         default y if EOS_BOARD_M5STACK_CORE || EOS_BOARD_QEMU

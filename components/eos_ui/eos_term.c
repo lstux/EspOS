@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define COLUMNS 53              /* 320 pixels / 6 */
+#define CELL_WIDTH 6            /* pixels */
 #define LINES 100
 #define CELL_HEIGHT 13
 
@@ -16,7 +16,9 @@ static int s_column;
 static int s_view;              /* lines between the end of the text and the bottom of the view */
 static lv_obj_t *s_object;
 
-static char *line_at(int index) { return s_cells + (s_first + index) % LINES * COLUMNS; }
+static int s_columns;           /* as many as the display is wide */
+
+static char *line_at(int index) { return s_cells + (s_first + index) % LINES * s_columns; }
 
 static int visible_rows(void) { return s_object ? lv_obj_get_height(s_object) / CELL_HEIGHT : 1; }
 
@@ -30,7 +32,7 @@ static void new_line(void)
 {
     if (s_count < LINES) s_count++;
     else s_first = (s_first + 1) % LINES;
-    memset(line_at(s_count - 1), ' ', COLUMNS);
+    memset(line_at(s_count - 1), ' ', s_columns);
     s_column = 0;
 }
 
@@ -39,12 +41,12 @@ static void clear(void)
     s_first = 0;
     s_count = 1;
     s_column = 0;
-    memset(line_at(0), ' ', COLUMNS);
+    memset(line_at(0), ' ', s_columns);
 }
 
 static void put_char(unsigned char c)
 {
-    if (s_column == COLUMNS) new_line();
+    if (s_column == s_columns) new_line();
     line_at(s_count - 1)[s_column++] = c;
 }
 
@@ -82,11 +84,11 @@ static void put_byte(unsigned char c)
                 s_column--;
             } else if (s_count > 1) {       /* back over a line that was cut at the right edge */
                 s_count--;
-                s_column = COLUMNS - 1;
+                s_column = s_columns - 1;
             }
             break;
         case '\t':
-            do put_char(' '); while (s_column % 8 && s_column < COLUMNS);
+            do put_char(' '); while (s_column % 8 && s_column < s_columns);
             break;
         default:
             if (c >= 0x20 && c < 0x7F) put_char(c);
@@ -127,9 +129,9 @@ static void draw(lv_event_t *event)
         lv_area_t line = { area.x1, area.y1 + row * CELL_HEIGHT, area.x2, area.y1 + (row + 1) * CELL_HEIGHT - 1 };
         if (line.y2 < layer->_clip_area.y1 || line.y1 > layer->_clip_area.y2) continue;
         const char *cells = line_at(top + row);
-        char text[COLUMNS * 2 + 1];
+        char text[s_columns * 2 + 1];
         size_t len = 0;
-        int last = COLUMNS - 1;
+        int last = s_columns - 1;
         while (last >= 0 && cells[last] == ' ') last--;
         for (int i = 0; i <= last; i++) {
             const unsigned char c = cells[i];
@@ -141,18 +143,22 @@ static void draw(lv_event_t *event)
             dsc.text = text;
             lv_draw_label(layer, &dsc, &line);
         }
-        if (top + row == s_count - 1 && s_column < COLUMNS) {
+        if (top + row == s_count - 1 && s_column < s_columns) {
             lv_draw_rect_dsc_t cursor;
             lv_draw_rect_dsc_init(&cursor);
             cursor.bg_color = EOS_COLOR_ACCENT;
-            const int x = line.x1 + s_column * 6;
+            const int x = line.x1 + s_column * CELL_WIDTH;
             const lv_area_t box = { x, line.y1 + 1, x + 5, line.y2 - 1 };
             lv_draw_rect(layer, &cursor, &box);
         }
     }
 }
 
-static void deleted(lv_event_t *event) { s_object = NULL; }
+static void deleted(lv_event_t *event)
+{
+    /* The next one may already be there, as LVGL deletes the old screen later */
+    if (lv_event_get_target(event) == s_object) s_object = NULL;
+}
 
 lv_obj_t *eos_term_create(lv_obj_t *parent)
 {
@@ -168,7 +174,8 @@ lv_obj_t *eos_term_create(lv_obj_t *parent)
 
 esp_err_t eos_term_init(void)
 {
-    s_cells = malloc(LINES * COLUMNS);
+    s_columns = lv_display_get_horizontal_resolution(NULL) / CELL_WIDTH;
+    s_cells = malloc(LINES * s_columns);
     if (!s_cells) return ESP_ERR_NO_MEM;
     clear();
     return ESP_OK;

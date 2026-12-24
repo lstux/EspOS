@@ -4,15 +4,43 @@
 #include "lvgl.h"
 
 #define EOS_COLOR_BACKGROUND lv_color_hex(0x101514)
-#define EOS_COLOR_BAR lv_color_hex(0x1C2523)
+#define EOS_COLOR_WALLPAPER lv_color_hex(0x1D5A4C)
+#define EOS_COLOR_SURFACE lv_color_hex(0x1F2927)
 #define EOS_COLOR_TEXT lv_color_hex(0xE6ECEA)
 #define EOS_COLOR_MUTED lv_color_hex(0x93A19D)
 #define EOS_COLOR_ACCENT lv_color_hex(0x2BB08A)
 
+/*
+ * The interface has three levels, by the size of the display. Small ones, around 160x160, show the essentials. Large
+ * ones, from 480x320, get more on the home screen.
+ */
+typedef enum { EOS_UI_SMALL, EOS_UI_STANDARD, EOS_UI_LARGE } eos_ui_level_t;
+
 typedef struct {
+    eos_ui_level_t level;
+    int status_height, title_height, navigation_height, keyboard_height;
+    int icon_size;
+    int cell_width;             /* the least, for an icon and its name */
+} eos_ui_layout_t;
+
+const eos_ui_layout_t *eos_ui_layout(void);
+int eos_ui_width(void);
+int eos_ui_height(void);
+
+/* In eos_font_icons */
+#define EOS_ICON_TERMINAL "\xEF\x84\xA0"
+#define EOS_ICON_APPS "\xEF\x80\x8A"
+#define EOS_ICON_WIFI "\xEF\x87\xAB"
+#define EOS_ICON_SETTINGS "\xEF\x80\x93"
+#define EOS_ICON_BRIGHTNESS "\xEF\x86\x85"
+#define EOS_ICON_WEB "\xEF\x82\xAC"
+
+/* ---- Screens ---- */
+
+typedef struct {
+    /** NULL to leave its place to the content */
     const char *title;
-    /** What the three front buttons do */
-    const char *hints[3];
+    bool wallpaper;
     void (*build)(lv_obj_t *content);
     /** Called every second while the screen is shown. Can be NULL. */
     void (*refresh)(void);
@@ -23,9 +51,51 @@ typedef struct {
 
 /** Replaces the content of the display. LVGL callbacks can call it on their own screen. */
 void eos_ui_show(const eos_screen_t *screen);
+const eos_screen_t *eos_ui_current(void);
+
 void eos_ui_home(void);
+/** Quick settings and recent apps, over any screen */
+void eos_ui_recents(void);
+void eos_ui_terminal(void);
+void eos_ui_wifi(void);
+void eos_ui_settings(void);
+
+/**
+ * True: the front buttons go back, home and to the recent apps when they are held down, and the navigation bar
+ * says so. False: the left and right ones repeat.
+ */
+void eos_ui_navigation(bool shown);
+
+/* ---- What several screens show ---- */
+
+/** Local time, in strftime() format. @return false when the clock isn't set */
+bool eos_ui_time(char *out, size_t size, const char *format);
+/** "jeudi 24 décembre". @return false when the clock isn't set */
+bool eos_ui_date(char *out, size_t size);
+void eos_ui_wifi_summary(char *out, size_t size);
+/** @return the new brightness */
+int eos_ui_next_brightness(void);
+
+/* ---- Widgets ---- */
+
+/** A column that scrolls */
+lv_obj_t *eos_ui_list(lv_obj_t *parent);
+/** A line of a list, with an icon of the text font. @param detail a second line, or NULL */
+lv_obj_t *eos_ui_button(lv_obj_t *list, const char *icon, const char *text, const char *detail, lv_event_cb_t clicked, void *data);
+void eos_ui_button_set_detail(lv_obj_t *button, const char *detail);
+lv_obj_t *eos_ui_text(lv_obj_t *list, const char *text);
+
+/** Launcher icons, as many per line as fit in @a width pixels */
+lv_obj_t *eos_ui_icon_grid(lv_obj_t *parent, int width);
+int eos_ui_icon_columns(int width);
+int eos_ui_icon_height(void);
+/** @param font the font of @a icon. @param badge a small symbol in the corner, or NULL */
+lv_obj_t *eos_ui_icon(lv_obj_t *grid, const char *icon, const lv_font_t *font, lv_color_t color, const char *badge, const char *name,
+                      lv_event_cb_t clicked, void *data);
 
 /** A one-line text field. When it has the focus, OK opens the on-screen keyboard. */
 lv_obj_t *eos_ui_text_field(lv_obj_t *parent, const char *placeholder, void (*submit)(const char *text));
 /** Handles a key for the text field that has the focus. @return false when there is none, or the key isn't for it */
 bool eos_ui_text_field_key(eos_key_t key);
+/** Closes the on-screen keyboard and stops sending keys to the text field, as its screen goes away. */
+void eos_ui_text_field_leave(void);

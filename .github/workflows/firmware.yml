@@ -57,6 +57,8 @@ jobs:
         run: |
           . "$IDF_PATH/export.sh" > /dev/null
           tools/build.sh os qemu
+          tools/build.sh os qemu_small
+          tools/build.sh os qemu_large
           tools/build.sh elf m5stack_core apps/hello
           tools/build.sh elf m5stack_core apps/keys
           tools/build.sh elf m5stack_core apps/snake

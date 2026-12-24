@@ -2,7 +2,7 @@
 """Runs EspOS in Espressif's ESP32 emulator and checks its functions.
 
 Needs qemu-system-xtensa, mkfs.fat and mtools, and these builds:
-    tools/build.sh os qemu
+    tools/build.sh os qemu                              (also qemu_small and qemu_large)
     tools/build.sh elf m5stack_core apps/hello          (also apps/keys, apps/snake and tests/drawing)
     tools/build.sh standalone qemu apps/hello           (also apps/snake)
 """
@@ -115,17 +115,21 @@ class Board:
 
     def screen(self):
         """The display's content, as a function: (x, y) -> (red, green, blue)"""
+        def complete(image):
+            size = re.match(rb"P6\n(\d+) (\d+)\n255\n", image)
+            return size and len(image) >= size.end() + int(size[1]) * int(size[2]) * 3
+
         path = self.dir / "screen.ppm"
         path.unlink(missing_ok=True)
         with socket.socket(socket.AF_UNIX) as monitor:
             monitor.connect(str(self.dir / "monitor"))
             monitor.sendall(f"screendump {path}\n".encode())
             end = time.time() + 10
-            while not path.exists() or path.stat().st_size < 320 * 240 * 3:
+            while not path.exists() or not complete(path.read_bytes()):
                 if time.time() > end:
                     raise AssertionError("no image of the screen")
                 time.sleep(0.05)
-        header, size, _, pixels = path.read_bytes().split(b"\n", 3)
+        _, size, _, pixels = path.read_bytes().split(b"\n", 3)
         width = int(size.split()[0])
         return lambda x, y: tuple(pixels[(y * width + x) * 3:(y * width + x) * 3 + 3])
 
@@ -382,7 +386,7 @@ def free_ram(b):
 def test_elf(b):
     check("list", b.run("app list"), has("module      /sd/bin/hello.elf", "standalone  /sd/bin/hello.bin"))
     check("run by name, with arguments", b.run('hello one "two three"'),
-          has("Hello from hello, on ESP32 emulator with EspOS 0.3.0", "argument 1: one", "argument 2: two three"))
+          has("Hello from hello, on ESP32 emulator with EspOS 0.4.0", "argument 1: one", "argument 2: two three"))
     check("run by path, into a file", (b.run("app run /sd/bin/hello.elf > /data/out"), b.run("cat /data/out")), lambda t: "Hello from" in t[1])
     b.run("rm /data/out")
     check("a file that isn't an app", b.run("junk"), has("cannot be loaded"))
@@ -428,11 +432,45 @@ def test_screen(b):
     keys("start")
 
 
+def test_navigation(b):
+    """Back, home and recent apps, on whatever size of display"""
+    def keys(*args, wait=1):
+        b.run("keys send " + " ".join(args))
+        time.sleep(wait)
+
+    def look():
+        s = b.screen()
+        return [s(x, y) for y in range(20, 140, 3) for x in range(0, 160, 3)]
+
+    b.run("rm /data/n.txt")
+    keys("start")
+    home = look()
+    keys("next", "ok")
+    apps = look()
+    check("another screen", apps != home, True)
+    keys("select")
+    check("recent apps", look() not in (home, apps), True)
+    keys("back")
+    check("back to the screen below", look() == apps, True)
+    keys("start")
+    check("home", look() == home, True)
+    keys("next", "ok", "ok", wait=3)                    # the first app
+    keys("start", "select", "ok", wait=3)               # the last one again
+    keys('"echo typed > /data/n.txt"', "enter")
+    check("terminal after two apps", b.run("cat /data/n.txt"), "typed")
+    keys("start", "next", "next", "next", "ok")         # Home > Settings
+    keys("next", "next", "ok")                          # name of the board
+    keys("backspace " * 20, "salon", "enter")
+    check("name set from the screen", b.run("hostname"), has("salon"))
+    b.run("hostname espos")
+    keys("start")
+
+
 def test_drawing(b):
     red, green, blue, white, black = (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255), (0, 0, 0)
-    before = b.screen()
     b.run("keys send start ok")     # Home > Terminal
     time.sleep(1.5)
+    before = b.screen()
     b.run('keys send "drawing > /data/s.txt" enter')
     time.sleep(3)
     s = b.screen()
@@ -449,7 +487,7 @@ def test_drawing(b):
     b.run("keys send x")
     time.sleep(2)
     s = b.screen()
-    check("the interface comes back", [s(x, 5) for x in (2, 160)], [before(x, 5) for x in (2, 160)])
+    check("the interface comes back", [s(x, y) for x in range(320) for y in (5, 228)] == [before(x, y) for x in range(320) for y in (5, 228)], True)
     width = re.search(r"text (\d+) (\d+)", b.run("cat /data/s.txt"))
     check("width of a text", width and width[1] == width[2] and int(width[1]) > 80, True)
 
@@ -490,6 +528,7 @@ def main():
             b.run(f"passwd {PASSWORD}")
             test_files(b)
             test_screen(b)
+            test_navigation(b)
             test_drawing(b)
             test_web(b)
             test_web_files(b)
@@ -505,6 +544,18 @@ def main():
             check("boots without an SD card", b.run("ls /"), lambda t: "sd" not in t)
             check("the settings survive a restart", (b.run("passwd"), b.run("wifi status")), lambda t: PASSWORD in t[0] and "Maison" in t[1])
             check("the name and the time settings too", (b.run("hostname"), b.run("ntp"), mdns_announces(b, "salon-2")), lambda t: "salon-2" in t[0] and t[1:] == ("off", True))
+
+            for size in ("small", "large"):
+                print(f"-- {size} display")
+                other = Board(workdir)
+                other.flash = Path(workdir) / "other.bin"
+                other.make_flash(BUILD / f"qemu_{size}/os")
+                other.start()
+                try:
+                    other.boot()
+                    test_navigation(other)
+                finally:
+                    other.stop()
 
             standalone = Board(workdir)
             standalone.flash = Path(workdir) / "alone.bin"

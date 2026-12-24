@@ -63,7 +63,7 @@ static void place_food(void)
 
 static void message(const char *title, const char *hint)
 {
-    const int width = 220, height = 80;
+    const int width = eos_gfx_width() < 224 ? eos_gfx_width() - 4 : 220, height = 80;
     const int x = (eos_gfx_width() - width) / 2, y = (eos_gfx_height() - height) / 2;
     eos_gfx_fill(x, y, width, height, BACKGROUND);
     eos_gfx_rect(x, y, width, height, SNAKE);

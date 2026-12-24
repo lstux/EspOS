@@ -1,6 +1,6 @@
 # EspOS
 
-Socle réutilisable pour ESP32 et ESP32-S3 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.3.0 : le Bluetooth n'est pas encore pris en charge.
+Socle réutilisable pour ESP32 et ESP32-S3 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.4.0 : le Bluetooth n'est pas encore pris en charge.
 
 ![L'interface dans l'émulateur](docs/ecran.png)
 
@@ -49,7 +49,7 @@ Il faut Python et `pip install esptool`. Remplace `PORT` par le port série (`CO
 | `hello un deux` | « Hello from… », puis retour au shell |
 | `app run /sd/bin/hello.bin` | copie l'image, redémarre sur l'app ; un reset ramène à EspOS |
 | l'écran | le menu d'accueil s'affiche, avec des couleurs normales (fond noir, sélection verte) |
-| les 3 boutons | gauche et droite déplacent la sélection, celui du milieu valide, et revient en arrière s'il reste appuyé |
+| les 3 boutons | gauche et droite déplacent la sélection, celui du milieu valide. En appui long : retour à gauche, accueil au milieu, apps récentes à droite |
 | `keys`, avec une face branchée | « Face keyboard » pour le clavier et la calculatrice, « Face gamepad » pour le gamepad |
 
 Sans réseau enregistré, ou après 5 échecs de connexion, la carte crée son propre réseau `EspOS-XXXX`. Son mot de passe est celui de la page web.
@@ -75,13 +75,28 @@ La page est en HTTP : le mot de passe circule sans chiffrement sur le réseau lo
 
 ## L'écran et les faces
 
-Le menu mène au terminal, aux apps, au WiFi et aux informations de la carte (adresse et mot de passe de la page web compris). Sans clavier, OK sur un champ de texte ouvre un clavier AZERTY à l'écran. `screen 0` à `screen 100` règle la luminosité.
+L'interface suit celle d'Android : barre d'état en haut (heure, carte SD, WiFi), accueil avec des icônes, et barre de navigation juste au-dessus des trois boutons. Les symboles ◁ ○ ▢ sont l'appui long, le texte gris l'appui court. ▢ ouvre les apps récentes et les réglages rapides (WiFi, luminosité). L'adresse et le mot de passe de la page web sont dans Réglages, « À propos de la carte ». Une app marquée d'une flèche ronde est une image complète : elle redémarre la carte.
 
-| | Se déplacer | Valider | Retour | Accueil |
-|---|---|---|---|---|
-| Boutons | gauche, droite | milieu | milieu, appui long | |
-| Clavier | Fn + K, M, N, $ | Entrée | Alt + effacer | |
-| Gamepad | croix | A | B | Start |
+Sans clavier, OK sur un champ de texte ouvre un clavier AZERTY à l'écran. `screen 0` à `screen 100` règle la luminosité.
+
+| | Se déplacer | Valider | Retour | Accueil | Apps récentes |
+|---|---|---|---|---|---|
+| Boutons, dans l'interface | gauche, droite | milieu | gauche, appui long | milieu, appui long | droite, appui long |
+| Boutons, dans une app ou sur le clavier à l'écran | gauche, droite (se répètent) | milieu | milieu, appui long | | |
+| Clavier | Fn + K, M, N, $ | Entrée | Alt + effacer | | |
+| Gamepad | croix | A | B | Start | Select |
+
+L'interface s'adapte à la taille de l'écran, avec trois niveaux (`eos_ui_layout()` dans `components/eos_ui/eos_ui.c`) :
+
+| Niveau | Écran | Accueil |
+|---|---|---|
+| petit | petit côté de moins de 200 pixels, comme 160x160 | les quatre icônes du système |
+| standard | comme 320x240 | en plus, l'heure, la date et une ligne d'apps |
+| grand | à partir de 480x320 | en plus, l'état du réseau et de la mémoire, et davantage d'apps |
+
+![L'accueil sur les trois tailles](docs/tailles.png)
+
+`qemu_small` et `qemu_large` sont l'émulateur avec un petit et un grand écran.
 
 Dans le terminal, les boutons gauche et droite font défiler le texte. Fn + K et Fn + M rappellent les commandes précédentes.
 
@@ -106,7 +121,7 @@ Avec ESP-IDF 5.5 activé (`. $IDF_PATH/export.sh`) :
 
 Les résultats sont dans `build/<carte>/`. Une nouvelle carte se décrit dans `configs/` et `components/eos_core/eos_board.c`. Pour la publier, l'ajouter aussi dans `.github/workflows/firmware.yml` et `site/devices.json`.
 
-Tests dans l'émulateur (il faut `qemu-system-xtensa` d'Espressif et `mtools`) : compiler `os` et `standalone` (`apps/hello`, `apps/snake`) pour `qemu`, `elf` de `apps/hello`, `apps/keys`, `apps/snake` et `tests/drawing` pour `m5stack_core`, puis lancer `python tests/test_qemu.py`.
+Tests dans l'émulateur (il faut `qemu-system-xtensa` d'Espressif et `mtools`) : compiler `os` pour `qemu`, `qemu_small` et `qemu_large`, `standalone` (`apps/hello`, `apps/snake`) pour `qemu`, `elf` de `apps/hello`, `apps/keys`, `apps/snake` et `tests/drawing` pour `m5stack_core`, puis lancer `python tests/test_qemu.py`.
 
 ## Écrire une app
 
@@ -136,4 +151,4 @@ Un module n'est pas isolé : s'il plante, la carte redémarre.
 
 ## Licences
 
-Code tiers inclus, avec ses licences : commandes de BreezyBox (MIT, `components/eos_shell/breezybox`), et `mdns`, `elf_loader`, `cmake_utilities`, `littlefs` et `lvgl` (MIT) dans `third_party`. La séquence de démarrage de l'écran vient de M5GFX (FreeBSD). Les polices sont Montserrat (OFL) et DejaVu Sans Mono (`components/eos_display/fonts`). EspOS lui-même est sous GPL v3 (`LICENSE`).
+Code tiers inclus, avec ses licences : commandes de BreezyBox (MIT, `components/eos_shell/breezybox`), et `mdns`, `elf_loader`, `cmake_utilities`, `littlefs` et `lvgl` (MIT) dans `third_party`. La séquence de démarrage de l'écran vient de M5GFX (FreeBSD). Les polices sont Montserrat et Font Awesome (OFL), et DejaVu Sans Mono (`components/eos_display/fonts`). EspOS lui-même est sous GPL v3 (`LICENSE`).

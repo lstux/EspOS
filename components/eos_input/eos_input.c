@@ -20,12 +20,15 @@ enum { LEFT, MIDDLE, RIGHT, BUTTON_COUNT };
 typedef struct {
     bool down;
     bool long_sent;
+    bool navigate;              /* a long press is back, home or recent apps */
+    bool repeats;
     uint8_t unstable;           /* polls in a row that differ from "down" */
     uint16_t held;              /* polls since it went down */
 } button_t;
 
 static QueueHandle_t s_keys;
 static volatile bool s_grabbed;
+static volatile bool s_navigate;
 
 bool eos_key_read(eos_key_t *key, uint32_t timeout_ms)
 {
@@ -46,32 +49,36 @@ void eos_key_grab(bool grab)
 
 bool eos_key_grabbed(void) { return s_grabbed; }
 
+void eos_buttons_navigate(bool navigate) { s_navigate = navigate; }
+
 static void poll_button(int index, bool low)
 {
+    static const eos_key_t short_keys[] = { EOS_KEY_PREV, EOS_KEY_OK, EOS_KEY_NEXT };
+    static const eos_key_t long_keys[] = { EOS_KEY_BACK, EOS_KEY_START, EOS_KEY_SELECT };
     static button_t buttons[BUTTON_COUNT];
     button_t *b = &buttons[index];
     if (low != b->down) {
         if (++b->unstable < STABLE_POLLS) return;
         b->down = low;
-        b->held = 0;
-        if (index != MIDDLE) {
-            if (low) eos_key_send(index == LEFT ? EOS_KEY_PREV : EOS_KEY_NEXT);
-        } else if (low) {
+        if (low) {
+            b->held = 0;
             b->long_sent = false;
-        } else if (!b->long_sent) {
-            eos_key_send(EOS_KEY_OK);
+            b->navigate = s_navigate && !s_grabbed;
+            b->repeats = !b->navigate && index != MIDDLE;
         }
+        /* With a second function for a long press, the first one has to wait for the release */
+        if (low ? b->repeats : !b->repeats && !b->long_sent) eos_key_send(short_keys[index]);
     }
     b->unstable = 0;
     if (!b->down) return;
     b->held++;
-    if (index == MIDDLE) {
+    if (!b->repeats) {
         if (b->held >= LONG_PRESS_POLLS && !b->long_sent) {
             b->long_sent = true;
-            eos_key_send(EOS_KEY_BACK);
+            eos_key_send(b->navigate ? long_keys[index] : EOS_KEY_BACK);
         }
     } else if (b->held >= REPEAT_DELAY_POLLS && (b->held - REPEAT_DELAY_POLLS) % REPEAT_PERIOD_POLLS == 0) {
-        eos_key_send(index == LEFT ? EOS_KEY_PREV : EOS_KEY_NEXT);
+        eos_key_send(short_keys[index]);
     }
 }
 

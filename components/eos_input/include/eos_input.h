@@ -34,9 +34,9 @@ enum {
     EOS_KEY_PREV,               /* left front button */
     EOS_KEY_OK,                 /* middle front button, gamepad A */
     EOS_KEY_NEXT,               /* right front button */
-    EOS_KEY_BACK,               /* middle front button held down, gamepad B */
-    EOS_KEY_SELECT,
-    EOS_KEY_START,
+    EOS_KEY_BACK,               /* middle front button held down (left one in the interface), gamepad B */
+    EOS_KEY_SELECT,             /* in the interface: recent apps. Right front button held down. */
+    EOS_KEY_START,              /* in the interface: home. Middle front button held down. */
     EOS_KEY_LAST = EOS_KEY_START,
 };
 
@@ -68,6 +68,11 @@ typedef enum { EOS_FACE_AUTO, EOS_FACE_NONE = EOS_FACE_AUTO, EOS_FACE_KEYBOARD, 
 
 /** Starts reading the board's buttons and face. Does nothing on a board that has neither. */
 esp_err_t eos_input_start(void);
+/**
+ * What holding a front button down does while no app has the keys. True: back, home, recent apps, as on
+ * Android. False, as in apps: the left and right ones repeat, the middle one is EOS_KEY_BACK.
+ */
+void eos_buttons_navigate(bool navigate);
 /** Adds a key to the queue, as if it had been pressed. */
 void eos_key_send(eos_key_t key);
 /** Handles a byte as if the keyboard face had sent it. */

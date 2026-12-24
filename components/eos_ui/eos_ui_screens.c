@@ -1,6 +1,7 @@
 #include "eos_ui_priv.h"
 #include "eos.h"
-#include "eos_apps.h"
+#include "eos_display.h"
+#include "eos_net.h"
 #include "eos_term.h"
 #include "eos_wifi.h"
 
@@ -10,83 +11,6 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-#define HINTS_LIST { LV_SYMBOL_UP, "OK", LV_SYMBOL_DOWN }
-
-static void show_terminal(void);
-static void show_apps(void);
-static void show_wifi(void);
-static void show_info(void);
-
-static lv_obj_t *create_list(lv_obj_t *content)
-{
-    lv_obj_t *list = lv_obj_create(content);
-    lv_obj_remove_style_all(list);
-    lv_obj_set_size(list, lv_pct(100), lv_pct(100));
-    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_all(list, 6, 0);
-    return list;
-}
-
-static lv_obj_t *add_button(lv_obj_t *list, const char *icon, const char *text, lv_event_cb_t clicked, void *data)
-{
-    lv_obj_t *button = lv_button_create(list);
-    lv_obj_remove_style_all(button);
-    lv_obj_set_size(button, lv_pct(100), LV_SIZE_CONTENT);
-    lv_obj_set_style_pad_hor(button, 10, 0);
-    lv_obj_set_style_pad_ver(button, 8, 0);
-    lv_obj_set_style_radius(button, 6, 0);
-    lv_obj_set_style_bg_color(button, EOS_COLOR_ACCENT, LV_STATE_FOCUS_KEY);
-    lv_obj_set_style_bg_opa(button, LV_OPA_COVER, LV_STATE_FOCUS_KEY);
-    lv_obj_set_style_text_color(button, lv_color_black(), LV_STATE_FOCUS_KEY);
-    lv_obj_t *image = lv_label_create(button);
-    lv_label_set_text(image, icon);
-    lv_obj_t *label = lv_label_create(button);
-    lv_obj_set_x(label, 28);
-    lv_label_set_text(label, text);
-    lv_obj_add_event_cb(button, clicked, LV_EVENT_CLICKED, data);
-    return button;
-}
-
-static lv_obj_t *add_text(lv_obj_t *list, const char *text)
-{
-    lv_obj_t *label = lv_label_create(list);
-    lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_set_width(label, lv_pct(100));
-    lv_obj_set_style_text_color(label, EOS_COLOR_MUTED, 0);
-    lv_obj_set_style_pad_all(label, 6, 0);
-    lv_label_set_text(label, text);
-    return label;
-}
-
-/* ---- Home ---- */
-
-static void open_screen(lv_event_t *event)
-{
-    void (*show)(void) = lv_event_get_user_data(event);
-    show();
-}
-
-static void build_home(lv_obj_t *content)
-{
-    static const struct { const char *icon, *text; void (*show)(void); } items[] = {
-        { LV_SYMBOL_KEYBOARD, "Terminal", show_terminal },
-        { LV_SYMBOL_PLAY, "Apps", show_apps },
-        { LV_SYMBOL_WIFI, "WiFi", show_wifi },
-        { LV_SYMBOL_SETTINGS, "Carte", show_info },
-    };
-    lv_obj_t *list = create_list(content);
-    for (size_t i = 0; i < sizeof(items) / sizeof(items[0]); i++) {
-        lv_obj_t *button = add_button(list, items[i].icon, items[i].text, open_screen, items[i].show);
-        lv_obj_set_style_pad_ver(button, 14, 0);
-    }
-}
-
-void eos_ui_home(void)
-{
-    static const eos_screen_t screen = { .title = "EspOS", .hints = HINTS_LIST, .build = build_home };
-    eos_ui_show(&screen);
-}
-
 /* ---- Terminal ---- */
 
 static void build_terminal(lv_obj_t *content) { eos_term_create(content); }
@@ -94,7 +18,7 @@ static void build_terminal(lv_obj_t *content) { eos_term_create(content); }
 static bool terminal_key(eos_key_t key)
 {
     switch (key) {
-        case EOS_KEY_START: return false;
+        case EOS_KEY_START: case EOS_KEY_SELECT: return false;
         case EOS_KEY_BACK:
             if (!eos_term_shell_waits()) return false;
             eos_term_shell_key(key);        /* ends the command's input */
@@ -109,10 +33,9 @@ static bool terminal_key(eos_key_t key)
     }
 }
 
-static void show_terminal(void)
+void eos_ui_terminal(void)
 {
     static const eos_screen_t screen = {
-        .title = "Terminal", .hints = { LV_SYMBOL_UP, "OK  (long : retour)", LV_SYMBOL_DOWN },
         .build = build_terminal, .key = terminal_key, .back = eos_ui_home,
     };
     eos_ui_show(&screen);
@@ -120,43 +43,6 @@ static void show_terminal(void)
         static const char error[] = "Pas assez de mémoire pour le terminal.\n";
         eos_term_write(error, sizeof(error) - 1);
     }
-}
-
-/* ---- Apps ---- */
-
-static void run_app(lv_event_t *event)
-{
-    char command[EOS_PATH_MAX + 16];
-    snprintf(command, sizeof(command), "app run \"%s\"", (const char *)lv_event_get_user_data(event));
-    show_terminal();
-    eos_term_shell_run(command);
-}
-
-static void free_path(lv_event_t *event) { free(lv_event_get_user_data(event)); }
-
-static void add_app(const char *path, bool standalone, void *list)
-{
-    char *copy = strdup(path);
-    if (!copy) return;
-    char text[80];
-    snprintf(text, sizeof(text), "%s%s", strrchr(path, '/') + 1, standalone ? "  (redémarre la carte)" : "");
-    lv_obj_t *button = add_button(list, standalone ? LV_SYMBOL_REFRESH : LV_SYMBOL_PLAY, text, run_app, copy);
-    lv_obj_add_event_cb(button, free_path, LV_EVENT_DELETE, copy);
-}
-
-static void build_apps(lv_obj_t *content)
-{
-    lv_obj_t *list = create_list(content);
-    eos_apps_list(add_app, list);
-    if (lv_obj_get_child_count(list) == 0) add_text(list, "Aucune app. Copie des fichiers .elf ou .bin dans /sd/bin ou /data/bin.");
-}
-
-static void show_apps(void)
-{
-    static const eos_screen_t screen = {
-        .title = "Apps", .hints = { LV_SYMBOL_UP, "OK  (long : retour)", LV_SYMBOL_DOWN }, .build = build_apps, .back = eos_ui_home,
-    };
-    eos_ui_show(&screen);
 }
 
 /* ---- WiFi ---- */
@@ -201,10 +87,10 @@ static void join(const char *password)
 
 static void build_password(lv_obj_t *content)
 {
-    lv_obj_t *list = create_list(content);
+    lv_obj_t *list = eos_ui_list(content);
     char text[96];
     snprintf(text, sizeof(text), "Mot de passe de « %s »", s_chosen);
-    s_wifi_state = add_text(list, text);
+    s_wifi_state = eos_ui_text(list, text);
     lv_obj_t *field = eos_ui_text_field(list, "", join);
     lv_obj_set_width(field, lv_pct(100));
 }
@@ -212,7 +98,7 @@ static void build_password(lv_obj_t *content)
 static void choose_network(lv_event_t *event)
 {
     static const eos_screen_t screen = {
-        .title = "WiFi", .hints = { LV_SYMBOL_LEFT, "OK  (long : retour)", LV_SYMBOL_RIGHT }, .build = build_password, .back = show_wifi,
+        .title = "WiFi", .build = build_password, .back = eos_ui_wifi,
     };
     const eos_wifi_network_t *network = &s_networks[(intptr_t)lv_event_get_user_data(event)];
     strlcpy(s_chosen, network->ssid, sizeof(s_chosen));
@@ -258,32 +144,31 @@ static void build_wifi(lv_obj_t *content)
 {
     eos_wifi_status_t wifi;
     eos_wifi_status(&wifi);
-    s_wifi_list = create_list(content);
-    s_wifi_state = add_text(s_wifi_list, "");
+    s_wifi_list = eos_ui_list(content);
+    s_wifi_state = eos_ui_text(s_wifi_list, "");
     lv_obj_add_event_cb(s_wifi_state, wifi_deleted, LV_EVENT_DELETE, NULL);
-    add_button(s_wifi_list, LV_SYMBOL_REFRESH, s_scan == SCAN_RUNNING ? "Recherche en cours..." : "Chercher les réseaux", start_scan, NULL);
+    eos_ui_button(s_wifi_list, LV_SYMBOL_REFRESH, s_scan == SCAN_RUNNING ? "Recherche..." : "Chercher", NULL, start_scan, NULL);
     if (s_scan == SCAN_DONE) {
         for (int i = 0; i < s_network_count; i++) {
-            char text[80];
-            snprintf(text, sizeof(text), "%s  %d dBm%s", s_networks[i].ssid, s_networks[i].rssi, s_networks[i].secured ? "" : "  (ouvert)");
-            lv_obj_t *button = add_button(s_wifi_list, LV_SYMBOL_WIFI, text, choose_network, (void *)(intptr_t)i);
+            char text[32];
+            snprintf(text, sizeof(text), "%s, %d dBm", s_networks[i].secured ? "Sécurisé" : "Ouvert", s_networks[i].rssi);
+            lv_obj_t *button = eos_ui_button(s_wifi_list, LV_SYMBOL_WIFI, s_networks[i].ssid, text, choose_network, (void *)(intptr_t)i);
             if (i == 0) lv_group_focus_obj(button);
         }
-        if (s_network_count == 0) add_text(s_wifi_list, "Aucun réseau trouvé.");
+        if (s_network_count == 0) eos_ui_text(s_wifi_list, "Aucun réseau trouvé.");
     }
-    if (s_scan == SCAN_FAILED) add_text(s_wifi_list, "La recherche a échoué. Réessaie dans quelques secondes.");
-    if (wifi.ssid[0]) add_button(s_wifi_list, LV_SYMBOL_TRASH, "Oublier ce réseau", forget, NULL);
+    if (s_scan == SCAN_FAILED) eos_ui_text(s_wifi_list, "La recherche a échoué. Réessaie dans quelques secondes.");
+    if (wifi.ssid[0]) eos_ui_button(s_wifi_list, LV_SYMBOL_TRASH, "Oublier ce réseau", NULL, forget, NULL);
     refresh_wifi();
 }
 
 static const eos_screen_t s_wifi_screen = {
-    .title = "WiFi", .hints = { LV_SYMBOL_UP, "OK  (long : retour)", LV_SYMBOL_DOWN },
-    .build = build_wifi, .refresh = refresh_wifi, .back = eos_ui_home,
+    .title = "WiFi", .build = build_wifi, .refresh = refresh_wifi, .back = eos_ui_home,
 };
 
-static void show_wifi(void) { eos_ui_show(&s_wifi_screen); }
+void eos_ui_wifi(void) { eos_ui_show(&s_wifi_screen); }
 
-/* ---- Board ---- */
+/* ---- About the board ---- */
 
 static void add_row(lv_obj_t *list, const char *name, const char *format, ...)
 {
@@ -301,14 +186,19 @@ static void add_row(lv_obj_t *list, const char *name, const char *format, ...)
     lv_obj_set_style_text_color(left, EOS_COLOR_MUTED, 0);
     lv_obj_t *right = lv_label_create(row);
     lv_label_set_text(right, value);
-    lv_obj_set_x(right, 105);
+    if (eos_ui_layout()->level == EOS_UI_SMALL) {
+        lv_obj_set_flex_flow(row, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_width(right, lv_pct(100));
+    } else {
+        lv_obj_set_x(right, 105);
+    }
 }
 
 static void build_info(lv_obj_t *content)
 {
     static const char *const faces[] = { "aucune", "clavier", "calculatrice", "gamepad" };
     lv_obj_set_flex_flow(content, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_all(content, 8, 0);
+    lv_obj_set_style_pad_hor(content, 14, 0);
     eos_info_t info;
     eos_info(&info);
     eos_wifi_status_t wifi;
@@ -337,10 +227,65 @@ static void build_info(lv_obj_t *content)
     add_row(content, "Mot de passe", "%s", password);
 }
 
-static void show_info(void)
+static void show_info(lv_event_t *event)
 {
-    static const eos_screen_t screen = {
-        .title = "Carte", .hints = { LV_SYMBOL_UP, "(long : retour)", LV_SYMBOL_DOWN }, .build = build_info, .back = eos_ui_home,
-    };
+    static const eos_screen_t screen = { .title = "À propos de la carte", .build = build_info, .back = eos_ui_settings };
+    eos_ui_show(&screen);
+}
+
+/* ---- Settings ---- */
+
+static lv_obj_t *s_name_message;
+
+static void save_name(const char *name)
+{
+    if (eos_net_set_hostname(name) == ESP_OK) eos_ui_settings();
+    else lv_label_set_text(s_name_message, "De 1 à 32 lettres sans accent, chiffres ou tirets.");
+}
+
+static void build_name(lv_obj_t *content)
+{
+    lv_obj_t *list = eos_ui_list(content);
+    s_name_message = eos_ui_text(list, "Nom de la carte sur le réseau, sans « .local »");
+    eos_net_settings_t net;
+    eos_net_get(&net);
+    lv_obj_t *field = eos_ui_text_field(list, "", save_name);
+    lv_obj_set_width(field, lv_pct(100));
+    lv_textarea_set_text(field, net.hostname);
+}
+
+static void show_name(lv_event_t *event)
+{
+    static const eos_screen_t screen = { .title = "Nom de la carte", .build = build_name, .back = eos_ui_settings };
+    eos_ui_show(&screen);
+}
+
+static void change_brightness(lv_event_t *event)
+{
+    char text[16];
+    snprintf(text, sizeof(text), "%d %%", eos_ui_next_brightness());
+    eos_ui_button_set_detail(lv_event_get_current_target(event), text);
+}
+
+static void open_wifi(lv_event_t *event) { eos_ui_wifi(); }
+
+static void build_settings(lv_obj_t *content)
+{
+    char text[64];
+    lv_obj_t *list = eos_ui_list(content);
+    eos_ui_wifi_summary(text, sizeof(text));
+    eos_ui_button(list, LV_SYMBOL_WIFI, "WiFi", text, open_wifi, NULL);
+    snprintf(text, sizeof(text), "%d %%", eos_display_brightness());
+    eos_ui_button(list, LV_SYMBOL_EYE_OPEN, "Luminosité", text, change_brightness, NULL);
+    eos_net_settings_t net;
+    eos_net_get(&net);
+    snprintf(text, sizeof(text), "%s.local", net.hostname);
+    eos_ui_button(list, LV_SYMBOL_EDIT, "Nom de la carte", text, show_name, NULL);
+    eos_ui_button(list, LV_SYMBOL_LIST, "À propos de la carte", "Mémoire, page web et mot de passe", show_info, NULL);
+}
+
+void eos_ui_settings(void)
+{
+    static const eos_screen_t screen = { .title = "Réglages", .build = build_settings, .back = eos_ui_home };
     eos_ui_show(&screen);
 }
