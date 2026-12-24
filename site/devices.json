@@ -1,0 +1,19 @@
+{
+  "devices": [
+    {
+      "id": "m5stack_core", "name": "M5Stack Core · flash 16 Mo",
+      "needs": "une M5Stack Core (Basic, Gray ou Fire, 3 boutons) avec 16 Mo de flash et un câble USB de données.",
+      "tip": "Si la carte redémarre en boucle après l'installation, elle n'a sans doute que 4 Mo de flash : choisis l'autre version."
+    },
+    {
+      "id": "m5stack_core_4mb", "name": "M5Stack Core · flash 4 Mo (premières séries)",
+      "needs": "une M5Stack Core des premières séries, avec 4 Mo de flash, et un câble USB de données."
+    },
+    {
+      "id": "esp32s3", "name": "ESP32-S3 générique · flash 8 Mo ou plus",
+      "needs": "une carte ESP32-S3 avec au moins 8 Mo de flash, branchée sur son port USB natif.",
+      "tip": "Aucun port visible ? Maintiens BOOT en branchant l'USB, puis relâche. Après l'installation, appuie sur RESET.",
+      "note": "Cette version est compilée, mais n'a encore jamais été essayée."
+    }
+  ]
+}

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Installer EspOS</title>
+<style>
+:root{color-scheme:light dark;--bg:#f2f5f8;--card:#fff;--ink:#1d2b38;--soft:#5a6b7b;--line:#d6dfe7;--accent:#1f6391;--code:#e9eff4}
+@media (prefers-color-scheme:dark){:root{--bg:#11171d;--card:#1a232c;--ink:#e4ecf3;--soft:#9aabba;--line:#30404e;--accent:#7cc0ee;--code:#0d1217}}
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:16px} h1{font-size:26px;line-height:1.2} h2{font-size:20px;margin:4px 0}
+a{color:var(--accent)} .muted{color:var(--soft)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:12px 0}
+select,input{font:inherit;width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.button{font:inherit;font-weight:600;background:var(--accent);color:var(--card);border:0;border-radius:10px;padding:10px 18px;cursor:pointer}
+.row{display:flex;flex-wrap:wrap;gap:8px} form.row{flex-wrap:nowrap}
+pre{background:var(--code);padding:10px;border-radius:8px;font-size:13px;height:45vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+input{font-family:ui-monospace,monospace}
+</style>
+</head>
+<body>
+<main>
+  <h1>Installer EspOS</h1>
+  <p>Sur un ordinateur, avec Chrome ou Edge.</p>
+  <section class="panel">
+    <h2>1. Installer</h2>
+    <p><label>Carte<select id="device"><option value="">Choisir…</option></select></label></p>
+    <div id="info" hidden>
+      <p><strong>Il faut :</strong> <span id="needs"></span></p>
+      <ol>
+        <li>Branche la carte et ferme tout terminal série, y compris celui du bas de cette page.</li>
+        <li>Clique sur le bouton, puis choisis le port USB. Le firmware actuel de la carte est remplacé.</li>
+        <li>Mise à jour d'EspOS : laisse « Erase device » décochée pour garder les réglages et les fichiers.</li>
+      </ol>
+      <p id="note" class="muted" hidden></p>
+    </div>
+    <p id="missing" hidden>Le firmware n'est pas publié ici : cette page ne fonctionne que sur le site déployé par GitHub Pages.</p>
+    <esp-web-install-button hidden>
+      <button slot="activate" class="button">Installer EspOS</button>
+      <span slot="unsupported">Ce navigateur ne sait pas flasher : utilise Chrome ou Edge sur ordinateur.</span>
+      <span slot="not-allowed">La page doit être ouverte en HTTPS.</span>
+    </esp-web-install-button>
+    <div id="files" hidden>
+      <p id="tip" class="muted" hidden></p>
+      <p class="muted">Version <span id="version"></span> · <a id="image">image complète</a> (à flasher à l'adresse 0) · <a id="sd">apps d'exemple</a> (à décompresser à la racine d'une carte SD en FAT32)</p>
+    </div>
+  </section>
+  <section class="panel">
+    <h2>2. Ouvrir le terminal</h2>
+    <p>L'écran de la carte reste noir : EspOS se commande d'ici. Après un reset, le mot de passe de la page web s'affiche. Commence par <code>help</code> ou <code>info</code>.</p>
+    <p id="noSerial" hidden>Ce navigateur n'a pas accès au port série : utilise Chrome ou Edge sur ordinateur.</p>
+    <p class="row">
+      <button class="button" id="open">Ouvrir le terminal</button>
+      <button class="button" id="close" hidden>Fermer</button>
+      <button class="button" id="copy" hidden>Copier</button>
+      <button class="button" id="clear" hidden>Effacer</button>
+    </p>
+    <div id="terminal" hidden>
+      <pre id="log"></pre>
+      <form class="row" id="form"><input id="line" aria-label="Commande" placeholder="Commande" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="button">Envoyer</button></form>
+    </div>
+  </section>
+  <p><a href="https://github.com/lstux/EspOS">Sources et mode d'emploi</a> · licence GPL v3</p>
+</main>
+<script type="module">
+  const $ = (s) => document.querySelector(s);
+  const show = (s, on) => { $(s).hidden = !on; };
+
+  const install = $("esp-web-install-button");
+  const select = $("#device");
+  const { devices } = await (await fetch("./devices.json")).json();
+  for (const d of devices) select.add(new Option(d.name, d.id));
+  select.onchange = async () => {
+    const device = devices.find((d) => d.id === select.value);
+    for (const s of ["#info", "#missing", "#files", "esp-web-install-button"]) show(s, false);
+    if (!device) return;
+    $("#needs").textContent = device.needs;
+    for (const key of ["note", "tip"]) { $(`#${key}`).textContent = device[key] || ""; show(`#${key}`, !!device[key]); }
+    show("#info", true);
+    try {
+      const response = await fetch(`./${device.id}/manifest.json`, { cache: "no-store" });
+      if (!response.ok) throw new Error(response.status);
+      const manifest = await response.json();
+      await import("./esp-web-tools/install-button.js");
+      if (select.value !== device.id) return;
+      install.setAttribute("manifest", `./${device.id}/manifest.json`);
+      $("#version").textContent = manifest.version;
+      $("#image").href = `./${device.id}/espos-${device.id}.bin`;
+      $("#sd").href = `./${device.id}/sd.zip`;
+      show("#files", true);
+      show("esp-web-install-button", true);
+    } catch { if (select.value === device.id) show("#missing", true); }
+  };
+
+  const log = $("#log");
+  let port, reader, text = "";
+  const push = (t) => {
+    // The page is not a real terminal: drop the escape codes
+    text = (text + t).replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").replace(/\r/g, "").slice(-60000);
+    log.textContent = text;
+    log.scrollTop = log.scrollHeight;
+  };
+  const setOpen = (on) => { show("#open", !on); show("#close", on); show("#form", on); };
+  if (!("serial" in navigator)) { show("#noSerial", true); show("#open", false); }
+  $("#open").onclick = async () => {
+    try {
+      port = await navigator.serial.requestPort();
+      await port.open({ baudRate: 115200 });
+    } catch (e) {
+      if (e.name === "NotFoundError") return;   // no port chosen
+      show("#terminal", true); setOpen(false); push(`\n[port : ${e.message}]\n`);
+      return;
+    }
+    for (const s of ["#terminal", "#copy", "#clear"]) show(s, true);
+    setOpen(true);
+    push("[connecté : appuie sur le bouton reset de la carte pour voir le démarrage, ou tape une commande]\n");
+    $("#line").focus();
+    const decoder = new TextDecoder();
+    try {
+      reader = port.readable.getReader();
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        push(decoder.decode(value, { stream: true }));
+      }
+    } catch (e) { push(`\n[lecture arrêtée : ${e.message}]\n`); }
+    reader.releaseLock();
+    try { await port.close(); } catch {}
+    push("\n[fermé]\n");
+    setOpen(false);
+  };
+  $("#close").onclick = () => reader.cancel().catch(() => {});
+  $("#clear").onclick = () => { text = ""; log.textContent = ""; };
+  $("#copy").onclick = () => navigator.clipboard.writeText(text);
+  $("#form").onsubmit = async (event) => {
+    event.preventDefault();
+    const line = $("#line").value;
+    $("#line").value = "";
+    const writer = port.writable.getWriter();
+    try { await writer.write(new TextEncoder().encode(line + "\r")); }
+    catch (e) { push(`\n[envoi : ${e.message}]\n`); }
+    finally { writer.releaseLock(); }
+  };
+</script>
+</body>
+</html>

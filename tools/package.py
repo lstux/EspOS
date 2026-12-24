@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Gathers what is needed to flash a board, in dist/<board>/.
+
+    tools/package.py m5stack_core [revision]
+
+Run it after `tools/build.sh` has built os, elf and standalone (apps/hello) for the board. It writes:
+  - manifest.json and the parts it lists, for the web flasher. The parts stay separate so that
+    an update keeps the settings and /data;
+  - espos-<board>.bin, the full image to flash at address 0;
+  - sd.zip, to unpack at the root of an SD card.
+"""
+import json
+import re
+import shutil
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+FAMILIES = {"esp32": "ESP32", "esp32s3": "ESP32-S3"}
+
+
+def main():
+    if len(sys.argv) not in (2, 3):
+        sys.exit(__doc__)
+    board = sys.argv[1]
+    build = ROOT / "build" / board
+    out = ROOT / "dist" / board
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+
+    version = re.search(r'#define EOS_VERSION "(.+?)"', (ROOT / "components/eos_core/include/eos.h").read_text())[1]
+    if len(sys.argv) == 3:
+        version += "+" + sys.argv[2]
+
+    flash = json.loads((build / "os/flasher_args.json").read_text())
+    chip = flash["extra_esptool_args"]["chip"]
+    parts = []
+    for offset, file in sorted(flash["flash_files"].items(), key=lambda item: int(item[0], 0)):
+        source = build / "os" / file
+        shutil.copy(source, out / source.name)
+        parts.append({"path": source.name, "offset": int(offset, 0)})
+    manifest = {
+        "name": f"EspOS ({board})",
+        "version": version,
+        "new_install_prompt_erase": True,
+        "builds": [{"chipFamily": FAMILIES[chip], "parts": parts}],
+    }
+    (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+
+    subprocess.run([sys.executable, "-m", "esptool", "--chip", chip, "merge_bin",
+                    "-o", str(out / f"espos-{board}.bin"), "@flash_args"], cwd=build / "os", check=True)
+
+    with zipfile.ZipFile(out / "sd.zip", "w", zipfile.ZIP_DEFLATED) as sd:
+        sd.write(build / "elf-hello/hello.app.elf", "bin/hello.elf")
+        sd.write(build / "standalone-hello/hello.bin", "bin/hello.bin")
+    print(f"{out.relative_to(ROOT)}: EspOS {version}")
+
+
+if __name__ == "__main__":
+    main()

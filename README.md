@@ -4,7 +4,13 @@ Socle réutilisable pour ESP32 et ESP32-S3 : shell de type Unix sur USB, WiFi, p
 
 **État des tests.** Shell, fichiers, SD, page web et apps sont testés dans l'émulateur ESP32 d'Espressif (`tests/test_qemu.py`). L'émulateur n'a pas de radio : le WiFi y est remplacé par un réseau simulé, et le firmware de la M5Stack s'y arrête au démarrage du WiFi. Le vrai WiFi et la M5Stack elle-même ne sont donc pas encore testés. La version ESP32-S3 est seulement compilée.
 
-## Installer sur une M5Stack Core
+## Installer depuis le navigateur
+
+Sur un ordinateur avec Chrome ou Edge : <https://lstux.github.io/EspOS/>. La page installe la dernière version de `main`, garde les réglages lors d'une mise à jour, et contient un terminal série pour taper les commandes.
+
+GitHub compile chaque proposition de changement et la teste dans l'émulateur (`.github/workflows/firmware.yml`). Les fichiers d'une compilation se téléchargent en bas de sa page, dans l'onglet Actions.
+
+## Installer sur une M5Stack Core avec esptool
 
 L'écran reste noir : tout passe par l'USB et le web.
 
@@ -14,7 +20,7 @@ Il faut Python et `pip install esptool`. Remplace `PORT` par le port série (`CO
 
        esptool --port PORT flash-id
 
-   « Detected flash size: 16MB » : prendre `espos-m5stack-core-16mb.bin`. 4MB : prendre `espos-m5stack-core-4mb.bin`.
+   « Detected flash size: 16MB » : prendre `espos-m5stack_core.bin`. 4MB : prendre `espos-m5stack_core_4mb.bin`.
 
 2. Facultatif : sauvegarder le firmware actuel, qui sera remplacé (plusieurs minutes) :
 
@@ -22,9 +28,9 @@ Il faut Python et `pip install esptool`. Remplace `PORT` par le port série (`CO
 
 3. Installer EspOS. Cela efface aussi les réglages d'une version précédente :
 
-       esptool --port PORT --baud 460800 write-flash 0 espos-m5stack-core-16mb.bin
+       esptool --port PORT --baud 460800 write-flash 0 espos-m5stack_core.bin
 
-4. Copier le dossier `sd/bin` à la racine d'une carte SD en FAT32, puis l'insérer carte éteinte.
+4. Décompresser `sd.zip` à la racine d'une carte SD en FAT32, puis l'insérer carte éteinte.
 
 5. Ouvrir un terminal série à 115200 bauds (PuTTY, `screen PORT 115200`, `python -m serial.tools.miniterm PORT 115200`) et appuyer sur le bouton reset. Au premier démarrage, la partition `/data` est formatée, puis le mot de passe web s'affiche.
 
@@ -55,7 +61,7 @@ Avec ESP-IDF 5.5 activé (`. $IDF_PATH/export.sh`) :
     tools/build.sh elf m5stack_core apps/hello           # module, lancé par le shell
     tools/build.sh standalone m5stack_core apps/hello    # image complète
 
-Les résultats sont dans `build/<carte>/`. Une nouvelle carte se décrit dans `configs/` et `components/eos_core/eos_board.c`.
+Les résultats sont dans `build/<carte>/`. Une nouvelle carte se décrit dans `configs/` et `components/eos_core/eos_board.c`. Pour la publier, l'ajouter aussi dans `.github/workflows/firmware.yml` et `site/devices.json`.
 
 Tests dans l'émulateur (il faut `qemu-system-xtensa` d'Espressif et `mtools`) : compiler `os` et `standalone` pour `qemu`, `elf` pour `m5stack_core`, puis lancer `python tests/test_qemu.py`.
 

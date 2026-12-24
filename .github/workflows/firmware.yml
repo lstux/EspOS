@@ -1,0 +1,96 @@
+name: Firmware et page de flash
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  pull_request:
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  IDF_COMPONENT_MANAGER: "0"   # tout est dans third_party
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # Pour ajouter une carte : son nom ici, et une entrée dans site/devices.json.
+  build:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v5.5.7
+    strategy:
+      fail-fast: false
+      matrix:
+        board: [m5stack_core, m5stack_core_4mb, esp32s3]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compile EspOS et l'app d'exemple
+        run: |
+          . "$IDF_PATH/export.sh" > /dev/null
+          tools/build.sh os ${{ matrix.board }}
+          tools/build.sh elf ${{ matrix.board }} apps/hello
+          tools/build.sh standalone ${{ matrix.board }} apps/hello
+      - name: Prépare les fichiers à flasher
+        run: |
+          . "$IDF_PATH/export.sh" > /dev/null
+          python tools/package.py ${{ matrix.board }} "${GITHUB_SHA::7}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: espos-${{ matrix.board }}
+          path: dist/
+
+  emulator:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v5.5.7
+    steps:
+      - uses: actions/checkout@v7
+      - name: Outils pour l'image de carte SD
+        run: apt-get update -qq && apt-get install -y -qq mtools dosfstools
+      - name: Compile pour l'émulateur
+        run: |
+          . "$IDF_PATH/export.sh" > /dev/null
+          tools/build.sh os qemu
+          tools/build.sh elf m5stack_core apps/hello
+          tools/build.sh standalone qemu apps/hello
+      - name: Tests dans l'émulateur ESP32
+        run: |
+          . "$IDF_PATH/export.sh" > /dev/null
+          python tests/test_qemu.py
+
+  site:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: espos-*
+          path: dist
+          merge-multiple: true
+      - name: Assemble la page de flash
+        run: tools/build_site.sh
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  # Publie seulement depuis main, et seulement si les tests passent.
+  deploy:
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    needs: [emulator, site]
+    runs-on: ubuntu-latest
+    concurrency: pages
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v6
+      - id: deployment
+        uses: actions/deploy-pages@v5
