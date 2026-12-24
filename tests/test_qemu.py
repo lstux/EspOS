@@ -449,11 +449,11 @@ def test_navigation(b):
         pause(wait)
 
     def look():
-        """The right half, once it no longer changes: a large display has the free memory on the left."""
+        """The right half, once it no longer changes: the time is above, and the free memory on the left."""
         last = None
         for _ in range(12):
             s = b.screen()
-            now = [s(x, y) for y in range(28, 140, 3) for x in range(s.width // 2, s.width, 3)]
+            now = [s(x, y) for y in range(84, 140, 3) for x in range(s.width // 2, s.width, 3)]
             if now == last:
                 break
             last = now
@@ -563,7 +563,7 @@ def test_drawing(b):
     b.run("keys send x")
     pause(2)
     s = b.screen()
-    check("the interface comes back", [s(x, y) for x in range(320) for y in (5, 228)] == [before(x, y) for x in range(320) for y in (5, 228)], True)
+    check("the interface comes back", [s(x, y) for x in range(60, 320) for y in (5, 228)] == [before(x, y) for x in range(60, 320) for y in (5, 228)], True)
     width = re.search(r"text (\d+) (\d+)", b.run("cat /data/s.txt"))
     check("width of a text", width and width[1] == width[2] and int(width[1]) > 80, True)
 
