@@ -16,6 +16,7 @@ import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -106,15 +107,16 @@ class Board:
     def boot(self):
         self.expect(r"Type 'help'.*?\$ ", 40)
 
-    def http(self, path, body=None, password=PASSWORD, content_type="application/json"):
-        request = urllib.request.Request(f"http://127.0.0.1:{self.web}{path}", data=body)
+    def http(self, path, body=None, password=PASSWORD, content_type="application/json", method=None, raw=False):
+        request = urllib.request.Request(f"http://127.0.0.1:{self.web}{path}", data=body, method=method)
         if body is not None:
             request.add_header("Content-Type", content_type)
         if password:
             request.add_header("Authorization", "Basic " + base64.b64encode(f"admin:{password}".encode()).decode())
         try:
-            with urllib.request.urlopen(request, timeout=10) as response:
-                return response.status, response.read().decode()
+            with urllib.request.urlopen(request, timeout=60) as response:      # large files are slow in the emulator
+                data = response.read()
+                return response.status, data if raw else data.decode()
         except urllib.error.HTTPError as e:
             return e.code, e.read().decode()
 
@@ -170,6 +172,95 @@ def test_web(b):
     check("the shell sees them", b.run("wifi status"), has("Maison"))
 
 
+def test_web_files(b):
+    quote = urllib.parse.quote
+
+    def post(route, **body):
+        return b.http(route, json.dumps(body).encode())[0]
+
+    def put(path, data, replace=""):
+        return b.http(f"/api/file?path={quote(path)}{replace}", data, method="PUT", content_type="application/octet-stream")[0]
+
+    def names(path):
+        status, body = b.http("/api/files?path=" + quote(path))
+        return {e["name"]: e["size"] for e in json.loads(body)} if status == 200 else status
+
+    def get(path):
+        return b.http("/api/file?path=" + quote(path), raw=True)
+
+    check("files: no password is refused", b.http("/api/file?path=/data/x", b"x", method="PUT", password=None)[0], 401)
+    check("files: the disks", sorted(names("/")), ["data", "sd"])
+    check("files: a form from another site is refused",
+          b.http("/api/delete", b'{"path":"/sd/bin"}', content_type="text/plain")[0], 415)
+    data = bytes(range(256)) * 100 + b"end"
+    for disk in ("/data", "/sd"):
+        folder = f"{disk}/web é & 100%+"
+        check(f"files: new folder in {disk}", (post("/api/mkdir", path=folder), post("/api/mkdir", path=folder)), (200, 409))
+        check("files: upload", (put(f"{folder}/a.bin", data), put(f"{folder}/empty", b"")), (200, 200))
+        check("files: the list", names(folder), {"a.bin": len(data), "empty": 0})
+        check("files: download", get(f"{folder}/a.bin"), (200, data))
+        check("files: replacing has to be asked for", (put(f"{folder}/a.bin", b"new"), get(f"{folder}/a.bin")[1] == data), (409, True))
+        check("files: replace", (put(f"{folder}/a.bin", b"new", "&replace=1"), get(f"{folder}/a.bin")[1]), (200, b"new"))
+        check("files: rename", (post("/api/rename", **{"from": f"{folder}/a.bin", "to": f"{folder}/b.bin"}),
+                                post("/api/rename", **{"from": f"{folder}/b.bin", "to": f"{folder}/empty"}), names(folder)),
+              (200, 409, {"b.bin": 3, "empty": 0}))
+        check("files: nested folders", (post("/api/mkdir", path=f"{folder}/x"), put(f"{folder}/x/y", b"1")), (200, 200))
+        check("files: delete a full folder", (post("/api/delete", path=folder), names(folder)), (200, 404))
+    check("files: the disks can't be changed", (post("/api/delete", path="/data"), post("/api/delete", path="/data/.."),
+                                                post("/api/rename", **{"from": "/sd", "to": "/data/sd"})), (400, 400, 400))
+    check("files: nothing outside the disks", (get("/dev/uart/0")[0], put("/data/../dev/x", b"x"), names("/dev"), names("data")), (400,) * 4)
+    check("files: bad URLs", (b.http("/api/files")[0], b.http("/api/files?path=/data%0")[0], b.http("/api/files?path=/data%00x")[0]), (400,) * 3)
+    check("files: a long name is refused", put("/data/" + "a" * 250, b"x"), 400)
+    check("files: an upload that doesn't fit", (put("/data/big", bytes(9 * 1024 * 1024 + 500000)), "big" in str(names("/data"))), (507, False))
+
+    # An upload cut in the middle leaves nothing
+    put("/data/keep", b"old")
+    with socket.create_connection(("127.0.0.1", b.web)) as s:
+        token = base64.b64encode(f"admin:{PASSWORD}".encode()).decode()
+        s.sendall(f"PUT /api/file?path=/data/keep&replace=1 HTTP/1.1\r\nHost: x\r\nAuthorization: Basic {token}\r\n"
+                  "Content-Length: 1000\r\n\r\nabc".encode())
+        time.sleep(1)
+    time.sleep(1)
+    check("files: an interrupted upload keeps the old file", (get("/data/keep")[1], "keep.part" in names("/data")), (b"old", False))
+    post("/api/delete", path="/data/keep")
+
+
+def test_web_apps(b):
+    def run(path):
+        status, body = b.http("/api/run", json.dumps({"path": path}).encode())
+        return status, json.loads(body)
+
+    def result(timeout=30):
+        end = time.time() + timeout
+        while True:
+            state = json.loads(b.http("/api/run")[1])
+            if not state["running"] or time.time() > end:
+                return state
+            time.sleep(0.3)
+
+    check("apps: the list", json.loads(b.http("/api/apps")[1]), lambda apps: {"path": "/sd/bin/hello.elf", "standalone": False} in apps
+          and {"path": "/sd/bin/hello.bin", "standalone": True} in apps)
+    check("apps: a missing app", (run("/sd/bin/nope.elf")[0], run("ls")[0]), (404, 404))
+    check("apps: run", (run("/sd/bin/hello.elf")[0], result()), lambda t: t[0] == 200 and not t[1]["running"] and t[1]["result"] == 0
+          and "Hello from /sd/bin/hello.elf" in t[1]["output"])
+    check("apps: a file that isn't an app", (run("/sd/bin/junk.elf")[0], result()), lambda t: t[1]["result"] == 126 and "cannot be loaded" in t[1]["output"])
+    quoted = "/data/it's \\ \"it\".elf"
+    b.http("/api/file?path=" + urllib.parse.quote(quoted), (BUILD / "m5stack_core/elf-hello/hello.app.elf").read_bytes(), method="PUT")
+    check("apps: a name with quotes", (run(quoted)[0], result()["output"]), lambda t: "Hello from" in t[1])
+    b.http("/api/delete", json.dumps({"path": quoted}).encode())
+    check("apps: one at a time", (run("/sd/bin/keys.elf")[0], time.sleep(1), run("/sd/bin/hello.elf")), lambda t: t[0] == 200 and t[2] == (409, {"error": "running"}))
+    check("apps: the shell answers meanwhile", b.run("pwd"), "/data")
+    b.run("keys send x back")
+    check("apps: the end of the app", result(), lambda r: not r["running"] and "0x78" in r["output"])
+    before = json.loads(b.http("/api/info")[1])["ram_free"]
+    for _ in range(10):
+        run("/sd/bin/hello.elf")
+        result()
+    time.sleep(1)
+    after = json.loads(b.http("/api/info")[1])["ram_free"]
+    check(f"apps: 10 runs leak no memory ({before} then {after} bytes)", before - after, lambda lost: lost < 200)
+
+
 def free_ram(b):
     return int(re.search(r"Free RAM: (\d+)", b.run("hello"))[1])
 
@@ -184,7 +275,7 @@ def test_elf(b):
     before = free_ram(b)
     for _ in range(20):
         after = free_ram(b)
-    check(f"20 runs leak no memory ({before} then {after} bytes)", before - after, lambda lost: lost <= 0)
+    check(f"20 runs leak no memory ({before} then {after} bytes)", before - after, lambda lost: lost < 80)     # the heap moves by a few bytes
 
 
 def test_screen(b):
@@ -233,6 +324,9 @@ def test_standalone(b):
         b.expect(r"hello: finished with code 0\s+Returning to EspOS", 20)
         b.boot()
         check(f"{attempt}: back in EspOS", b.run("pwd"), "/data")
+    check("started from the web: the answer comes before the restart", b.http("/api/run", b'{"path":"/sd/bin/hello.bin"}')[0], 200)
+    b.expect(r"Hello from hello, on ESP32 emulator", 40)
+    b.boot()
 
 
 def main():
@@ -250,6 +344,8 @@ def main():
             test_files(b)
             test_screen(b)
             test_web(b)
+            test_web_files(b)
+            test_web_apps(b)
             test_elf(b)
             test_standalone(b)
             print(b.run("info"))

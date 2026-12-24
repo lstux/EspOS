@@ -54,7 +54,9 @@ Il faut Python et `pip install esptool`. Remplace `PORT` par le port série (`CO
 
 Sans réseau enregistré, ou après 5 échecs de connexion, la carte crée son propre réseau `EspOS-XXXX`. Son mot de passe est celui de la page web.
 
-La page web est en HTTP : le mot de passe circule sans chiffrement sur le réseau local. Ne pas l'exposer sur Internet.
+La page web de la carte (`http://ADRESSE_IP/`) règle le WiFi, gère les fichiers de `/data` et `/sd` (envoyer, télécharger, renommer, supprimer, créer un dossier) et lance les apps de `/data/bin` et `/sd/bin` en affichant leur texte. Une app lancée depuis la page ne reçoit rien sur son entrée standard ; elle lit les touches de la carte. On ne peut pas l'arrêter depuis la page.
+
+Elle est en HTTP : le mot de passe circule sans chiffrement sur le réseau local. Ne pas l'exposer sur Internet.
 
 ## L'écran et les faces
 

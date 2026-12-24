@@ -4,21 +4,29 @@
  * GET  /api/wifi       WiFi state
  * GET  /api/wifi/scan  networks in range
  * POST /api/wifi       {"ssid": "...", "password": "..."}
+ * GET  /api/files      ?path=...  a directory
+ * GET  /api/file       ?path=...  the content of a file
+ * PUT  /api/file       ?path=...&replace=1  creates or replaces a file with the body
+ * POST /api/mkdir      {"path": "..."}
+ * POST /api/rename     {"from": "...", "to": "..."}
+ * POST /api/delete     {"path": "..."}  also deletes what a directory contains
+ * GET  /api/apps       the apps in /data/bin and /sd/bin
+ * POST /api/run        {"path": "..."}  starts an app
+ * GET  /api/run        what the last app printed, and its state
  */
 #include "eos_web.h"
 #include "eos.h"
+#include "eos_web_priv.h"
 #include "eos_wifi.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "cJSON.h"
-#include "esp_http_server.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "mbedtls/base64.h"
 
-#define MAX_BODY 512
+#define MAX_BODY 1536         /* two long paths */
 
 extern const char index_html_start[] asm("_binary_index_html_start");
 
@@ -46,8 +54,6 @@ static bool is_authorized(httpd_req_t *req)
     return false;
 }
 
-typedef esp_err_t (*handler_t)(httpd_req_t *req);
-
 /* Every route goes through here, so none can be left unprotected */
 static esp_err_t dispatch(httpd_req_t *req)
 {
@@ -58,11 +64,10 @@ static esp_err_t dispatch(httpd_req_t *req)
     }
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
     httpd_resp_set_hdr(req, "X-Frame-Options", "DENY");
-    return ((handler_t)req->user_ctx)(req);
+    return ((eos_web_handler_t)req->user_ctx)(req);
 }
 
-/* Takes ownership of @a json */
-static esp_err_t send_json(httpd_req_t *req, cJSON *json)
+esp_err_t eos_web_send_json(httpd_req_t *req, cJSON *json)
 {
     char *text = json ? cJSON_PrintUnformatted(json) : NULL;
     cJSON_Delete(json);
@@ -73,12 +78,49 @@ static esp_err_t send_json(httpd_req_t *req, cJSON *json)
     return err;
 }
 
-static esp_err_t send_error(httpd_req_t *req, const char *status, const char *message)
+esp_err_t eos_web_send_error(httpd_req_t *req, const char *status, const char *message)
 {
     httpd_resp_set_status(req, status);
     cJSON *json = cJSON_CreateObject();
     cJSON_AddStringToObject(json, "error", message);
-    return send_json(req, json);
+    return eos_web_send_json(req, json);
+}
+
+cJSON *eos_web_read_json(httpd_req_t *req, esp_err_t *err)
+{
+    /* The browser adds the saved password to requests from other sites too. Those can't send this
+     * type without asking first, and EspOS never agrees. */
+    char type[40] = "";
+    httpd_req_get_hdr_value_str(req, "Content-Type", type, sizeof(type));
+    if (strncmp(type, "application/json", 16) != 0) {
+        *err = eos_web_send_error(req, "415 Unsupported Media Type", "type");
+        return NULL;
+    }
+    if (req->content_len == 0 || req->content_len > MAX_BODY) {
+        *err = eos_web_send_error(req, "400 Bad Request", "size");
+        return NULL;
+    }
+    char *body = malloc(req->content_len + 1);
+    if (!body) {
+        *err = eos_web_send_error(req, "503 Service Unavailable", "memory");
+        return NULL;
+    }
+    size_t done = 0;
+    while (done < req->content_len) {
+        int n = httpd_req_recv(req, body + done, req->content_len - done);
+        if (n == HTTPD_SOCK_ERR_TIMEOUT) continue;
+        if (n <= 0) {
+            free(body);
+            *err = ESP_FAIL;
+            return NULL;
+        }
+        done += n;
+    }
+    body[done] = '\0';
+    cJSON *json = cJSON_Parse(body);
+    free(body);
+    if (!json) *err = eos_web_send_error(req, "400 Bad Request", "json");
+    return json;
 }
 
 static esp_err_t get_index(httpd_req_t *req)
@@ -115,7 +157,7 @@ static esp_err_t get_info(httpd_req_t *req)
         cJSON_AddNumberToObject(disk, "used", used);
         cJSON_AddItemToArray(disks, disk);
     }
-    return send_json(req, json);
+    return eos_web_send_json(req, json);
 }
 
 static esp_err_t get_wifi(httpd_req_t *req)
@@ -130,7 +172,7 @@ static esp_err_t get_wifi(httpd_req_t *req)
     cJSON_AddNumberToObject(json, "rssi", s.rssi);
     cJSON_AddNumberToObject(json, "last_error", s.last_error);
     cJSON_AddStringToObject(json, "ap", s.ap_active ? s.ap_ssid : "");
-    return send_json(req, json);
+    return eos_web_send_json(req, json);
 }
 
 static esp_err_t get_scan(httpd_req_t *req)
@@ -140,7 +182,7 @@ static esp_err_t get_scan(httpd_req_t *req)
     if (!networks) return httpd_resp_send_500(req);
     if (eos_wifi_scan(networks, &count) != ESP_OK) {
         free(networks);
-        return send_error(req, "503 Service Unavailable", "scan");
+        return eos_web_send_error(req, "503 Service Unavailable", "scan");
     }
     cJSON *json = cJSON_CreateArray();
     for (uint16_t i = 0; i < count; i++) {
@@ -151,34 +193,19 @@ static esp_err_t get_scan(httpd_req_t *req)
         cJSON_AddItemToArray(json, item);
     }
     free(networks);
-    return send_json(req, json);
+    return eos_web_send_json(req, json);
 }
 
 static esp_err_t post_wifi(httpd_req_t *req)
 {
-    /* The browser adds the saved password to requests from other sites too. Those can't send this
-     * type without asking first, and EspOS never agrees. */
-    char type[40] = "";
-    httpd_req_get_hdr_value_str(req, "Content-Type", type, sizeof(type));
-    if (strncmp(type, "application/json", 16) != 0) return send_error(req, "415 Unsupported Media Type", "type");
-    if (req->content_len == 0 || req->content_len > MAX_BODY) return send_error(req, "400 Bad Request", "size");
-
-    char body[MAX_BODY + 1];
-    size_t done = 0;
-    while (done < req->content_len) {
-        int n = httpd_req_recv(req, body + done, req->content_len - done);
-        if (n == HTTPD_SOCK_ERR_TIMEOUT) continue;
-        if (n <= 0) return ESP_FAIL;
-        done += n;
-    }
-    body[done] = '\0';
-
-    cJSON *json = cJSON_Parse(body);
+    esp_err_t err;
+    cJSON *json = eos_web_read_json(req, &err);
+    if (!json) return err;
     const char *ssid = cJSON_GetStringValue(cJSON_GetObjectItem(json, "ssid"));
     const char *password = cJSON_GetStringValue(cJSON_GetObjectItem(json, "password"));
-    esp_err_t err = ssid ? eos_wifi_connect(ssid, password ? password : "") : ESP_ERR_INVALID_ARG;
+    err = ssid ? eos_wifi_connect(ssid, password ? password : "") : ESP_ERR_INVALID_ARG;
     cJSON_Delete(json);
-    if (err == ESP_ERR_INVALID_ARG) return send_error(req, "400 Bad Request", "values");
+    if (err == ESP_ERR_INVALID_ARG) return eos_web_send_error(req, "400 Bad Request", "values");
     if (err != ESP_OK) return httpd_resp_send_500(req);
     return get_wifi(req);
 }
@@ -187,19 +214,29 @@ esp_err_t eos_web_start(void)
 {
     static httpd_handle_t server;
     if (server) return ESP_OK;
-    httpd_config_t config = HTTPD_DEFAULT_CONFIG();
-    config.stack_size = 6144;
-    config.lru_purge_enable = true;
-    esp_err_t err = httpd_start(&server, &config);
-    if (err != ESP_OK) return err;
-
-    static const struct { const char *uri; httpd_method_t method; handler_t handler; } routes[] = {
+    static const struct { const char *uri; httpd_method_t method; eos_web_handler_t handler; } routes[] = {
         { "/", HTTP_GET, get_index },
         { "/api/info", HTTP_GET, get_info },
         { "/api/wifi", HTTP_GET, get_wifi },
         { "/api/wifi/scan", HTTP_GET, get_scan },
         { "/api/wifi", HTTP_POST, post_wifi },
+        { "/api/files", HTTP_GET, eos_web_get_files },
+        { "/api/file", HTTP_GET, eos_web_get_file },
+        { "/api/file", HTTP_PUT, eos_web_put_file },
+        { "/api/mkdir", HTTP_POST, eos_web_post_mkdir },
+        { "/api/rename", HTTP_POST, eos_web_post_rename },
+        { "/api/delete", HTTP_POST, eos_web_post_delete },
+        { "/api/apps", HTTP_GET, eos_web_get_apps },
+        { "/api/run", HTTP_GET, eos_web_get_run },
+        { "/api/run", HTTP_POST, eos_web_post_run },
     };
+    httpd_config_t config = HTTPD_DEFAULT_CONFIG();
+    config.stack_size = 8192;
+    config.lru_purge_enable = true;
+    config.max_uri_handlers = sizeof(routes) / sizeof(routes[0]);
+    esp_err_t err = eos_web_apps_init();
+    if (err == ESP_OK) err = httpd_start(&server, &config);
+    if (err != ESP_OK) return err;
     for (size_t i = 0; i < sizeof(routes) / sizeof(routes[0]); i++) {
         const httpd_uri_t uri = { .uri = routes[i].uri, .method = routes[i].method, .handler = dispatch, .user_ctx = (void *)routes[i].handler };
         err = httpd_register_uri_handler(server, &uri);

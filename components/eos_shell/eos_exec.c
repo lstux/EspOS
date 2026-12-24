@@ -222,6 +222,7 @@ esp_err_t eos_exec_init(void)
 
 int eos_exec(const char *line)
 {
+    if (!s_shell_lock) return 1;        /* the web server starts before the shell */
     take(s_shell_lock, "command");
     int ret = run_line(line);
     xSemaphoreGive(s_shell_lock);

@@ -18,7 +18,18 @@ input { width: 100%; }
 button { cursor: pointer; }
 button.main { background: var(--accent); color: #fff; border: 0; margin-top: 1rem; }
 #networks button { display: flex; justify-content: space-between; width: 100%; margin: .3rem 0; background: none; color: inherit; text-align: left; }
-#message { min-height: 1.5em; }
+#message, #filesMessage { min-height: 1.5em; }
+.bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .5rem 0; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .6rem; padding: .3rem 0; border-bottom: 1px solid var(--line); }
+li .name { flex: 1 1 10rem; overflow-wrap: anywhere; text-align: left; }
+li button, li a { font-size: .9rem; padding: .3rem .5rem; }
+a, button.link { color: inherit; }
+button.link { background: none; border: 0; padding: .3rem 0; text-decoration: underline; font-size: 1rem; }
+.soft { opacity: .7; }
+progress { width: 100%; }
+pre { background: #8882; border-radius: 6px; padding: .6rem; margin: .5rem 0; max-height: 50vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+[hidden] { display: none !important; }
 </style>
 </head>
 <body>
@@ -35,6 +46,22 @@ button.main { background: var(--accent); color: #fff; border: 0; margin-top: 1re
   <button class="main">Se connecter</button>
 </form>
 <p id="message" role="status"></p>
+<h2>Fichiers</h2>
+<div class="bar" id="crumbs"></div>
+<ul id="files"></ul>
+<div class="bar" id="fileActions" hidden>
+  <button id="upload">Envoyer des fichiers</button>
+  <button id="mkdir">Nouveau dossier</button>
+  <input id="picker" type="file" multiple hidden>
+</div>
+<progress id="progress" max="1" value="0" hidden></progress>
+<p id="filesMessage" role="status"></p>
+<h2>Apps</h2>
+<ul id="apps"></ul>
+<div id="run" hidden>
+  <p id="runState" role="status"></p>
+  <pre id="output"></pre>
+</div>
 <h2>Carte</h2>
 <dl id="info"></dl>
 <script>
@@ -53,9 +80,14 @@ function rows(list, entries) {
 }
 async function api(path, options) {
   const response = await fetch(path, options);
-  if (!response.ok) throw new Error(response.status);
+  if (!response.ok) {
+    const error = new Error(response.status);
+    try { error.code = (await response.json()).error; } catch { /* no details */ }
+    throw error;
+  }
   return response.json();
 }
+const post = (path, body) => api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 async function showWifi() {
   const w = await api('/api/wifi');
   const states = { off: 'arrêté', idle: 'aucun réseau enregistré', connecting: 'connexion en cours…', connected: 'connecté' };
@@ -110,6 +142,170 @@ $('form').onsubmit = async event => {
   } catch { say('Refusé : le mot de passe doit avoir 8 à 64 caractères, ou être vide pour un réseau ouvert.'); }
 };
 refresh();
+
+/* ---- Files ---- */
+const make = (tag, text, props) => Object.assign(document.createElement(tag), { textContent: text }, props);
+const sayFiles = text => { $('filesMessage').textContent = text; };
+const problems = {
+  missing: "il n'existe plus", exists: 'ce nom est déjà pris', busy: 'il est utilisé', full: 'la mémoire est pleine',
+  name: 'ce nom est trop long ou contient des caractères interdits', path: "cet endroit n'est pas accessible", memory: 'pas assez de RAM libre',
+};
+const why = error => problems[error.code] || 'la carte ne répond pas correctement';
+let here = '/';
+let listing = [];
+const join = name => (here === '/' ? '' : here) + '/' + name;
+
+async function open(path) {
+  try {
+    listing = await api('/api/files?path=' + encodeURIComponent(path));
+    here = path;
+  } catch (e) {
+    sayFiles(`Impossible d'ouvrir ${path} : ${why(e)}.`);
+    return;
+  }
+  const parts = here.split('/').filter(Boolean);
+  $('crumbs').replaceChildren(make('button', 'Carte', { className: 'link', onclick: () => go('/') }), ...parts.flatMap((name, i) =>
+    [make('span', '/'), make('button', name, { className: 'link', onclick: () => go('/' + parts.slice(0, i + 1).join('/')) })]));
+  $('fileActions').hidden = here === '/';
+  listing.sort((a, b) => b.dir - a.dir || a.name.localeCompare(b.name));
+  $('files').replaceChildren(...listing.map(row));
+  if (!listing.length) $('files').append(make('li', 'Dossier vide', { className: 'soft' }));
+}
+const go = path => { sayFiles(''); return open(path); };
+
+function row(entry) {
+  const li = make('li', ''), path = join(entry.name);
+  li.append(entry.dir ? make('button', entry.name + '/', { className: 'link name', onclick: () => go(path) }) : make('span', entry.name, { className: 'name' }));
+  if (!entry.dir) {
+    li.append(make('span', entry.size < 1024 ? entry.size + ' o' : size(entry.size), { className: 'soft' }));
+    li.append(make('a', 'Télécharger', { href: '/api/file?path=' + encodeURIComponent(path), download: entry.name }));
+  }
+  if (here === '/') return li;
+  li.append(make('button', 'Renommer', { onclick: async () => {
+    const name = prompt('Nouveau nom', entry.name);
+    if (name && name !== entry.name) await change('/api/rename', { from: path, to: join(name) }, 'Impossible de renommer');
+  } }), make('button', 'Supprimer', { onclick: async () => {
+    if (confirm(entry.dir ? `Supprimer le dossier ${entry.name} et tout ce qu'il contient ?` : `Supprimer ${entry.name} ?`)) {
+      await change('/api/delete', { path }, 'Impossible de supprimer');
+    }
+  } }));
+  return li;
+}
+async function change(route, body, failure) {
+  sayFiles('En cours…');
+  try {
+    await post(route, body);
+    sayFiles('');
+  } catch (e) { sayFiles(`${failure} : ${why(e)}.`); }
+  await open(here);
+  showApps();
+}
+$('mkdir').onclick = async () => {
+  const name = prompt('Nom du dossier');
+  if (name) await change('/api/mkdir', { path: join(name) }, 'Impossible de créer le dossier');
+};
+
+/* fetch() can't tell how much was sent */
+const send = (file, path, replace) => new Promise((resolve, reject) => {
+  const request = new XMLHttpRequest();
+  request.open('PUT', `/api/file?path=${encodeURIComponent(path)}${replace ? '&replace=1' : ''}`);
+  request.upload.onprogress = e => { $('progress').value = e.loaded / (e.total || 1); };
+  request.onload = () => {
+    if (request.status === 200) return resolve();
+    const error = new Error(request.status);
+    try { error.code = JSON.parse(request.responseText).error; } catch { /* no details */ }
+    reject(error);
+  };
+  request.onerror = () => reject(new Error('network'));
+  request.send(file);
+});
+$('upload').onclick = () => $('picker').click();
+$('picker').onchange = async () => {
+  const folder = here, failures = [];
+  $('upload').disabled = true;
+  $('progress').hidden = false;
+  for (const file of $('picker').files) {
+    const known = listing.find(e => e.name.toLowerCase() === file.name.toLowerCase());
+    if (known && !confirm(`${file.name} existe déjà. Le remplacer ?`)) continue;
+    sayFiles(`Envoi de ${file.name}…`);
+    $('progress').value = 0;
+    try { await send(file, `${folder}/${file.name}`, known); } catch (e) { failures.push(`${file.name} : ${why(e)}.`); }
+  }
+  $('picker').value = '';
+  $('progress').hidden = true;
+  $('upload').disabled = false;
+  sayFiles(failures.length ? 'Non envoyé. ' + failures.join(' ') : '');
+  await open(here);
+  showApps();
+};
+
+/* ---- Apps ---- */
+let running = false;
+async function showApps() {
+  try {
+    const apps = await api('/api/apps');
+    $('apps').replaceChildren(...apps.map(app => {
+      const li = make('li', '');
+      li.append(make('span', app.path, { className: 'name' }), make('span', app.standalone ? 'image complète' : 'module', { className: 'soft' }),
+        make('button', 'Lancer', { className: 'launch', disabled: running, onclick: () => launch(app) }));
+      return li;
+    }));
+    if (!apps.length) $('apps').append(make('li', 'Aucune app. Dépose des fichiers .elf ou .bin dans /data/bin ou /sd/bin.', { className: 'soft' }));
+  } catch { /* shown again after the next change */ }
+}
+async function launch(app) {
+  if (app.standalone && !confirm("La carte va redémarrer sur cette app et quitter EspOS. Pour revenir à EspOS, appuie sur son bouton reset. Continuer ?")) return;
+  try {
+    showRun(await post('/api/run', { path: app.path }));
+    watch(app.standalone);
+  } catch (e) {
+    $('run').hidden = false;
+    $('output').textContent = '';
+    $('runState').textContent = e.code === 'running' ? 'Une app tourne déjà.' : `Impossible de lancer ${app.path} : ${why(e)}.`;
+  }
+}
+function showRun(run) {
+  if (!run.path) return;
+  running = run.running;
+  for (const button of document.querySelectorAll('.launch')) button.disabled = running;
+  $('run').hidden = false;
+  $('runState').textContent = running ? `${run.path} tourne…` : `${run.path} est terminée` + (run.result ? ` (code ${run.result}).` : '.');
+  // A carriage return starts the line again
+  const text = run.output.replace(/[^\n]*\r(?!\n)/g, '');
+  if ($('output').textContent !== text) {
+    $('output').textContent = text;
+    $('output').scrollTop = $('output').scrollHeight;
+  }
+}
+async function watch(standalone) {
+  let failures = 0;
+  while (running) {
+    await new Promise(resolve => setTimeout(resolve, 700));
+    try {
+      const run = await api('/api/run');
+      failures = 0;
+      showRun(run);
+      if (run.path) continue;
+      // The board forgot the run: it restarted
+      running = false;
+      $('runState').textContent = 'La carte a redémarré. EspOS est de nouveau prêt.';
+      await open(here);
+      await showApps();
+    } catch {
+      if (++failures === 3) {
+        $('runState').textContent = standalone ? "La carte a redémarré sur l'app. Pour revenir à EspOS, appuie sur son bouton reset." : 'La carte ne répond plus…';
+      }
+    }
+  }
+}
+(async () => {
+  await open('/');
+  await showApps();
+  try {
+    showRun(await api('/api/run'));
+    watch(false);
+  } catch { /* no app was started */ }
+})();
 </script>
 </body>
 </html>

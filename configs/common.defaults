@@ -8,6 +8,10 @@ CONFIG_FATFS_LFN_HEAP=y
 CONFIG_FATFS_MAX_LFN=255
 CONFIG_FATFS_API_ENCODING_UTF_8=y
 CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
+# A path in a URL takes up to three characters per byte
+CONFIG_HTTPD_MAX_URI_LEN=1024
+# The shells and the web page can use the same file at the same time
+CONFIG_FATFS_FS_LOCK=8
 # The ELF loader writes code into memory that it then executes
 CONFIG_ESP_SYSTEM_MEMPROT_FEATURE=n
 
