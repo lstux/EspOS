@@ -131,7 +131,11 @@ class Board:
                 time.sleep(0.05)
         _, size, _, pixels = path.read_bytes().split(b"\n", 3)
         width = int(size.split()[0])
-        return lambda x, y: tuple(pixels[(y * width + x) * 3:(y * width + x) * 3 + 3])
+
+        def pixel(x, y):
+            return tuple(pixels[(y * width + x) * 3:(y * width + x) * 3 + 3])
+        pixel.width = width
+        return pixel
 
     def boot(self):
         self.expect(r"Type 'help'.*?\$ ", 40)
@@ -439,8 +443,16 @@ def test_navigation(b):
         time.sleep(wait)
 
     def look():
-        s = b.screen()
-        return [s(x, y) for y in range(20, 140, 3) for x in range(0, 160, 3)]
+        """The right half, once it no longer changes: a large display has the free memory on the left."""
+        last = None
+        for _ in range(12):
+            s = b.screen()
+            now = [s(x, y) for y in range(28, 140, 3) for x in range(s.width // 2, s.width, 3)]
+            if now == last:
+                break
+            last = now
+            time.sleep(0.6)
+        return now
 
     b.run("rm /data/n.txt")
     keys("start")
