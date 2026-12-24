@@ -68,6 +68,8 @@ jobs:
       - name: Tests dans l'émulateur ESP32
         run: |
           . "$IDF_PATH/export.sh" > /dev/null
+          cc -Wall -Wextra -fsanitize=address,undefined -I components/eos_bt -I tests/host -I components/eos_input/include \
+              tests/test_hid.c components/eos_bt/eos_hid.c -o /tmp/test_hid && /tmp/test_hid
           SLOW=2 python tests/test_qemu.py
 
   site:

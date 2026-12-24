@@ -1,6 +1,6 @@
 # EspOS
 
-Socle réutilisable pour ESP32 et ESP32-S3 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.6.0 : le Bluetooth n'est pas encore pris en charge.
+Socle réutilisable pour ESP32 et ESP32-S3 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.7.0.
 
 ![L'interface dans l'émulateur](docs/ecran.png)
 
@@ -91,6 +91,14 @@ Sans clavier, OK sur un champ de texte ouvre un clavier AZERTY à l'écran. `scr
 ![L'interface tactile en 480x320](docs/tactile.png)
 
 **Batterie.** Le pourcentage est estimé d'après la tension sur les Open Nextion. Sur la M5Stack il avance par pas de 25 %, et n'apparaît que si la puce de charge répond (ce n'est pas le cas de toutes les séries).
+
+**Bluetooth.** EspOS se connecte aux claviers, souris et manettes Bluetooth LE (pas aux appareils en Bluetooth classique). Réglages, « Bluetooth », ou `bt scan` puis `bt connect 1`, avec l'appareil en mode appairage. Certains claviers demandent de taper le code affiché. L'appareil se reconnecte ensuite seul ; quatre peuvent être enregistrés, et trois connectés en même temps.
+
+- Clavier : AZERTY, ou QWERTY avec `bt layout qwerty`. La touche Windows seule ramène à l'accueil.
+- Souris : clic gauche pour valider, droit pour revenir, molette pour défiler. Dans une app, le clic vaut OK.
+- Manette : comme le gamepad de la M5Stack (croix ou stick, A, B, Select, Start).
+
+Sur la M5Stack, le Bluetooth prend de la mémoire aux apps : il est désactivé au départ (`bt on`, puis `reboot`). La version pour 4 Mo de flash n'a pas le Bluetooth.
 
 **Couleurs.** Réglages, « Couleurs » propose huit couleurs et un fond sombre ou clair. La commande `theme` fait de même et accepte n'importe quelle couleur, par exemple `theme light #C04020`. Le choix est enregistré. Les apps qui dessinent gardent leurs propres couleurs.
 

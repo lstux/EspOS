@@ -73,6 +73,7 @@ void eos_ui_home(void);
 void eos_ui_recents(void);
 void eos_ui_terminal(void);
 void eos_ui_wifi(void);
+void eos_ui_bluetooth(void);
 void eos_ui_settings(void);
 /** The choice of the colours */
 void eos_ui_theme(void);
@@ -95,6 +96,8 @@ bool eos_ui_time(char *out, size_t size, const char *format);
 /** "jeudi 24 décembre". @return false when the clock isn't set */
 bool eos_ui_date(char *out, size_t size);
 void eos_ui_wifi_summary(char *out, size_t size);
+/** @return false when this firmware has no Bluetooth */
+bool eos_ui_bluetooth_summary(char *out, size_t size);
 /** "Bleu, fond sombre" */
 void eos_ui_theme_summary(char *out, size_t size);
 /** @return the new brightness */

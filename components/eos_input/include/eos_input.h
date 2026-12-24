@@ -81,6 +81,19 @@ bool eos_touch_pointer(int *x, int *y);
 /** Acts as if a finger went from one place to the other in that time. Blocks. */
 void eos_touch_simulate(int x1, int y1, int x2, int y2, int duration_ms);
 
+/** Repeats a key until the next call. EOS_KEY_NONE: nothing is held down. */
+void eos_key_hold(eos_key_t key);
+/** What a Bluetooth gamepad has down, as EOS_PAD_... */
+void eos_pad_report(uint8_t state);
+
+enum { EOS_MOUSE_LEFT = 1, EOS_MOUSE_RIGHT = 2, EOS_MOUSE_MIDDLE = 4 };
+/** Moves the pointer. The right button is BACK and the middle one START. In an app, the left one is OK. */
+void eos_mouse_report(int dx, int dy, int wheel, uint8_t buttons);
+/** @param[out] down the left button. @return false when the mouse has not moved for a while */
+bool eos_mouse_read(int *x, int *y, bool *down);
+/** Steps of the wheel since the last call, > 0 towards the top */
+int eos_mouse_wheel(void);
+
 /** Adds a key to the queue, as if it had been pressed. */
 void eos_key_send(eos_key_t key);
 /** Handles a byte as if the keyboard face had sent it. */

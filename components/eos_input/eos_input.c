@@ -2,12 +2,19 @@
 #include "eos_board.h"
 #include "eos_face.h"
 #include "eos_keymap.h"
+#include "eos_pads.h"
 #include "eos_touch.h"
 
 #include "driver/gpio.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
+
+#if CONFIG_BT_ENABLED || CONFIG_EOS_BOARD_QEMU
+#define EOS_HAS_BLUETOOTH true          /* or its simulation */
+#else
+#define EOS_HAS_BLUETOOTH false
+#endif
 
 #define POLL_MS 10
 /* The left button's pin (GPIO 39) has short false lows while WiFi is on: a press must last 3 polls */
@@ -85,6 +92,56 @@ static void poll_button(int index, bool low)
     }
 }
 
+/* ---- Gamepads, and keys that repeat ---- */
+
+static volatile uint8_t s_pads[EOS_PADS_COUNT];
+static volatile eos_key_t s_held;
+static volatile int s_held_polls;
+
+void eos_pads_set(int source, uint8_t state) { s_pads[source] = state; }
+void eos_pad_report(uint8_t state) { eos_pads_set(EOS_PADS_BLUETOOTH, state); }
+uint8_t eos_gamepad_state(void) { return s_pads[EOS_PADS_FACE] | s_pads[EOS_PADS_BLUETOOTH]; }
+
+void eos_key_hold(eos_key_t key)
+{
+    s_held_polls = 0;
+    s_held = key;
+}
+
+static bool is_repeat(int polls) { return polls >= REPEAT_DELAY_POLLS && (polls - REPEAT_DELAY_POLLS) % REPEAT_PERIOD_POLLS == 0; }
+
+static void send_pad_keys(uint8_t buttons)
+{
+    static const eos_key_t keys[8] = {
+        EOS_KEY_UP, EOS_KEY_DOWN, EOS_KEY_LEFT, EOS_KEY_RIGHT, EOS_KEY_OK, EOS_KEY_BACK, EOS_KEY_SELECT, EOS_KEY_START,
+    };
+    for (int i = 0; i < 8; i++) {
+        if (buttons & (1 << i)) eos_key_send(keys[i]);
+    }
+}
+
+static void poll_repeats(void)
+{
+    const uint8_t directions = EOS_PAD_UP | EOS_PAD_DOWN | EOS_PAD_LEFT | EOS_PAD_RIGHT;
+    static uint8_t before;
+    static int polls;
+    const uint8_t state = eos_gamepad_state(), pressed = state & ~before;
+    if (pressed) {
+        send_pad_keys(pressed);
+        polls = 0;
+    } else if ((state & directions) && is_repeat(++polls)) {
+        send_pad_keys(state & directions);
+    }
+    before = state;
+
+    const eos_key_t held = s_held;
+    if (held != EOS_KEY_NONE) {
+        const int held_polls = s_held_polls + 1;
+        s_held_polls = held_polls;
+        if (is_repeat(held_polls)) eos_key_send(held);
+    }
+}
+
 static void input_task(void *arg)
 {
     const eos_board_t *board = eos_board();
@@ -94,6 +151,7 @@ static void input_task(void *arg)
             if (board->buttons[i] >= 0) poll_button(i, gpio_get_level(board->buttons[i]) == 0);
         }
         eos_face_poll();
+        poll_repeats();
         if (++polls % TOUCH_POLLS == 0) eos_touch_poll();
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
     }
@@ -102,7 +160,7 @@ static void input_task(void *arg)
 esp_err_t eos_input_start(void)
 {
     const eos_board_t *board = eos_board();
-    const bool has_inputs = board->buttons[MIDDLE] >= 0 || board->face_irq >= 0 || board->touch;
+    const bool has_inputs = board->buttons[MIDDLE] >= 0 || board->face_irq >= 0 || board->touch || EOS_HAS_BLUETOOTH;
     if (s_keys || (!has_inputs && board->display.kind == EOS_DISPLAY_NONE)) return ESP_OK;
     s_keys = xQueueCreate(32, sizeof(eos_key_t));
     if (!s_keys) return ESP_ERR_NO_MEM;

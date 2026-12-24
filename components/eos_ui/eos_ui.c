@@ -3,6 +3,7 @@
 #include "eos_ui_priv.h"
 #include "eos.h"
 #include "eos_board.h"
+#include "eos_bt.h"
 #include "eos_display.h"
 #include "eos_term.h"
 #include "eos_wifi.h"
@@ -15,13 +16,14 @@
 #define SCROLL_STEP 40
 
 static const eos_screen_t *s_screen;
-static lv_obj_t *s_clock, *s_sd, *s_wifi, *s_access_point, *s_battery, *s_battery_text, *s_title, *s_content;
+static lv_obj_t *s_clock, *s_sd, *s_wifi, *s_access_point, *s_bluetooth, *s_battery, *s_battery_text, *s_title, *s_content;
 static int s_wifi_bars;             /* 0 to 4 */
 static lv_obj_t *s_icons[3];        /* back, home and recent apps */
 static lv_obj_t *s_hints[3];
 static lv_group_t *s_group;
 static uint32_t s_pending_key;      /* LVGL key to report as released */
-static lv_indev_t *s_pointer;
+static lv_indev_t *s_touch, *s_mouse;
+static lv_obj_t *s_cursor;
 
 bool eos_ui_touch(void) { return eos_board()->touch; }
 
@@ -129,6 +131,11 @@ static void refresh_status(void)
     if (bars != s_wifi_bars) lv_obj_invalidate(s_wifi);
     s_wifi_bars = bars;
     lv_obj_set_hidden(s_access_point, !wifi.ap_active);
+    /* Grey until a device is connected */
+    eos_bt_status_t bt;
+    eos_bt_status(&bt);
+    lv_obj_set_hidden(s_bluetooth, !bt.running);
+    lv_obj_set_style_text_color(s_bluetooth, bt.connected ? EOS_COLOR_TEXT : EOS_COLOR_MUTED, 0);
     refresh_battery();
 }
 
@@ -151,6 +158,7 @@ static void build_status_bar(lv_obj_t *root)
     lv_obj_set_flex_flow(right, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_column(right, 8, 0);
     s_sd = lv_label_create(right);
+    s_bluetooth = lv_label_create(right);
     s_access_point = lv_label_create(right);
     s_wifi = create_box(right, 19, 14);
     lv_obj_add_event_cb(s_wifi, draw_wifi, LV_EVENT_DRAW_MAIN, NULL);
@@ -159,6 +167,7 @@ static void build_status_bar(lv_obj_t *root)
     lv_obj_set_flex_align(right, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_label_set_text(s_clock, "");
     lv_label_set_text(s_sd, "");
+    lv_label_set_text(s_bluetooth, LV_SYMBOL_BLUETOOTH);
     lv_label_set_text(s_access_point, LV_SYMBOL_UPLOAD);
     lv_label_set_text(s_battery, "");
     lv_label_set_text(s_battery_text, "");
@@ -197,8 +206,7 @@ static void build_navigation_bar(lv_obj_t *root)
         }
         s_hints[i] = lv_label_create(cell);
         lv_label_set_text(s_hints[i], hints[i]);
-        if (!eos_ui_touch()) continue;
-        lv_obj_set_hidden(s_hints[i], true);
+        lv_obj_set_hidden(s_hints[i], eos_ui_touch());
         lv_obj_set_clickable(s_icons[i], false);
         lv_obj_set_style_radius(cell, LV_RADIUS_CIRCLE, 0);
         lv_obj_set_style_bg_opa(cell, LV_OPA_20, LV_STATE_PRESSED);
@@ -360,7 +368,62 @@ static void read_touch(lv_indev_t *indev, lv_indev_data_t *data)
     if (down) data->point = (lv_point_t){ x, y };       /* LVGL keeps the last one */
 }
 
-bool eos_ui_touching(void) { return s_pointer && lv_indev_active() == s_pointer; }
+bool eos_ui_touching(void)
+{
+    lv_indev_t *active = lv_indev_active();
+    return active && (active == s_touch || active == s_mouse);
+}
+
+/* ---- Bluetooth mouse ---- */
+
+static void draw_cursor(lv_event_t *event)
+{
+    lv_area_t area;
+    lv_obj_get_coords(s_cursor, &area);
+    /* An arrow, in the opposite colour on a slightly larger one */
+    for (int border = 1; border >= 0; border--) {
+        lv_draw_triangle_dsc_t arrow;
+        lv_draw_triangle_dsc_init(&arrow);
+        arrow.color = border ? EOS_COLOR_BACKGROUND : EOS_COLOR_TEXT;
+        const int in = border ? 0 : 1, size = border ? 15 : 11;
+        arrow.p[0] = (lv_point_precise_t){ area.x1 + in, area.y1 + in };
+        arrow.p[1] = (lv_point_precise_t){ area.x1 + in, area.y1 + in * 2 + size };
+        arrow.p[2] = (lv_point_precise_t){ area.x1 + in + size * 3 / 4, area.y1 + in + size * 3 / 4 };
+        lv_draw_triangle(lv_event_get_layer(event), &arrow);
+    }
+}
+
+/* The wheel scrolls the terminal, or the list of the screen */
+static void turn_wheel(int steps)
+{
+    if (s_screen->key && s_screen->key(steps > 0 ? EOS_KEY_PAGE_UP : EOS_KEY_PAGE_DOWN)) return;
+    lv_obj_t *list = lv_obj_get_child(s_content, 0);
+    if (list) lv_obj_scroll_by_bounded(list, 0, steps * SCROLL_STEP, LV_ANIM_OFF);
+}
+
+static void read_mouse(lv_indev_t *indev, lv_indev_data_t *data)
+{
+    int x, y;
+    bool down;
+    const bool active = eos_mouse_read(&x, &y, &down);
+    lv_obj_set_hidden(s_cursor, !active);
+    data->state = active && down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    if (active) data->point = (lv_point_t){ x, y };
+    const int wheel = eos_mouse_wheel();
+    if (wheel) turn_wheel(wheel);
+}
+
+static void start_mouse(void)
+{
+    s_cursor = create_box(lv_layer_sys(), 14, 18);
+    lv_obj_set_clickable(s_cursor, false);
+    lv_obj_set_hidden(s_cursor, true);
+    lv_obj_add_event_cb(s_cursor, draw_cursor, LV_EVENT_DRAW_MAIN, NULL);
+    s_mouse = lv_indev_create();
+    lv_indev_set_type(s_mouse, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_read_cb(s_mouse, read_mouse);
+    lv_indev_set_cursor(s_mouse, s_cursor);
+}
 
 /* ---- Start ---- */
 
@@ -395,10 +458,13 @@ esp_err_t eos_ui_start(void)
     lv_indev_set_read_cb(indev, read_keys);
     lv_indev_set_group(indev, s_group);
     if (eos_ui_touch()) {
-        s_pointer = lv_indev_create();
-        lv_indev_set_type(s_pointer, LV_INDEV_TYPE_POINTER);
-        lv_indev_set_read_cb(s_pointer, read_touch);
+        s_touch = lv_indev_create();
+        lv_indev_set_type(s_touch, LV_INDEV_TYPE_POINTER);
+        lv_indev_set_read_cb(s_touch, read_touch);
     }
+    eos_bt_status_t bt;
+    eos_bt_status(&bt);
+    if (bt.running) start_mouse();
     build_frame();
     eos_ui_navigation(true);
     eos_ui_home();

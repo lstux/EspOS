@@ -2,6 +2,7 @@
 #include "breezy_cmd.h"
 #include "eos.h"
 #include "eos_board.h"
+#include "eos_bt.h"
 #include "eos_apps.h"
 #include "eos_input.h"
 #include "eos_wifi.h"
@@ -181,6 +182,122 @@ static int cmd_passwd(int argc, char **argv)
     }
     printf("Password changed. The board's own WiFi uses it after a reboot.\n");
     return 0;
+}
+
+/* ---- bt ---- */
+
+static eos_bt_device_t *s_bt_found;
+static size_t s_bt_found_count;
+
+static const char *bt_kind(uint8_t kinds)
+{
+    if (kinds & EOS_BT_GAMEPAD) return "gamepad";
+    if (kinds & EOS_BT_KEYBOARD) return "keyboard";
+    return kinds & EOS_BT_MOUSE ? "mouse" : "?";
+}
+
+static int bt_status(void)
+{
+    eos_bt_status_t s;
+    eos_bt_status(&s);
+    if (!s.supported) {
+        printf("This firmware has no Bluetooth\n");
+        return 1;
+    }
+    printf("State   %s%s\n", s.running ? "on" : "off", s.enabled == s.running ? "" : s.enabled ? ", on after a restart" : ", off after a restart");
+    printf("Layout  %s\n", eos_bt_layout());
+    eos_bt_device_t devices[EOS_BT_MAX_SAVED];
+    const size_t count = eos_bt_saved(devices);
+    for (size_t i = 0; i < count; i++) {
+        printf("%u  %-8s  %-13s  %s", (unsigned)i + 1, bt_kind(devices[i].kinds), devices[i].connected ? "connected" : "not connected", devices[i].name);
+        if (devices[i].battery >= 0) printf("  battery %d%%", devices[i].battery);
+        printf("\n");
+    }
+    return 0;
+}
+
+static int bt_scan(void)
+{
+    s_bt_found_count = 12;
+    if (!s_bt_found) s_bt_found = calloc(s_bt_found_count, sizeof(*s_bt_found));
+    printf("Searching. Put the device in pairing mode.\n");
+    fflush(stdout);
+    esp_err_t err = s_bt_found ? eos_bt_scan(s_bt_found, &s_bt_found_count) : ESP_ERR_NO_MEM;
+    if (err != ESP_OK) {
+        s_bt_found_count = 0;
+        printf("bt: %s\n", err == ESP_ERR_INVALID_STATE ? "Bluetooth is off or busy, see 'bt'" : esp_err_to_name(err));
+        return 1;
+    }
+    for (size_t i = 0; i < s_bt_found_count; i++) {
+        printf("%2u  %4d dBm  %-8s  %s\n", (unsigned)i + 1, s_bt_found[i].rssi, bt_kind(s_bt_found[i].kinds), s_bt_found[i].name[0] ? s_bt_found[i].name : "(no name)");
+    }
+    if (s_bt_found_count) printf("Then: bt connect <number>\n");
+    else printf("Nothing found\n");
+    return 0;
+}
+
+static int bt_connect(const eos_bt_device_t *device)
+{
+    static const char *const errors[] = { "", "no answer", "pairing failed", "not a keyboard, a mouse or a gamepad" };
+    esp_err_t err = eos_bt_connect(device);
+    if (err != ESP_OK) {
+        printf("bt: %s\n", err == ESP_ERR_NO_MEM ? "too many devices, forget one first" : esp_err_to_name(err));
+        return 1;
+    }
+    uint32_t shown = 0;
+    eos_bt_status_t s;
+    do {
+        vTaskDelay(pdMS_TO_TICKS(200));
+        eos_bt_status(&s);
+        if (s.passkey && s.passkey != shown) printf("Type %06u on the keyboard, then Enter\n", (unsigned)s.passkey);
+        shown = s.passkey;
+        fflush(stdout);
+    } while (s.connecting);
+    printf("%s\n", s.error ? errors[s.error] : "Connected");
+    return s.error ? 1 : 0;
+}
+
+static int bt_simulate(int argc, char **argv)
+{
+    uint8_t data[16];
+    size_t size = 0;
+    for (int i = 4; i < argc && size < sizeof(data); i++) data[size++] = strtol(argv[i], NULL, 16);
+    esp_err_t err = eos_bt_simulate(atoi(argv[2]), atoi(argv[3]), data, size);
+    if (err != ESP_OK) printf("bt: %s\n", err == ESP_ERR_NOT_SUPPORTED ? "only in the emulator" : "not connected");
+    return err == ESP_OK ? 0 : 1;
+}
+
+static int cmd_bt(int argc, char **argv)
+{
+    const char *action = argc > 1 ? argv[1] : "status";
+    const int number = argc == 3 ? atoi(argv[2]) : 0;
+    if (strcmp(action, "status") == 0) return bt_status();
+    if (strcmp(action, "scan") == 0) return bt_scan();
+    if (strcmp(action, "on") == 0 || strcmp(action, "off") == 0) {
+        if (eos_bt_enable(action[1] == 'n') != ESP_OK) return bt_status();
+        printf("Saved. Restart the board to apply it: reboot\n");
+        return 0;
+    }
+    if (strcmp(action, "connect") == 0 && number > 0) {
+        if (number <= s_bt_found_count) return bt_connect(&s_bt_found[number - 1]);
+        printf("bt: search first, with 'bt scan'\n");
+        return 1;
+    }
+    if (strcmp(action, "forget") == 0 && number > 0) {
+        eos_bt_device_t devices[EOS_BT_MAX_SAVED];
+        if (number <= eos_bt_saved(devices)) return eos_bt_forget(&devices[number - 1].address) == ESP_OK ? 0 : 1;
+        printf("bt: no such device\n");
+        return 1;
+    }
+    if (strcmp(action, "layout") == 0 && argc == 3 && eos_bt_set_layout(argv[2]) == ESP_OK) return 0;
+    if (strcmp(action, "report") == 0 && argc > 4) return bt_simulate(argc, argv);
+    printf("usage: bt [status]                 the saved devices\n"
+           "       bt on|off                   from the next restart\n"
+           "       bt scan                     look for keyboards, mice and gamepads\n"
+           "       bt connect <number>         pair with one that was found\n"
+           "       bt forget <number>          of the list of 'bt'\n"
+           "       bt layout azerty|qwerty     the letters printed on the keyboard\n");
+    return 2;
 }
 
 /* ---- keys ---- */
@@ -384,6 +501,7 @@ esp_err_t eos_commands_register(void)
         { .command = "gpio", .help = "Read and drive the free pins", .hint = "[pin] [up|down|in|pwm|off]", .func = cmd_gpio },
         { .command = "passwd", .help = "Show or change the web password", .hint = "[new]", .func = cmd_passwd },
         { .command = "app", .help = "List or run apps", .hint = "list | run <file>", .func = cmd_app },
+        { .command = "bt", .help = "Bluetooth keyboards, mice and gamepads", .hint = "[scan|connect|forget|layout|on|off]", .func = cmd_bt },
         { .command = "keys", .help = "Set up and test the keyboard, gamepad or calculator face", .hint = "[test|layout|map|reset|face|send|code]", .func = cmd_keys },
         { .command = "touch", .help = "Test the touch screen", .hint = "[x y [x2 y2] [ms]]", .func = cmd_touch },
         { .command = "reboot", .help = "Restart the board", .func = cmd_reboot },

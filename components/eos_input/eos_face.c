@@ -7,6 +7,7 @@
  */
 #include "eos_face.h"
 #include "eos_keymap.h"
+#include "eos_pads.h"
 #include "eos.h"
 #include "eos_board.h"
 
@@ -19,28 +20,24 @@
 #define FACE_HZ 100000
 #define TIMEOUT_MS 20
 #define PROBE_PERIOD_US 2000000
-#define REPEAT_DELAY_US 400000
-#define REPEAT_PERIOD_US 120000
 
 static i2c_master_bus_handle_t s_bus;
 static i2c_master_dev_handle_t s_device;
 static eos_face_t s_selected = EOS_FACE_AUTO;
 static volatile eos_face_t s_type = EOS_FACE_NONE;
-static volatile uint8_t s_pad;
 static volatile eos_face_monitor_t s_monitor;
-static int64_t s_next_probe, s_next_repeat;
+static int64_t s_next_probe;
 
 static const char *const s_type_names[] = { "auto", "keyboard", "calculator", "gamepad" };
 
 eos_face_t eos_face_type(void) { return s_type; }
 eos_face_t eos_face_selected(void) { return s_selected; }
-uint8_t eos_gamepad_state(void) { return s_pad; }
 void eos_face_monitor(eos_face_monitor_t callback) { s_monitor = callback; }
 
 esp_err_t eos_face_select(eos_face_t type)
 {
     s_selected = type;
-    s_pad = 0;
+    eos_pads_set(EOS_PADS_FACE, 0);
     s_type = EOS_FACE_NONE;     /* looked for again by the next poll */
     s_next_probe = 0;
     return eos_config_set("face", s_type_names[type]);
@@ -52,31 +49,6 @@ void eos_face_feed(uint8_t code)
     eos_face_monitor_t monitor = s_monitor;
     if (monitor) monitor(code, key);
     else eos_key_send(key);
-}
-
-static void send_pad_keys(uint8_t buttons)
-{
-    static const eos_key_t keys[8] = {
-        EOS_KEY_UP, EOS_KEY_DOWN, EOS_KEY_LEFT, EOS_KEY_RIGHT, EOS_KEY_OK, EOS_KEY_BACK, EOS_KEY_SELECT, EOS_KEY_START,
-    };
-    for (int i = 0; i < 8; i++) {
-        if (buttons & (1 << i)) eos_key_send(keys[i]);
-    }
-}
-
-static void update_pad(uint8_t state)
-{
-    const uint8_t directions = EOS_PAD_UP | EOS_PAD_DOWN | EOS_PAD_LEFT | EOS_PAD_RIGHT;
-    const uint8_t pressed = state & ~s_pad;
-    const int64_t now = esp_timer_get_time();
-    if (pressed) {
-        send_pad_keys(pressed);
-        s_next_repeat = now + REPEAT_DELAY_US;
-    } else if ((state & directions) && now >= s_next_repeat) {
-        send_pad_keys(state & directions);
-        s_next_repeat = now + REPEAT_PERIOD_US;
-    }
-    s_pad = state;
 }
 
 static bool read_byte(uint8_t *out) { return i2c_master_receive(s_device, out, 1, TIMEOUT_MS) == ESP_OK; }
@@ -113,10 +85,10 @@ void eos_face_poll(void)
     }
     if (!read_byte(&byte)) {
         s_type = EOS_FACE_NONE;
-        s_pad = 0;
+        eos_pads_set(EOS_PADS_FACE, 0);
         return;
     }
-    if (is_pad) update_pad(~byte);
+    if (is_pad) eos_pads_set(EOS_PADS_FACE, ~byte);
     else if (byte != 0 && byte != 0xFF) eos_face_feed(byte);
 }
 

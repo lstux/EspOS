@@ -311,6 +311,8 @@ static void change_brightness(lv_event_t *event)
 
 static void open_wifi(lv_event_t *event) { eos_ui_wifi(); }
 
+static void open_bluetooth(lv_event_t *event) { eos_ui_bluetooth(); }
+
 static void open_theme(lv_event_t *event) { eos_ui_theme(); }
 
 static void build_settings(lv_obj_t *content)
@@ -319,6 +321,7 @@ static void build_settings(lv_obj_t *content)
     lv_obj_t *list = eos_ui_list(content);
     eos_ui_wifi_summary(text, sizeof(text));
     eos_ui_button(list, LV_SYMBOL_WIFI, "WiFi", text, open_wifi, NULL);
+    if (eos_ui_bluetooth_summary(text, sizeof(text))) eos_ui_button(list, LV_SYMBOL_BLUETOOTH, "Bluetooth", text, open_bluetooth, NULL);
     snprintf(text, sizeof(text), "%d %%", eos_display_brightness());
     eos_ui_button(list, LV_SYMBOL_EYE_OPEN, "Luminosité", text, change_brightness, NULL);
     eos_ui_theme_summary(text, sizeof(text));

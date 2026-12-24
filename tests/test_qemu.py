@@ -396,7 +396,7 @@ def free_ram(b):
 def test_elf(b):
     check("list", b.run("app list"), has("module      /sd/bin/hello.elf", "standalone  /sd/bin/hello.bin"))
     check("run by name, with arguments", b.run('hello one "two three"'),
-          has("Hello from hello, on ESP32 emulator with EspOS 0.6.0", "argument 1: one", "argument 2: two three"))
+          has("Hello from hello, on ESP32 emulator with EspOS 0.7.0", "argument 1: one", "argument 2: two three"))
     check("run by path, into a file", (b.run("app run /sd/bin/hello.elf > /data/out"), b.run("cat /data/out")), lambda t: "Hello from" in t[1])
     b.run("rm /data/out")
     check("a file that isn't an app", b.run("junk"), has("cannot be loaded"))
@@ -484,13 +484,13 @@ def test_navigation(b):
     keys('"echo typed > /data/n.txt"', "enter")
     check("terminal after two apps", b.run("cat /data/n.txt"), "typed")
     keys("start", "next", "next", "next", "ok")         # Home > Settings
-    keys("next", "next", "next", "ok")                  # name of the board
+    keys("next", "next", "next", "next", "ok")          # name of the board
     keys("backspace " * 20, "salon", "enter")
     check("name set from the screen", b.run("hostname"), has("salon"))
     b.run("hostname espos")
 
     keys("start", "next", "next", "next", "ok")
-    keys("next", "next", "ok")                          # colours: the one in use is selected
+    keys("next", "next", "next", "ok")                  # colours: the one in use is selected
     dark = look()
     keys("next", "ok")
     check("colour chosen on the screen", b.run("theme"), has("dark #4C8DF5"))
@@ -519,7 +519,7 @@ def test_touch(b):
     check("quick settings from the status bar", home != [s(x, y) for y in range(28, 140, 3) for x in range(240, 480, 3)], True)
     touch(240, 304)
     touch(244, 146)                                     # Settings
-    touch(240, 226)                                     # name of the board
+    touch(240, 274)                                     # name of the board
     touch(240, 100)                                     # the field: opens the keyboard
     touch(26, 159, wait=0.3)                            # a
     touch(48, 231, wait=0.3)                            # ABC
@@ -542,6 +542,52 @@ def test_touch(b):
     touch(240, 304)
     s = b.screen()
     check("home again, nothing highlighted", home == [s(x, y) for y in range(28, 140, 3) for x in range(240, 480, 3)], True)
+
+
+def test_bluetooth(b):
+    """With simulated devices: the emulator has no radio. tests/test_hid.c checks the reports in detail."""
+    def report(kind, number, *data):
+        b.run(f"bt report {kind} {number} " + " ".join(f"{x:02x}" for x in data))
+
+    def key(code):
+        report(1, 1, 0, 0, code)
+        report(1, 1, 0, 0, 0)
+
+    check("bt scan", b.run("bt scan"), has("1   -45 dBm  keyboard  Clavier de test", "gamepad"))
+    check("pairing with a code", b.run("bt connect 1"), has("Type 123456 on the keyboard", "Connected"))
+    b.run("bt connect 2")
+    b.run("bt connect 3")
+    check("bt", b.run("bt"), has("on", "azerty", "keyboard  connected      Clavier de test  battery 80%", "mouse     connected"))
+
+    b.run("keys send start")
+    pause(1)
+    x, y = -114 & 0xFFF, 60                             # from the middle of the screen to the terminal's icon
+    move = [x & 0xFF, x >> 8 | (y & 0xF) << 4, y >> 4, 0]
+    report(2, 3, 0, *move)
+    report(2, 3, 1, 0, 0, 0, 0)
+    pause(0.3)
+    report(2, 3, 0, 0, 0, 0, 0)
+    pause(1.5)
+    b.run('keys send "echo "')
+    key(0x14)
+    key(0x1F)
+    b.run('keys send " > /data/b.txt" enter')
+    pause(1)
+    check("click on the terminal, and typing in AZERTY", b.run("cat /data/b.txt"), lambda t: re.fullmatch("a+é+", t))
+
+    b.run('keys send "app run /sd/bin/keys.elf > /data/b.txt" enter')
+    pause(2)
+    centre = (0x00, 0x80, 0x00, 0x80)
+    report(4, 1, *centre, 1, 0x01, 0)                   # up and A
+    report(4, 1, *centre, 0, 0, 0)
+    report(4, 1, *centre, 0, 0x02, 0)                   # B: back
+    report(4, 1, *centre, 0, 0, 0)
+    pause(1)
+    check("gamepad in an app", b.run("cat /data/b.txt"), has("up", "ok", "gamepad 0x11"))
+    b.run("rm /data/b.txt")
+    b.run("keys send start")
+    b.run("bt forget 2")
+    check("a forgotten device", b.run("bt"), lambda t: "Souris" not in t and "Manette" in t)
 
 
 def test_drawing(b):
@@ -607,6 +653,7 @@ def main():
             test_files(b)
             test_screen(b)
             test_navigation(b)
+            test_bluetooth(b)
             test_drawing(b)
             test_web(b)
             test_web_files(b)
@@ -623,6 +670,7 @@ def main():
             check("boots without an SD card", b.run("ls /"), lambda t: "sd" not in t)
             check("the settings survive a restart", (b.run("passwd"), b.run("wifi status"), b.run("theme")),
                   lambda t: PASSWORD in t[0] and "Maison" in t[1] and "light #4C8DF5" in t[2])
+            check("Bluetooth devices too", b.run("bt"), has("keyboard  not connected  Clavier de test", "gamepad"))
             check("the name and the time settings too", (b.run("hostname"), b.run("ntp"), mdns_announces(b, "salon-2")), lambda t: "salon-2" in t[0] and t[1:] == ("off", True))
 
             for size in ("small", "large"):
