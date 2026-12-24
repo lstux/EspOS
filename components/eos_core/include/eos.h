@@ -15,7 +15,7 @@
 extern "C" {
 #endif
 
-#define EOS_VERSION "0.1.0"
+#define EOS_VERSION "0.2.0"
 
 /** Raised whenever a change breaks apps that were built against an older API. */
 #define EOS_ABI_VERSION 1

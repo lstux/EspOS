@@ -14,4 +14,10 @@ menu "EspOS"
             depends on IDF_TARGET_ESP32
     endchoice
 
+    config EOS_DISPLAY
+        bool
+        default y if EOS_BOARD_M5STACK_CORE || EOS_BOARD_QEMU
+        help
+            The board has a display: builds LVGL and the graphical interface.
+
 endmenu

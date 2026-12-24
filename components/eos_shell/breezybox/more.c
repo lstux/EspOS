@@ -63,6 +63,7 @@ int cmd_more(int argc, char **argv)
             int c;
             while (1) {
                 c = getchar();
+                if (c == EOF && feof(stdin)) return fclose(f), 0;
                 if (c == EOF) {
                     vTaskDelay(pdMS_TO_TICKS(50));
                     continue;

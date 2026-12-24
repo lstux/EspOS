@@ -2,4 +2,4 @@ idf_component_register(
     SRCS "eos_apps.c" "eos_app_symbols.c"
     INCLUDE_DIRS "include"
     REQUIRES eos_core
-    PRIV_REQUIRES elf_loader eos_net app_update esp_partition esp_timer freertos)
+    PRIV_REQUIRES elf_loader eos_net eos_input app_update esp_partition esp_timer freertos)

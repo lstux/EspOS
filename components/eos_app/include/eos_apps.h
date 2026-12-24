@@ -6,6 +6,10 @@
 /** Exports the EspOS API to ELF apps. Call once. */
 esp_err_t eos_apps_init(void);
 
+typedef void (*eos_apps_visit_t)(const char *path, bool standalone, void *ctx);
+/** Calls @a visit for each app in /data/bin and /sd/bin. */
+void eos_apps_list(eos_apps_visit_t visit, void *ctx);
+
 /** Finds an app by path, or by name in the current directory, /data/bin and /sd/bin (".elf" is optional). */
 bool eos_apps_find(const char *name, char *out, size_t size);
 

@@ -2,7 +2,7 @@
 #include "breezy_cmd.h"
 #include "eos.h"
 #include "eos_apps.h"
-#include "eos_exec.h"
+#include "eos_input.h"
 #include "eos_wifi.h"
 
 #include <dirent.h>
@@ -14,6 +14,7 @@
 #include "esp_console.h"
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
 #include "freertos/task.h"
 
 #define KB(bytes) ((unsigned)((bytes) / 1024))
@@ -179,51 +180,135 @@ static int cmd_passwd(int argc, char **argv)
     return 0;
 }
 
-/* ---- app ---- */
+/* ---- keys ---- */
 
-static bool has_suffix(const char *s, const char *suffix)
+static const char *const s_faces[] = { "auto", "keyboard", "calculator", "gamepad" };
+
+static void print_key(eos_key_t key)
 {
-    size_t a = strlen(s), b = strlen(suffix);
-    return a >= b && strcasecmp(s + a - b, suffix) == 0;
+    const char *name = eos_key_name(key);
+    if (key == EOS_KEY_NONE) printf("nothing");
+    else if (name) printf("%s", name);
+    else if (key < 0x80) printf("%c", key);
+    else printf("%c%c", 0xC0 | key >> 6, 0x80 | (key & 0x3F));      /* Latin-1 in UTF-8 */
 }
 
-static void app_list_dir(const char *path)
+static QueueHandle_t s_codes;
+typedef struct { uint8_t code; eos_key_t key; } pressed_t;
+
+static void on_face_code(uint8_t code, eos_key_t key)
 {
-    DIR *dir = opendir(path);
-    if (!dir) return;
-    struct dirent *entry;
-    while ((entry = readdir(dir)) != NULL) {
-        const bool elf = has_suffix(entry->d_name, ".elf");
-        if (elf || has_suffix(entry->d_name, ".bin")) {
-            printf("%-10s  %s/%s\n", elf ? "module" : "standalone", path, entry->d_name);
+    const pressed_t pressed = { code, key };
+    xQueueSend(s_codes, &pressed, 0);
+}
+
+static int keys_test(void)
+{
+    if (!s_codes) s_codes = xQueueCreate(16, sizeof(pressed_t));
+    if (!s_codes) return 1;
+    xQueueReset(s_codes);
+    printf("Press the keys of the face. Ends after 10 seconds without a key.\n");
+    fflush(stdout);
+    eos_face_monitor(on_face_code);
+    pressed_t pressed;
+    while (xQueueReceive(s_codes, &pressed, pdMS_TO_TICKS(10000)) == pdTRUE) {
+        printf("0x%02x  ", pressed.code);
+        print_key(pressed.key);
+        printf("\n");
+        fflush(stdout);
+    }
+    eos_face_monitor(NULL);
+    return 0;
+}
+
+static int keys_status(void)
+{
+    const eos_face_t type = eos_face_type();
+    printf("Face    %s%s\n", type == EOS_FACE_NONE ? "none" : s_faces[type], eos_face_selected() == EOS_FACE_AUTO ? "" : " (forced)");
+    printf("Layout  %s\n", eos_keymap_layout());
+    uint8_t code;
+    eos_key_t key;
+    for (size_t i = 0; eos_keymap_get(i, &code, &key); i++) {
+        printf("Change  0x%02x  ", code);
+        print_key(key);
+        printf("\n");
+    }
+    return 0;
+}
+
+/* Sends "up", "ok"... as that key, and any other text letter by letter */
+static void keys_send(const char *text)
+{
+    eos_key_t key = eos_key_parse(text);
+    if (key != EOS_KEY_NONE) {
+        eos_key_send(key);
+        return;
+    }
+    while (*text) {
+        char one[3] = { text[0], (text[0] & 0x80) ? text[1] : '\0' };
+        eos_key_send(eos_key_parse(one));
+        text += strlen(one);
+        vTaskDelay(pdMS_TO_TICKS(20));      /* the queue is short */
+    }
+}
+
+static int cmd_keys(int argc, char **argv)
+{
+    const char *action = argc > 1 ? argv[1] : "status";
+    esp_err_t err = ESP_ERR_INVALID_ARG;
+    if (strcmp(action, "status") == 0) return keys_status();
+    if (strcmp(action, "test") == 0) return keys_test();
+    if (strcmp(action, "layout") == 0 && argc == 3) err = eos_keymap_set_layout(argv[2]);
+    if (strcmp(action, "reset") == 0) err = eos_keymap_reset();
+    if (strcmp(action, "face") == 0 && argc == 3) {
+        for (int i = 0; i < 4; i++) {
+            if (strcmp(argv[2], s_faces[i]) == 0) err = eos_face_select(i);
         }
     }
-    closedir(dir);
-}
-
-static int app_run(int argc, char **argv)
-{
-    char path[EOS_PATH_MAX];
-    if (!eos_apps_find(argv[0], path, sizeof(path))) {
-        printf("app: %s: not found\n", argv[0]);
-        return 127;
+    if (strcmp(action, "map") == 0 && (argc == 3 || argc == 4)) {
+        char *end;
+        long code = strtol(argv[2], &end, 0);
+        eos_key_t key = argc == 4 ? eos_key_parse(argv[3]) : EOS_KEY_NONE;
+        if (!*end && code > 0 && code < 256 && (argc == 3 || key != EOS_KEY_NONE)) err = eos_keymap_set(code, key);
     }
-    if (!has_suffix(path, ".bin")) return eos_exec_elf(path, argc, argv);
-    esp_err_t err = eos_apps_run_image(path);
-    printf("app: %s: %s\n", argv[0], err == ESP_ERR_INVALID_SIZE ? "too large for the app partition"
-                                    : err == ESP_ERR_INVALID_ARG ? "not an image for this chip"
-                                    : esp_err_to_name(err));
-    return 126;
+    if (strcmp(action, "send") == 0 && argc >= 3) {
+        for (int i = 2; i < argc; i++) keys_send(argv[i]);
+        return 0;
+    }
+    if (strcmp(action, "code") == 0 && argc >= 3) {
+        for (int i = 2; i < argc; i++) eos_face_feed(strtol(argv[i], NULL, 0));
+        return 0;
+    }
+    if (err == ESP_OK) return 0;
+    if (err != ESP_ERR_INVALID_ARG) {
+        printf("keys: %s\n", err == ESP_ERR_NO_MEM ? "too many changes" : esp_err_to_name(err));
+        return 1;
+    }
+    printf("usage: keys [status]\n"
+           "       keys test                    show the codes of the face\n"
+           "       keys layout qwerty|azerty    the letters printed on the keyboard\n"
+           "       keys map <code> [<key>]      change a key, e.g. keys map 0x24 up. Without a key: undo\n"
+           "       keys reset                   undo all the changes\n"
+           "       keys face auto|keyboard|calculator|gamepad\n"
+           "       keys send <key or text>...   as if it was pressed\n"
+           "       keys code <code>...          as if the face sent it\n");
+    return 2;
 }
 
+/* ---- app ---- */
+
+static void print_app(const char *path, bool standalone, void *ctx)
+{
+    printf("%-10s  %s\n", standalone ? "standalone" : "module", path);
+}
+
+/* eos_exec.c handles "app run" itself */
 static int cmd_app(int argc, char **argv)
 {
     if (argc == 2 && strcmp(argv[1], "list") == 0) {
-        app_list_dir("/data/bin");
-        app_list_dir("/sd/bin");
+        eos_apps_list(print_app, NULL);
         return 0;
     }
-    if (argc >= 3 && strcmp(argv[1], "run") == 0) return app_run(argc - 2, argv + 2);
     printf("usage: app list | app run <file> [args]\n"
            "  .elf  module: runs inside EspOS\n"
            "  .bin  standalone image: copied to flash, then the board restarts on it\n");
@@ -257,6 +342,7 @@ esp_err_t eos_commands_register(void)
         { .command = "wifi", .help = "Configure WiFi", .hint = "[status|scan|connect|forget]", .func = cmd_wifi },
         { .command = "passwd", .help = "Show or change the web password", .hint = "[new]", .func = cmd_passwd },
         { .command = "app", .help = "List or run apps", .hint = "list | run <file>", .func = cmd_app },
+        { .command = "keys", .help = "Set up and test the keyboard, gamepad or calculator face", .hint = "[test|layout|map|reset|face|send|code]", .func = cmd_keys },
         { .command = "reboot", .help = "Restart the board", .func = cmd_reboot },
     };
     for (size_t i = 0; i < sizeof(commands) / sizeof(commands[0]); i++) {

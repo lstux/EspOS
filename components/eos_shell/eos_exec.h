@@ -1,6 +1,5 @@
 #pragma once
+#include "esp_err.h"
 
-/** Runs one line: commands and apps, with `|`, `<`, `>` and `>>`. @return the exit code */
-int eos_exec(const char *line);
-/** Runs an app that was found with eos_apps_find(), and reports failures. */
-int eos_exec_elf(const char *path, int argc, char **argv);
+/** Call before the first eos_exec(). */
+esp_err_t eos_exec_init(void);

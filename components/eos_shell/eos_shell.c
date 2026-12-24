@@ -21,8 +21,6 @@
 #include "driver/uart_vfs.h"
 #endif
 
-/* ELF apps run in this task too */
-#define STACK_SIZE 10240
 #define LINE_MAX_LENGTH 256
 
 static esp_err_t open_console(void)
@@ -113,7 +111,8 @@ esp_err_t eos_shell_start(void)
     if (err != ESP_OK) return err;
     const esp_console_config_t config = { .max_cmdline_length = LINE_MAX_LENGTH, .max_cmdline_args = 32 };
     err = esp_console_init(&config);
+    if (err == ESP_OK) err = eos_exec_init();
     if (err == ESP_OK) err = eos_commands_register();
     if (err != ESP_OK) return err;
-    return xTaskCreate(shell_task, "shell", STACK_SIZE, NULL, 5, NULL) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM;
+    return xTaskCreate(shell_task, "shell", EOS_SHELL_STACK, NULL, 5, NULL) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM;
 }

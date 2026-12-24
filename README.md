@@ -1,8 +1,10 @@
 # EspOS
 
-Socle réutilisable pour ESP32 et ESP32-S3 : shell de type Unix sur USB, WiFi, page web, et apps lancées depuis la flash ou la carte SD. Version 0.1.0 (jalon 1) : l'écran, les faces, les GPIO, mDNS, NTP et le Bluetooth ne sont pas encore pris en charge.
+Socle réutilisable pour ESP32 et ESP32-S3 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.2.0 (jalon 2) : les GPIO, mDNS, NTP et le Bluetooth ne sont pas encore pris en charge.
 
-**État des tests.** Shell, fichiers, SD, page web et apps sont testés dans l'émulateur ESP32 d'Espressif (`tests/test_qemu.py`). L'émulateur n'a pas de radio : le WiFi y est remplacé par un réseau simulé, et le firmware de la M5Stack s'y arrête au démarrage du WiFi. Le vrai WiFi et la M5Stack elle-même ne sont donc pas encore testés. La version ESP32-S3 est seulement compilée.
+![L'interface dans l'émulateur](docs/ecran.png)
+
+**État des tests.** Shell, fichiers, SD, page web, apps, interface et disposition du clavier sont testés dans l'émulateur ESP32 d'Espressif (`tests/test_qemu.py`). L'émulateur n'a pas de radio : le WiFi y est remplacé par un réseau simulé, et le firmware de la M5Stack s'y arrête au démarrage du WiFi. L'écran, les boutons et les faces de la M5Stack n'y existent pas non plus. Le vrai WiFi et la M5Stack elle-même ne sont donc pas encore testés. La version ESP32-S3 est seulement compilée.
 
 ## Installer depuis le navigateur
 
@@ -11,8 +13,6 @@ Sur un ordinateur avec Chrome ou Edge : <https://lstux.github.io/EspOS/>. La pag
 GitHub compile chaque proposition de changement et la teste dans l'émulateur (`.github/workflows/firmware.yml`). Les fichiers d'une compilation se téléchargent en bas de sa page, dans l'onglet Actions.
 
 ## Installer sur une M5Stack Core avec esptool
-
-L'écran reste noir : tout passe par l'USB et le web.
 
 Il faut Python et `pip install esptool`. Remplace `PORT` par le port série (`COM5`, `/dev/ttyUSB0`, `/dev/cu.usbserial-…`).
 
@@ -39,7 +39,7 @@ Il faut Python et `pip install esptool`. Remplace `PORT` par le port série (`CO
 | Commande | Résultat attendu |
 |---|---|
 | `info` | modèle, flash, RAM libre. **Me renvoyer ce texte**, surtout la ligne « App code » |
-| `ls /sd/bin` | `hello.elf` et `hello.bin` |
+| `ls /sd/bin` | `hello.elf`, `hello.bin` et `keys.elf` |
 | `mkdir -p /sd/t/a`, `cp /sd/bin/hello.elf /sd/t/a`, `rm -r /sd/t` | aucune erreur |
 | `wifi scan` | les réseaux 2,4 GHz alentour |
 | `wifi connect "Nom du réseau" "mot de passe"`, puis `wifi status` | une adresse IP |
@@ -48,9 +48,35 @@ Il faut Python et `pip install esptool`. Remplace `PORT` par le port série (`CO
 | `hello un deux` | « Hello from… », puis retour au shell |
 | `app run /sd/bin/hello.bin` | copie l'image, redémarre sur l'app ; un reset ramène à EspOS |
 
+| l'écran | le menu d'accueil s'affiche, avec des couleurs normales (fond noir, sélection verte) |
+| les 3 boutons | gauche et droite déplacent la sélection, celui du milieu valide, et revient en arrière s'il reste appuyé |
+| `keys`, avec une face branchée | « Face keyboard » pour le clavier et la calculatrice, « Face gamepad » pour le gamepad |
+
 Sans réseau enregistré, ou après 5 échecs de connexion, la carte crée son propre réseau `EspOS-XXXX`. Son mot de passe est celui de la page web.
 
 La page web est en HTTP : le mot de passe circule sans chiffrement sur le réseau local. Ne pas l'exposer sur Internet.
+
+## L'écran et les faces
+
+Le menu mène au terminal, aux apps, au WiFi et aux informations de la carte (adresse et mot de passe de la page web compris). Sans clavier, OK sur un champ de texte ouvre un clavier AZERTY à l'écran. `screen 0` à `screen 100` règle la luminosité.
+
+| | Se déplacer | Valider | Retour | Accueil |
+|---|---|---|---|---|
+| Boutons | gauche, droite | milieu | milieu, appui long | |
+| Clavier | Fn + K, M, N, $ | Entrée | Alt + effacer | |
+| Gamepad | croix | A | B | Start |
+
+Dans le terminal, les boutons gauche et droite font défiler le texte. Fn + K et Fn + M rappellent les commandes précédentes.
+
+**Clavier AZERTY.** Le clavier d'origine envoie des codes QWERTY. Si la touche marquée A écrit « q », taper `keys layout azerty` sur l'USB. Pour les autres touches :
+
+1. `keys test` affiche le code de chaque touche pressée et ce qu'elle donne.
+2. `keys map 0x24 é` change le sens d'un code. Cela marche aussi avec les touches spéciales, par exemple `keys map 0x24 up`.
+3. `keys map 0x24` annule ce changement, `keys reset` les annule tous.
+
+Alt + lettre écrit les accents : a à, z â, e é, r è, t ê, u ù, i î, o ô, c ç.
+
+**Calculatrice.** Elle ne se distingue pas d'un clavier. `keys face calculator` active ses touches spéciales : AC revient en arrière et +/- écrit « - ». Un appui long sur = envoie Entrée. `keys face auto` revient à la détection.
 
 ## Compiler
 
@@ -63,7 +89,7 @@ Avec ESP-IDF 5.5 activé (`. $IDF_PATH/export.sh`) :
 
 Les résultats sont dans `build/<carte>/`. Une nouvelle carte se décrit dans `configs/` et `components/eos_core/eos_board.c`. Pour la publier, l'ajouter aussi dans `.github/workflows/firmware.yml` et `site/devices.json`.
 
-Tests dans l'émulateur (il faut `qemu-system-xtensa` d'Espressif et `mtools`) : compiler `os` et `standalone` pour `qemu`, `elf` pour `m5stack_core`, puis lancer `python tests/test_qemu.py`.
+Tests dans l'émulateur (il faut `qemu-system-xtensa` d'Espressif et `mtools`) : compiler `os` et `standalone` pour `qemu`, `elf` de `apps/hello` et `apps/keys` pour `m5stack_core`, puis lancer `python tests/test_qemu.py`.
 
 ## Écrire une app
 
@@ -72,8 +98,10 @@ Voir `apps/hello/hello.c`. Le même source donne les deux formes :
 - **Module `.elf`** : petit, chargé en RAM, rend la main au shell. Sur l'ESP32 classique, le code doit tenir dans la RAM exécutable libre (ligne « App code » de `info`).
 - **Image `.bin`** : contient les bibliothèques d'EspOS, copiée dans la partition `app` puis démarrée. Elle peut aussi être flashée seule. Lancée depuis EspOS, tout reset ramène à EspOS.
 
+`apps/keys/keys.c` montre comment lire les touches et le gamepad (`eos_input.h`). Une app affiche du texte, dans le terminal d'où elle est lancée. L'API pour dessiner à l'écran reste à faire.
+
 Un module n'est pas isolé : s'il plante, la carte redémarre.
 
 ## Licences
 
-Code tiers inclus, avec ses licences : commandes de BreezyBox (MIT, `components/eos_shell/breezybox`), et `elf_loader`, `cmake_utilities` et `littlefs` dans `third_party`. EspOS lui-même est sous GPL v3 (`LICENSE`).
+Code tiers inclus, avec ses licences : commandes de BreezyBox (MIT, `components/eos_shell/breezybox`), et `elf_loader`, `cmake_utilities`, `littlefs` et `lvgl` (MIT) dans `third_party`. La séquence de démarrage de l'écran vient de M5GFX (FreeBSD). Les polices sont Montserrat (OFL) et DejaVu Sans Mono (`components/eos_ui/fonts`). EspOS lui-même est sous GPL v3 (`LICENSE`).

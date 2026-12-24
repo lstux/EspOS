@@ -3,10 +3,8 @@
 #include "eos_fs.h"
 
 #include <string.h>
-#include "driver/gpio.h"
 #include "driver/sdmmc_host.h"
 #include "driver/sdspi_host.h"
-#include "driver/spi_common.h"
 #include "esp_littlefs.h"
 #include "esp_log.h"
 #include "esp_vfs_fat.h"
@@ -55,33 +53,14 @@ esp_err_t eos_fs_usage(const char *path, uint64_t *total, uint64_t *used)
 
 static esp_err_t mount_spi(const eos_board_t *board, const esp_vfs_fat_mount_config_t *config)
 {
-#if SOC_GPSPI_SUPPORTED
-    static bool bus_ready;
+    esp_err_t err = eos_board_spi_start();
+    if (err != ESP_OK) return err;
     sdmmc_host_t host = SDSPI_HOST_DEFAULT();
-    if (!bus_ready) {
-        if (board->display_cs >= 0) {
-            gpio_set_direction(board->display_cs, GPIO_MODE_OUTPUT);
-            gpio_set_level(board->display_cs, 1);
-        }
-        const spi_bus_config_t bus = {
-            .mosi_io_num = board->sd_mosi,
-            .miso_io_num = board->sd_miso,
-            .sclk_io_num = board->sd_sclk,
-            .quadwp_io_num = -1,
-            .quadhd_io_num = -1,
-            .max_transfer_sz = 4096,
-        };
-        esp_err_t err = spi_bus_initialize(host.slot, &bus, SDSPI_DEFAULT_DMA);
-        if (err != ESP_OK) return err;
-        bus_ready = true;
-    }
+    host.slot = board->spi_host;
     sdspi_device_config_t slot = SDSPI_DEVICE_CONFIG_DEFAULT();
     slot.gpio_cs = board->sd_cs;
-    slot.host_id = host.slot;
+    slot.host_id = board->spi_host;
     return esp_vfs_fat_sdspi_mount(s_mounts[MOUNT_SD].path, &host, &slot, config, &s_card);
-#else
-    return ESP_ERR_NOT_SUPPORTED;
-#endif
 }
 
 static esp_err_t mount_sdmmc(const esp_vfs_fat_mount_config_t *config)

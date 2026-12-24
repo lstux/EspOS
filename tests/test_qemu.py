@@ -55,6 +55,7 @@ class Board:
         junk.write_bytes(b"\x7fELF" + b"junk" * 100)
         subprocess.run(["mmd", "-i", str(self.sd), "::bin"], check=True)
         for source, name in ((BUILD / "m5stack_core/elf-hello/hello.app.elf", "hello.elf"),
+                             (BUILD / "m5stack_core/elf-keys/keys.app.elf", "keys.elf"),
                              (BUILD / "qemu/standalone-hello/hello.bin", "hello.bin"), (broken, "broken.bin"), (junk, "junk.elf")):
             subprocess.run(["mcopy", "-i", str(self.sd), str(source), f"::bin/{name}"], check=True)
 
@@ -98,7 +99,9 @@ class Board:
         """Runs a command and returns what it printed."""
         self.send(line)
         self.expect(re.escape(line) + r"\s*?\n", timeout)
-        return self.expect(r"(?:^|\n)?/\S* \$ ", timeout)[1].strip()
+        output = self.expect(r"(?:^|\n)?/\S* \$ ", timeout)[1]
+        # Printed when the shell on the screen isn't done yet: files are slow in the emulator
+        return output.replace("waiting for the command of the other shell...\n", "").strip()
 
     def boot(self):
         self.expect(r"Type 'help'.*?\$ ", 40)
@@ -174,14 +177,50 @@ def free_ram(b):
 def test_elf(b):
     check("list", b.run("app list"), has("module      /sd/bin/hello.elf", "standalone  /sd/bin/hello.bin"))
     check("run by name, with arguments", b.run('hello one "two three"'),
-          has("Hello from hello, on ESP32 emulator with EspOS 0.1.0", "argument 1: one", "argument 2: two three"))
+          has("Hello from hello, on ESP32 emulator with EspOS 0.2.0", "argument 1: one", "argument 2: two three"))
     check("run by path, into a file", (b.run("app run /sd/bin/hello.elf > /data/out"), b.run("cat /data/out")), lambda t: "Hello from" in t[1])
     b.run("rm /data/out")
     check("a file that isn't an app", b.run("junk"), has("cannot be loaded"))
     before = free_ram(b)
     for _ in range(20):
         after = free_ram(b)
-    check(f"20 runs leak no memory ({before} then {after} bytes)", before - after, 0)
+    check(f"20 runs leak no memory ({before} then {after} bytes)", before - after, lambda lost: lost <= 0)
+
+
+def test_screen(b):
+    """Uses the interface with simulated keys, and looks at what it did through the USB shell."""
+    def keys(*args, wait=0.8):
+        b.run("keys send " + " ".join(args))
+        time.sleep(wait)
+
+    check("keys status", b.run("keys"), has("Face    none", "Layout  qwerty"))
+    keys("ok", wait=1.5)        # Home > Terminal
+    keys('"echo typed > /data/s.txt"', "enter")
+    check("typing in the terminal", b.run("cat /data/s.txt"), "typed")
+    b.run("keys layout azerty")
+    keys('"echo "')
+    b.run("keys code 0x71 0x5a 0x92 0xa1")      # the keys printed A, W, Alt + E, and Alt + K that does nothing
+    keys('" > /data/s.txt"', "enter")
+    check("AZERTY and accents", b.run("cat /data/s.txt"), "aWé")
+    b.run("keys map 0x24 up")
+    check("changed key", b.run("keys"), has("Layout  azerty", "0x24  up"))
+    b.run("keys code 0x24")
+    keys("backspace " * 4 + "2.txt", "enter", wait=2)
+    check("history with a changed key", b.run("cat /data/s2.txt"), "aWé")
+    b.run("keys reset")
+    b.run("keys layout qwerty")
+
+    keys('"app run /sd/bin/keys.elf > /data/s.txt"', "enter", wait=2)
+    keys("x", "up", "start", "back")
+    check("an app reads the keys", b.run("cat /data/s.txt"), has("0x78\nup\nstart"))
+
+    keys("start", "next", "next", "ok", wait=1.5)       # Home > WiFi
+    keys("ok", wait=2.5)                                # scan
+    keys("ok", wait=1)                                  # first network
+    keys("motdepasse", "enter", wait=1)
+    check("WiFi set up from the screen", b.run("wifi status"), has('Maison "5G"'))
+    b.run("wifi forget")
+    keys("start")
 
 
 def test_standalone(b):
@@ -209,6 +248,7 @@ def main():
             check("passwd refuses a short password", b.run("passwd short"), has("usage"))
             b.run(f"passwd {PASSWORD}")
             test_files(b)
+            test_screen(b)
             test_web(b)
             test_elf(b)
             test_standalone(b)

@@ -1,11 +1,14 @@
 #include "eos_apps.h"
 #include "eos.h"
 #include "eos_app_symbols.h"
+#include "eos_input.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include "esp_app_format.h"
 #include "esp_elf.h"
@@ -81,10 +84,39 @@ esp_err_t eos_apps_run_elf(const char *path, int argc, char **argv, int *ret)
     if (err == 0) {
         /* Called directly, because esp_elf_request() drops the return value */
         *ret = elf.entry(argc, argv);
+        eos_key_grab(false);
     }
     esp_elf_deinit(&elf);
     if (err == 0) return ESP_OK;
     return err == -ENOMEM ? ESP_ERR_NO_MEM : ESP_ERR_INVALID_ARG;
+}
+
+/* ---- List ---- */
+
+static bool has_suffix(const char *s, const char *suffix)
+{
+    size_t a = strlen(s), b = strlen(suffix);
+    return a >= b && strcasecmp(s + a - b, suffix) == 0;
+}
+
+static void list_dir(const char *dir_path, eos_apps_visit_t visit, void *ctx)
+{
+    DIR *dir = opendir(dir_path);
+    if (!dir) return;
+    struct dirent *entry;
+    while ((entry = readdir(dir)) != NULL) {
+        const bool standalone = has_suffix(entry->d_name, ".bin");
+        if (!standalone && !has_suffix(entry->d_name, ".elf")) continue;
+        char path[EOS_PATH_MAX];
+        if (snprintf(path, sizeof(path), "%s/%s", dir_path, entry->d_name) < (int)sizeof(path)) visit(path, standalone, ctx);
+    }
+    closedir(dir);
+}
+
+void eos_apps_list(eos_apps_visit_t visit, void *ctx)
+{
+    list_dir("/data/bin", visit, ctx);
+    list_dir("/sd/bin", visit, ctx);
 }
 
 /* ---- Standalone images ---- */

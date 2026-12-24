@@ -1,9 +1,12 @@
 #include <stdio.h>
 #include "eos.h"
 #include "eos_apps.h"
+#include "eos_input.h"
 #include "eos_shell.h"
+#include "eos_ui.h"
 #include "eos_web.h"
 #include "eos_wifi.h"
+#include "sdkconfig.h"
 
 /* A service that fails is reported and skipped, so that the shell stays available for repairs */
 static void start(const char *name, esp_err_t err)
@@ -15,6 +18,7 @@ void app_main(void)
 {
     start("Storage", eos_init());
     start("Apps", eos_apps_init());
+    start("Keys", eos_input_start());
     start("WiFi", eos_wifi_start());
     start("Web", eos_web_start());
 
@@ -26,4 +30,7 @@ void app_main(void)
         if (wifi.ap_active) printf("Join the WiFi '%s' with the same password, then open http://%s\n", wifi.ap_ssid, wifi.ap_ip);
     }
     start("Shell", eos_shell_start());
+#if CONFIG_EOS_DISPLAY
+    start("Display", eos_ui_start());
+#endif
 }

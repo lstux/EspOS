@@ -1,0 +1,102 @@
+/*
+ * Keys, whatever they come from: the front buttons, or an M5Stack face (keyboard, gamepad, calculator).
+ */
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include "esp_err.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** A character (Latin-1), or one of the codes below. */
+typedef uint16_t eos_key_t;
+
+enum {
+    EOS_KEY_NONE = 0,
+    EOS_KEY_BACKSPACE = 0x08,
+    EOS_KEY_TAB = 0x09,
+    EOS_KEY_ENTER = 0x0D,
+    EOS_KEY_ESC = 0x1B,
+    EOS_KEY_DELETE = 0x7F,
+    EOS_KEY_UP = 0x100,
+    EOS_KEY_DOWN,
+    EOS_KEY_LEFT,
+    EOS_KEY_RIGHT,
+    EOS_KEY_HOME,
+    EOS_KEY_END,
+    EOS_KEY_PAGE_UP,
+    EOS_KEY_PAGE_DOWN,
+    EOS_KEY_INSERT,
+    EOS_KEY_PREV,               /* left front button */
+    EOS_KEY_OK,                 /* middle front button, gamepad A */
+    EOS_KEY_NEXT,               /* right front button */
+    EOS_KEY_BACK,               /* middle front button held down, gamepad B */
+    EOS_KEY_SELECT,
+    EOS_KEY_START,
+    EOS_KEY_LAST = EOS_KEY_START,
+};
+
+static inline bool eos_key_is_char(eos_key_t key)
+{
+    return (key >= 0x20 && key < 0x7F) || (key >= 0xA0 && key <= 0xFF);
+}
+
+/** Bits of eos_gamepad_state() */
+enum {
+    EOS_PAD_UP = 1 << 0, EOS_PAD_DOWN = 1 << 1, EOS_PAD_LEFT = 1 << 2, EOS_PAD_RIGHT = 1 << 3,
+    EOS_PAD_A = 1 << 4, EOS_PAD_B = 1 << 5, EOS_PAD_SELECT = 1 << 6, EOS_PAD_START = 1 << 7,
+};
+
+/**
+ * Waits for a key. An app calls eos_key_grab(true) first, or the graphical interface gets the keys.
+ * @return false when none came in time
+ */
+bool eos_key_read(eos_key_t *key, uint32_t timeout_ms);
+/** While true, the graphical interface leaves the keys to the app. Reset when the app ends. */
+void eos_key_grab(bool grab);
+bool eos_key_grabbed(void);
+/** The gamepad's buttons that are down right now. 0 without a gamepad. */
+uint8_t eos_gamepad_state(void);
+
+/* ---- For the system ---- */
+
+typedef enum { EOS_FACE_AUTO, EOS_FACE_NONE = EOS_FACE_AUTO, EOS_FACE_KEYBOARD, EOS_FACE_CALCULATOR, EOS_FACE_GAMEPAD } eos_face_t;
+
+/** Starts reading the board's buttons and face. Does nothing on a board that has neither. */
+esp_err_t eos_input_start(void);
+/** Adds a key to the queue, as if it had been pressed. */
+void eos_key_send(eos_key_t key);
+/** Handles a byte as if the keyboard face had sent it. */
+void eos_face_feed(uint8_t code);
+
+/** The connected face. A calculator is seen as a keyboard, unless it was selected with eos_face_select(). */
+eos_face_t eos_face_type(void);
+/** Forces the type of the face, EOS_FACE_AUTO to detect it. Saved. */
+esp_err_t eos_face_select(eos_face_t type);
+eos_face_t eos_face_selected(void);
+
+/** Called for each byte from the keyboard or calculator face, with the key it gives. NULL to stop. */
+typedef void (*eos_face_monitor_t)(uint8_t code, eos_key_t key);
+void eos_face_monitor(eos_face_monitor_t callback);
+
+/** The names of special keys: "up", "ok"... NULL for a character. */
+const char *eos_key_name(eos_key_t key);
+/** Reads a name, a single UTF-8 character or "0x..". EOS_KEY_NONE when it is none of these. */
+eos_key_t eos_key_parse(const char *text);
+
+/** Letters as printed on the keyboard: "qwerty" (the face's own codes) or "azerty". Saved. */
+esp_err_t eos_keymap_set_layout(const char *layout);
+const char *eos_keymap_layout(void);
+/** Gives @a code from the face another meaning. EOS_KEY_NONE removes the change. Saved. */
+esp_err_t eos_keymap_set(uint8_t code, eos_key_t key);
+esp_err_t eos_keymap_reset(void);
+/** @return the change number @a index, false when there are no more */
+bool eos_keymap_get(size_t index, uint8_t *code, eos_key_t *key);
+
+#ifdef __cplusplus
+}
+#endif

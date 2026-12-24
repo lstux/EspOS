@@ -1,5 +1,6 @@
 #include "eos.h"
 #include "eos_app_symbols.h"
+#include "eos_input.h"
 #include "eos_wifi.h"
 
 #include "esp_elf.h"
@@ -20,6 +21,10 @@ static const struct esp_elfsym s_symbols[] = {
     ESP_ELFSYM_EXPORT(eos_fs_usage),
     ESP_ELFSYM_EXPORT(eos_path_resolve),
     ESP_ELFSYM_EXPORT(eos_path_cwd),
+    ESP_ELFSYM_EXPORT(eos_key_read),
+    ESP_ELFSYM_EXPORT(eos_key_grab),
+    ESP_ELFSYM_EXPORT(eos_key_name),
+    ESP_ELFSYM_EXPORT(eos_gamepad_state),
     ESP_ELFSYM_EXPORT(eos_wifi_start),
     ESP_ELFSYM_EXPORT(eos_wifi_status),
     ESP_ELFSYM_EXPORT(esp_timer_get_time),
