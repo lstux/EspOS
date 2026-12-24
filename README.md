@@ -1,6 +1,6 @@
 # EspOS
 
-Socle réutilisable pour ESP32 et ESP32-S3 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.2.0 (jalon 2) : les GPIO, mDNS, NTP et le Bluetooth ne sont pas encore pris en charge.
+Socle réutilisable pour ESP32 et ESP32-S3 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.3.0 : les GPIO, mDNS, NTP et le Bluetooth ne sont pas encore pris en charge.
 
 ![L'interface dans l'émulateur](docs/ecran.png)
 
@@ -39,7 +39,8 @@ Il faut Python et `pip install esptool`. Remplace `PORT` par le port série (`CO
 | Commande | Résultat attendu |
 |---|---|
 | `info` | modèle, flash, RAM libre. **Me renvoyer ce texte**, surtout la ligne « App code » |
-| `ls /sd/bin` | `hello.elf`, `hello.bin` et `keys.elf` |
+| `ls /sd/bin` | `hello.elf`, `hello.bin`, `keys.elf` et `snake.elf` |
+| `snake` | le jeu à l'écran, qui avance sans trace ni clignotement ; appui long sur le bouton du milieu pour quitter |
 | `mkdir -p /sd/t/a`, `cp /sd/bin/hello.elf /sd/t/a`, `rm -r /sd/t` | aucune erreur |
 | `wifi scan` | les réseaux 2,4 GHz alentour |
 | `wifi connect "Nom du réseau" "mot de passe"`, puis `wifi status` | une adresse IP |
@@ -89,7 +90,7 @@ Avec ESP-IDF 5.5 activé (`. $IDF_PATH/export.sh`) :
 
 Les résultats sont dans `build/<carte>/`. Une nouvelle carte se décrit dans `configs/` et `components/eos_core/eos_board.c`. Pour la publier, l'ajouter aussi dans `.github/workflows/firmware.yml` et `site/devices.json`.
 
-Tests dans l'émulateur (il faut `qemu-system-xtensa` d'Espressif et `mtools`) : compiler `os` et `standalone` pour `qemu`, `elf` de `apps/hello` et `apps/keys` pour `m5stack_core`, puis lancer `python tests/test_qemu.py`.
+Tests dans l'émulateur (il faut `qemu-system-xtensa` d'Espressif et `mtools`) : compiler `os` et `standalone` (`apps/hello`, `apps/snake`) pour `qemu`, `elf` de `apps/hello`, `apps/keys`, `apps/snake` et `tests/drawing` pour `m5stack_core`, puis lancer `python tests/test_qemu.py`.
 
 ## Écrire une app
 
@@ -98,7 +99,22 @@ Voir `apps/hello/hello.c`. Le même source donne les deux formes :
 - **Module `.elf`** : petit, chargé en RAM, rend la main au shell. Sur l'ESP32 classique, le code doit tenir dans la RAM exécutable libre (ligne « App code » de `info`).
 - **Image `.bin`** : contient les bibliothèques d'EspOS, copiée dans la partition `app` puis démarrée. Elle peut aussi être flashée seule. Lancée depuis EspOS, tout reset ramène à EspOS.
 
-`apps/keys/keys.c` montre comment lire les touches et le gamepad (`eos_input.h`). Une app affiche du texte, dans le terminal d'où elle est lancée. L'API pour dessiner à l'écran reste à faire.
+`apps/keys/keys.c` montre comment lire les touches et le gamepad (`eos_input.h`). Une app affiche du texte, avec `printf`, dans le terminal d'où elle est lancée.
+
+![Le jeu Snake](docs/snake.png)
+
+**Dessiner à l'écran.** `apps/snake/snake.c` est un jeu complet, jouable aux boutons, au clavier et au gamepad. Les fonctions sont dans `eos_gfx.h` : rectangles, lignes, cercles, texte en trois tailles et images.
+
+    if (eos_gfx_begin() != ESP_OK) return 1;    // carte sans écran
+    eos_gfx_fill(0, 0, eos_gfx_width(), eos_gfx_height(), EOS_BLACK);
+    eos_gfx_text(10, 10, "Bonjour", EOS_FONT_BIG, EOS_RGB(43, 176, 138), EOS_BLACK);
+    eos_key_t key;
+    eos_key_read(&key, 60000);
+    eos_gfx_end();
+
+Entre `eos_gfx_begin` et `eos_gfx_end`, l'app a tout l'écran et toutes les touches. L'interface d'EspOS revient ensuite. Le dessin va directement à l'écran, sans copie en mémoire : pour éviter les clignotements, ne redessiner que ce qui change. Une app lancée d'un shell USB ou de la page web prend aussi l'écran.
+
+Un module n'a accès qu'aux fonctions listées dans `eos_app_symbols.c` (et à une partie de la libc). S'il en manque une, le shell affiche son nom.
 
 Un module n'est pas isolé : s'il plante, la carte redémarre.
 

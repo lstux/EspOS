@@ -1,8 +1,11 @@
 if(CONFIG_EOS_DISPLAY)
-    set(sources "eos_display.c" "eos_panel_ili9342.c" "eos_panel_qemu.c")
+    set(sources "eos_display.c" "eos_panel_ili9342.c" "eos_panel_qemu.c" "eos_gfx.c"
+        "fonts/eos_font_text.c" "fonts/eos_font_big.c" "fonts/eos_font_mono.c")
+else()
+    set(sources "eos_gfx_none.c")
 endif()
 idf_component_register(
     SRCS ${sources}
-    INCLUDE_DIRS "include"
+    INCLUDE_DIRS "include" "fonts"
     REQUIRES lvgl
-    PRIV_REQUIRES eos_core esp_lcd esp_driver_gpio esp_driver_ledc esp_driver_spi esp_timer heap)
+    PRIV_REQUIRES eos_core eos_input esp_lcd esp_driver_gpio esp_driver_ledc esp_driver_spi esp_timer heap)

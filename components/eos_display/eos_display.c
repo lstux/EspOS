@@ -1,6 +1,7 @@
 #include "eos_display.h"
 #include "eos.h"
 #include "eos_board.h"
+#include "eos_display_priv.h"
 #include "eos_panel.h"
 
 #include <stdio.h>
@@ -20,10 +21,22 @@
 #define DEFAULT_BRIGHTNESS 70
 
 static SemaphoreHandle_t s_lock;
+static bool s_started;
+static uint8_t *s_buffer;
+static size_t s_buffer_size;
+eos_panel_write_t eos_panel_write;
+void (*eos_panel_wait)(void);
+bool eos_panel_swapped;
 static int s_brightness = DEFAULT_BRIGHTNESS;
 
 void eos_display_lock(void) { xSemaphoreTakeRecursive(s_lock, portMAX_DELAY); }
 void eos_display_unlock(void) { xSemaphoreGiveRecursive(s_lock); }
+
+uint8_t *eos_display_buffer(size_t *size)
+{
+    *size = s_buffer_size;
+    return s_buffer;
+}
 
 static uint32_t tick_ms(void) { return esp_timer_get_time() / 1000; }
 
@@ -83,11 +96,12 @@ esp_err_t eos_display_start(void)
 {
     const eos_board_t *board = eos_board();
     if (board->display.kind == EOS_DISPLAY_NONE) return ESP_ERR_NOT_SUPPORTED;
-    if (s_lock) return ESP_OK;
+    if (s_started) return ESP_OK;
+    if (s_lock) return ESP_FAIL;            /* an earlier start failed */
     s_lock = xSemaphoreCreateRecursiveMutex();
-    const size_t buffer_size = board->display.width * BUFFER_LINES * 2;
-    void *buffer = heap_caps_malloc(buffer_size, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
-    if (!s_lock || !buffer) return ESP_ERR_NO_MEM;
+    s_buffer_size = board->display.width * BUFFER_LINES * 2;
+    s_buffer = heap_caps_malloc(s_buffer_size, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    if (!s_lock || !s_buffer) return ESP_ERR_NO_MEM;
 
     lv_init();
     lv_tick_set_cb(tick_ms);
@@ -95,12 +109,13 @@ esp_err_t eos_display_start(void)
     if (!display) return ESP_ERR_NO_MEM;
     esp_err_t err = board->display.kind == EOS_DISPLAY_QEMU ? eos_panel_qemu_init(display) : eos_panel_ili9342_init(display);
     if (err != ESP_OK) return err;
-    lv_display_set_buffers(display, buffer, NULL, buffer_size, LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_buffers(display, s_buffer, NULL, s_buffer_size, LV_DISPLAY_RENDER_MODE_PARTIAL);
 
     /* The first image is complete before the light comes on */
     lv_obj_set_style_bg_color(lv_screen_active(), lv_color_black(), 0);
     lv_refr_now(display);
     err = start_backlight();
     if (err != ESP_OK) return err;
-    return xTaskCreate(display_task, "display", TASK_STACK, NULL, TASK_PRIORITY, NULL) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM;
+    s_started = xTaskCreate(display_task, "display", TASK_STACK, NULL, TASK_PRIORITY, NULL) == pdPASS;
+    return s_started ? ESP_OK : ESP_ERR_NO_MEM;
 }

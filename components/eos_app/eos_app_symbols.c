@@ -1,13 +1,47 @@
 #include "eos.h"
 #include "eos_app_symbols.h"
+#include "eos_gfx.h"
 #include "eos_input.h"
 #include "eos_wifi.h"
 
 #include "esp_elf.h"
 #include "private/elf_symbol.h"
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+#include "esp_random.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+
+/* Functions that the compiler calls by itself, for 64-bit integers and floating point. Their real types don't matter here. */
+extern void __divdi3(void);
+extern void __moddi3(void);
+extern void __udivdi3(void);
+extern void __umoddi3(void);
+extern void __muldi3(void);
+extern void __ashldi3(void);
+extern void __ashrdi3(void);
+extern void __lshrdi3(void);
+extern void __adddf3(void);
+extern void __subdf3(void);
+extern void __muldf3(void);
+extern void __eqdf2(void);
+extern void __nedf2(void);
+extern void __ledf2(void);
+extern void __gedf2(void);
+extern void __fixdfsi(void);
+extern void __floatsidf(void);
+extern void __floatdidf(void);
+extern void __fixdfdi(void);
+extern void __truncdfsf2(void);
+extern void __extendsfdf2(void);
+extern void __addsf3(void);
+extern void __subsf3(void);
+extern void __mulsf3(void);
+extern void __divsf3(void);
+extern void __floatdisf(void);
+extern void __fixsfdi(void);
 
 /* What an ELF app can call, besides elf_loader's own libc and ESP-IDF tables */
 static const struct esp_elfsym s_symbols[] = {
@@ -25,11 +59,73 @@ static const struct esp_elfsym s_symbols[] = {
     ESP_ELFSYM_EXPORT(eos_key_grab),
     ESP_ELFSYM_EXPORT(eos_key_name),
     ESP_ELFSYM_EXPORT(eos_gamepad_state),
+    ESP_ELFSYM_EXPORT(eos_gfx_begin),
+    ESP_ELFSYM_EXPORT(eos_gfx_end),
+    ESP_ELFSYM_EXPORT(eos_gfx_width),
+    ESP_ELFSYM_EXPORT(eos_gfx_height),
+    ESP_ELFSYM_EXPORT(eos_gfx_fill),
+    ESP_ELFSYM_EXPORT(eos_gfx_rect),
+    ESP_ELFSYM_EXPORT(eos_gfx_line),
+    ESP_ELFSYM_EXPORT(eos_gfx_circle),
+    ESP_ELFSYM_EXPORT(eos_gfx_disc),
+    ESP_ELFSYM_EXPORT(eos_gfx_text),
+    ESP_ELFSYM_EXPORT(eos_gfx_text_width),
+    ESP_ELFSYM_EXPORT(eos_gfx_text_height),
+    ESP_ELFSYM_EXPORT(eos_gfx_bitmap),
     ESP_ELFSYM_EXPORT(eos_wifi_start),
     ESP_ELFSYM_EXPORT(eos_wifi_status),
     ESP_ELFSYM_EXPORT(esp_timer_get_time),
     ESP_ELFSYM_EXPORT(esp_err_to_name),
     ESP_ELFSYM_EXPORT(vTaskDelay),
+    ESP_ELFSYM_EXPORT(esp_random),
+    ESP_ELFSYM_EXPORT(snprintf),
+    ESP_ELFSYM_EXPORT(vsnprintf),
+    ESP_ELFSYM_EXPORT(sscanf),
+    ESP_ELFSYM_EXPORT(memmove),
+    ESP_ELFSYM_EXPORT(memcmp),
+    ESP_ELFSYM_EXPORT(strncmp),
+    ESP_ELFSYM_EXPORT(strlcpy),
+    ESP_ELFSYM_EXPORT(strdup),
+    ESP_ELFSYM_EXPORT(strstr),
+    ESP_ELFSYM_EXPORT(fopen),
+    ESP_ELFSYM_EXPORT(fclose),
+    ESP_ELFSYM_EXPORT(fread),
+    ESP_ELFSYM_EXPORT(fgets),
+    ESP_ELFSYM_EXPORT(fseek),
+    ESP_ELFSYM_EXPORT(ftell),
+    ESP_ELFSYM_EXPORT(fflush),
+    ESP_ELFSYM_EXPORT(__divdi3),
+    ESP_ELFSYM_EXPORT(__moddi3),
+    ESP_ELFSYM_EXPORT(__udivdi3),
+    ESP_ELFSYM_EXPORT(__umoddi3),
+    ESP_ELFSYM_EXPORT(__muldi3),
+    ESP_ELFSYM_EXPORT(__ashldi3),
+    ESP_ELFSYM_EXPORT(__ashrdi3),
+    ESP_ELFSYM_EXPORT(__lshrdi3),
+    ESP_ELFSYM_EXPORT(__adddf3),
+    ESP_ELFSYM_EXPORT(__subdf3),
+    ESP_ELFSYM_EXPORT(__muldf3),
+    ESP_ELFSYM_EXPORT(__eqdf2),
+    ESP_ELFSYM_EXPORT(__nedf2),
+    ESP_ELFSYM_EXPORT(__ledf2),
+    ESP_ELFSYM_EXPORT(__gedf2),
+    ESP_ELFSYM_EXPORT(__fixdfsi),
+    ESP_ELFSYM_EXPORT(__floatsidf),
+    ESP_ELFSYM_EXPORT(__floatdidf),
+    ESP_ELFSYM_EXPORT(__fixdfdi),
+    ESP_ELFSYM_EXPORT(__truncdfsf2),
+    ESP_ELFSYM_EXPORT(__extendsfdf2),
+    ESP_ELFSYM_EXPORT(__addsf3),
+    ESP_ELFSYM_EXPORT(__subsf3),
+    ESP_ELFSYM_EXPORT(__mulsf3),
+    ESP_ELFSYM_EXPORT(__divsf3),
+    ESP_ELFSYM_EXPORT(__floatdisf),
+    ESP_ELFSYM_EXPORT(__fixsfdi),
+    ESP_ELFSYM_EXPORT(sinf),
+    ESP_ELFSYM_EXPORT(cosf),
+    ESP_ELFSYM_EXPORT(atan2f),
+    ESP_ELFSYM_EXPORT(sqrtf),
+    ESP_ELFSYM_EXPORT(powf),
     ESP_ELFSYM_END
 };
 

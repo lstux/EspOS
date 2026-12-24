@@ -3,7 +3,7 @@
 
     tools/package.py m5stack_core [revision]
 
-Run it after `tools/build.sh` has built os, elf (apps/hello and apps/keys) and standalone (apps/hello) for the board. It writes:
+Run it after `tools/build.sh` has built os, elf (apps/hello, apps/keys and apps/snake) and standalone (apps/hello) for the board. It writes:
   - manifest.json and the parts it lists, for the web flasher. The parts stay separate so that
     an update keeps the settings and /data;
   - espos-<board>.bin, the full image to flash at address 0;
@@ -56,6 +56,7 @@ def main():
         sd.write(build / "elf-hello/hello.app.elf", "bin/hello.elf")
         sd.write(build / "standalone-hello/hello.bin", "bin/hello.bin")
         sd.write(build / "elf-keys/keys.app.elf", "bin/keys.elf")
+        sd.write(build / "elf-snake/snake.app.elf", "bin/snake.elf")
     print(f"{out.relative_to(ROOT)}: EspOS {version}")
 
 

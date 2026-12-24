@@ -1,6 +1,7 @@
 #include "eos_apps.h"
 #include "eos.h"
 #include "eos_app_symbols.h"
+#include "eos_gfx.h"
 #include "eos_input.h"
 
 #include <dirent.h>
@@ -84,6 +85,7 @@ esp_err_t eos_apps_run_elf(const char *path, int argc, char **argv, int *ret)
     if (err == 0) {
         /* Called directly, because esp_elf_request() drops the return value */
         *ret = elf.entry(argc, argv);
+        eos_gfx_end();
         eos_key_grab(false);
     }
     esp_elf_deinit(&elf);

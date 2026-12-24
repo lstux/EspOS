@@ -1,9 +1,7 @@
 #pragma once
 #include "eos_input.h"
+#include "eos_fonts.h"
 #include "lvgl.h"
-
-LV_FONT_DECLARE(eos_font_text)
-LV_FONT_DECLARE(eos_font_mono)
 
 #define EOS_COLOR_BACKGROUND lv_color_hex(0x101514)
 #define EOS_COLOR_BAR lv_color_hex(0x1C2523)
