@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -21,47 +21,47 @@ input{font-family:ui-monospace,monospace}
 </head>
 <body>
 <main>
-  <h1>Installer EspOS</h1>
-  <p>Sur un ordinateur, avec Chrome ou Edge.</p>
+  <h1>Install EspOS</h1>
+  <p>On a computer, with Chrome or Edge.</p>
   <section class="panel">
-    <h2>1. Installer</h2>
-    <p><label>Carte<select id="device"><option value="">Choisir…</option></select></label></p>
+    <h2>1. Install</h2>
+    <p><label>Board<select id="device"><option value="">Choose…</option></select></label></p>
     <div id="info" hidden>
-      <p><strong>Il faut :</strong> <span id="needs"></span></p>
+      <p><strong>You need:</strong> <span id="needs"></span></p>
       <ol>
-        <li>Branche la carte et ferme tout terminal série, y compris celui du bas de cette page.</li>
-        <li>Clique sur le bouton, puis choisis le port USB. Le firmware actuel de la carte est remplacé.</li>
-        <li>Mise à jour d'EspOS : laisse « Erase device » décochée pour garder les réglages et les fichiers.</li>
+        <li>Plug in the board and close any serial terminal, including the one at the bottom of this page.</li>
+        <li>Click the button, then choose the USB port. The current firmware of the board is replaced.</li>
+        <li>Updating EspOS: leave "Erase device" unchecked to keep the settings and the files.</li>
       </ol>
       <p id="note" class="muted" hidden></p>
     </div>
-    <p id="missing" hidden>Le firmware n'est pas publié ici : cette page ne fonctionne que sur le site déployé par GitHub Pages.</p>
+    <p id="missing" hidden>The firmware is not published here: this page only works on the site deployed by GitHub Pages.</p>
     <esp-web-install-button hidden>
-      <button slot="activate" class="button">Installer EspOS</button>
-      <span slot="unsupported">Ce navigateur ne sait pas flasher : utilise Chrome ou Edge sur ordinateur.</span>
-      <span slot="not-allowed">La page doit être ouverte en HTTPS.</span>
+      <button slot="activate" class="button">Install EspOS</button>
+      <span slot="unsupported">This browser cannot flash: use Chrome or Edge on a computer.</span>
+      <span slot="not-allowed">The page must be opened over HTTPS.</span>
     </esp-web-install-button>
     <div id="files" hidden>
       <p id="tip" class="muted" hidden></p>
-      <p class="muted">Version <span id="version"></span> · <a id="image">image complète</a> (à flasher à l'adresse 0) · <a id="sd">apps d'exemple</a> (à décompresser à la racine d'une carte SD en FAT32)</p>
+      <p class="muted">Version <span id="version"></span> · <a id="image">full image</a> (to flash at address 0) · <a id="sd">example apps</a> (to unzip at the root of a FAT32 SD card)</p>
     </div>
   </section>
   <section class="panel">
-    <h2>2. Ouvrir le terminal</h2>
-    <p>EspOS se commande d'ici, ou depuis l'écran de la carte si elle en a un. Après un reset, le mot de passe de la page web s'affiche. Commence par <code>help</code> ou <code>info</code>.</p>
-    <p id="noSerial" hidden>Ce navigateur n'a pas accès au port série : utilise Chrome ou Edge sur ordinateur.</p>
+    <h2>2. Open the terminal</h2>
+    <p>EspOS can be driven from here, or from the screen of the board if it has one. After a reset, the password of the web page is shown. Start with <code>help</code> or <code>info</code>.</p>
+    <p id="noSerial" hidden>This browser has no access to the serial port: use Chrome or Edge on a computer.</p>
     <p class="row">
-      <button class="button" id="open">Ouvrir le terminal</button>
-      <button class="button" id="close" hidden>Fermer</button>
-      <button class="button" id="copy" hidden>Copier</button>
-      <button class="button" id="clear" hidden>Effacer</button>
+      <button class="button" id="open">Open the terminal</button>
+      <button class="button" id="close" hidden>Close</button>
+      <button class="button" id="copy" hidden>Copy</button>
+      <button class="button" id="clear" hidden>Clear</button>
     </p>
     <div id="terminal" hidden>
       <pre id="log"></pre>
-      <form class="row" id="form"><input id="line" aria-label="Commande" placeholder="Commande" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="button">Envoyer</button></form>
+      <form class="row" id="form"><input id="line" aria-label="Command" placeholder="Command" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="button">Send</button></form>
     </div>
   </section>
-  <p><a href="https://github.com/lstux/EspOS">Sources et mode d'emploi</a> · licence GPL v3</p>
+  <p><a href="https://github.com/lstux/EspOS">Sources and instructions</a> · GPL v3 licence</p>
 </main>
 <script type="module">
   const $ = (s) => document.querySelector(s);
@@ -114,7 +114,7 @@ input{font-family:ui-monospace,monospace}
     }
     for (const s of ["#terminal", "#copy", "#clear"]) show(s, true);
     setOpen(true);
-    push("[connecté : appuie sur le bouton reset de la carte pour voir le démarrage, ou tape une commande]\n");
+    push("[connected: press the reset button of the board to see it start, or type a command]\n");
     $("#line").focus();
     const decoder = new TextDecoder();
     try {
@@ -124,10 +124,10 @@ input{font-family:ui-monospace,monospace}
         if (done) break;
         push(decoder.decode(value, { stream: true }));
       }
-    } catch (e) { push(`\n[lecture arrêtée : ${e.message}]\n`); }
+    } catch (e) { push(`\n[reading stopped: ${e.message}]\n`); }
     reader.releaseLock();
     try { await port.close(); } catch {}
-    push("\n[fermé]\n");
+    push("\n[closed]\n");
     setOpen(false);
   };
   $("#close").onclick = () => reader.cancel().catch(() => {});

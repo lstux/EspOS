@@ -1,172 +1,188 @@
 # EspOS
 
-Socle réutilisable pour ESP32 et ESP32-S3 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.7.0.
+A reusable base for ESP32 and ESP32-S3: a Unix-like shell over USB and on the screen, WiFi, a web page, a graphical interface, Bluetooth LE keyboards, mice and gamepads, and apps run from the flash or the SD card. Version 0.7.0.
 
-![L'interface dans l'émulateur](docs/ecran.png)
+*Français : [README.fr.md](README.fr.md). The interface is in English; see [Languages](#languages).*
 
-**État des tests.** Shell, fichiers, SD, page web, apps, interface et disposition du clavier sont testés dans l'émulateur ESP32 d'Espressif (`tests/test_qemu.py`). L'émulateur n'a pas de radio : le WiFi y est remplacé par un réseau simulé, et le firmware de la M5Stack s'y arrête au démarrage du WiFi. L'écran, les boutons et les faces de la M5Stack n'y existent pas non plus. Le vrai WiFi et la M5Stack elle-même ne sont donc pas encore testés. Les versions ESP32-S3 et Open Nextion (ONX3248G035, ONX2432G028) sont seulement compilées ; leur interface tactile est testée avec `qemu_large`.
+![The interface in the emulator](docs/ecran.png)
 
-## Installer depuis le navigateur
+**What has been tested.** The shell, files, SD card, web page, apps, interface and keyboard layout are tested in Espressif's ESP32 emulator (`tests/test_qemu.py`). The emulator has no radio: WiFi is replaced by a simulated network, and the M5Stack firmware stops there when WiFi starts. Its screen, buttons and faces don't exist in it either. On real hardware, an M5Stack Core (4 MB) and an Open Nextion ONX2432G028 have been tried, with WiFi, the web page, the SD card, apps and the face keyboard. Bluetooth has been seen to receive on the ONX, but pairing with a real device has not been tried. The ONX3248G035, the 16 MB M5Stack and the generic ESP32-S3 are only compiled.
 
-Sur un ordinateur avec Chrome ou Edge : <https://lstux.github.io/EspOS/>. La page installe la dernière version de `main`, garde les réglages lors d'une mise à jour, et contient un terminal série pour taper les commandes.
+## Install from the browser
 
-GitHub compile chaque proposition de changement et la teste dans l'émulateur (`.github/workflows/firmware.yml`). Les fichiers d'une compilation se téléchargent en bas de sa page, dans l'onglet Actions.
+On a computer with Chrome or Edge: <https://lstux.github.io/EspOS/>. The page installs the latest version of `main`, keeps the settings on an update, and has a serial terminal to type commands.
 
-## Installer sur une M5Stack Core avec esptool
+GitHub builds every proposed change and tests it in the emulator (`.github/workflows/firmware.yml`). The files of a build can be downloaded at the bottom of its page, in the Actions tab.
 
-Il faut Python et `pip install esptool`. Remplace `PORT` par le port série (`COM5`, `/dev/ttyUSB0`, `/dev/cu.usbserial-…`).
+## Install on an M5Stack Core with esptool
 
-1. Lire la taille de la flash :
+You need Python and `pip install esptool`. Replace `PORT` with the serial port (`COM5`, `/dev/ttyUSB0`, `/dev/cu.usbserial-…`). Old versions of esptool write the commands with underscores (`flash_id`, `write_flash`).
+
+1. Read the size of the flash:
 
        esptool --port PORT flash-id
 
-   « Detected flash size: 16MB » : prendre `espos-m5stack_core.bin`. 4MB : prendre `espos-m5stack_core_4mb.bin`.
+   "Detected flash size: 16MB": take `espos-m5stack_core.bin`. 4MB: take `espos-m5stack_core_4mb.bin`.
 
-2. Facultatif : sauvegarder le firmware actuel, qui sera remplacé (plusieurs minutes) :
+2. Optional: back up the current firmware, which will be replaced (several minutes):
 
-       esptool --port PORT read-flash 0 ALL sauvegarde.bin
+       esptool --port PORT read-flash 0 ALL backup.bin
 
-3. Installer EspOS. Cela efface aussi les réglages d'une version précédente :
+3. Install EspOS. This also erases the settings of a previous version:
 
        esptool --port PORT --baud 460800 write-flash 0 espos-m5stack_core.bin
 
-4. Décompresser `sd.zip` à la racine d'une carte SD en FAT32, puis l'insérer carte éteinte.
+4. Unzip `sd.zip` at the root of a FAT32 SD card, then insert it with the board off.
 
-5. Ouvrir un terminal série à 115200 bauds (PuTTY, `screen PORT 115200`, `python -m serial.tools.miniterm PORT 115200`) et appuyer sur le bouton reset. Au premier démarrage, la partition `/data` est formatée, puis le mot de passe web s'affiche.
+5. Open a serial terminal at 115200 baud (PuTTY, `screen PORT 115200`, `python -m serial.tools.miniterm PORT 115200`) and press the reset button. At the first start, the `/data` partition is formatted, then the web password is shown.
 
-## Vérifier sur la carte
+## Check on the board
 
-| Commande | Résultat attendu |
+| Command | Expected result |
 |---|---|
-| `info` | modèle, flash, RAM libre. **Me renvoyer ce texte**, surtout la ligne « App code » |
-| `ls /sd/bin` | `hello.elf`, `hello.bin`, `keys.elf` et `snake.elf` |
-| `snake` | le jeu à l'écran, qui avance sans trace ni clignotement ; appui long sur le bouton du milieu pour quitter |
-| `mkdir -p /sd/t/a`, `cp /sd/bin/hello.elf /sd/t/a`, `rm -r /sd/t` | aucune erreur |
-| `wifi scan` | les réseaux 2,4 GHz alentour |
-| `wifi connect "Nom du réseau" "mot de passe"`, puis `wifi status` | une adresse IP |
-| `reboot`, puis `wifi status` après quelques secondes | reconnecté tout seul |
-| `http://ADRESSE_IP/` dans un navigateur | demande le compte `admin` et le mot de passe (`passwd` le réaffiche) |
-| `hello un deux` | « Hello from… », puis retour au shell |
-| `app run /sd/bin/hello.bin` | copie l'image, redémarre sur l'app ; un reset ramène à EspOS |
-| l'écran | le menu d'accueil s'affiche, avec des couleurs normales (fond noir, sélection verte) |
-| les 3 boutons | gauche et droite déplacent la sélection, celui du milieu valide. En appui long : retour à gauche, accueil au milieu, apps récentes à droite |
-| `keys`, avec une face branchée | « Face keyboard » pour le clavier et la calculatrice, « Face gamepad » pour le gamepad |
+| `info` | model, flash, free RAM. **Send me this text**, especially the "App code" line |
+| `ls /sd/bin` | `hello.elf`, `hello.bin`, `keys.elf` and `snake.elf` |
+| `snake` | the game on the screen, moving without traces or flicker; long press on the middle button to quit |
+| `mkdir -p /sd/t/a`, `cp /sd/bin/hello.elf /sd/t/a`, `rm -r /sd/t` | no error |
+| `wifi scan` | the 2.4 GHz networks around |
+| `wifi connect "Network name" "password"`, then `wifi status` | an IP address |
+| `reboot`, then `wifi status` after a few seconds | reconnected by itself |
+| `http://IP_ADDRESS/` in a browser | asks for the `admin` account and the password (`passwd` shows it again) |
+| `hello one two` | "Hello from…", then back to the shell |
+| `app run /sd/bin/hello.bin` | copies the image, restarts on the app; a reset brings back EspOS |
+| the screen | the home menu appears, with normal colours (black background, green selection) |
+| the 3 buttons | left and right move the selection, the middle one validates. Long press: back on the left, home in the middle, recent apps on the right |
+| `keys`, with a face plugged in | "Face keyboard" for the keyboard and the calculator, "Face gamepad" for the gamepad |
 
-Sans réseau enregistré, ou après 5 échecs de connexion, la carte crée son propre réseau `EspOS-XXXX`. Son mot de passe est celui de la page web.
+With no saved network, or after 5 failed connections, the board creates its own network `EspOS-XXXX`. Its password is the one of the web page.
 
-La page web de la carte (`http://ADRESSE_IP/`) règle le WiFi, le nom, l'heure et les broches libres, gère les fichiers de `/data` et `/sd` (envoyer, télécharger, renommer, supprimer, créer un dossier) et lance les apps de `/data/bin` et `/sd/bin` en affichant leur texte. Une app lancée depuis la page ne reçoit rien sur son entrée standard ; elle lit les touches de la carte. On ne peut pas l'arrêter depuis la page.
+The web page of the board (`http://IP_ADDRESS/`) sets the WiFi, the name, the time and the free pins, manages the files of `/data` and `/sd` (upload, download, rename, delete, create a folder) and runs the apps of `/data/bin` and `/sd/bin`, showing their text. An app run from the page receives nothing on its standard input; it reads the keys of the board. It cannot be stopped from the page.
 
-Elle est aussi à l'adresse `http://espos.local/`, sauf si le nom a été changé. L'heure vient de `pool.ntp.org` dès que la carte a Internet.
+It is also at `http://espos.local/`, unless the name has been changed. The time comes from `pool.ntp.org` as soon as the board has Internet.
 
-| Commande | Effet |
+| Command | Effect |
 |---|---|
-| `gpio` | les broches utilisables ; celles de l'écran, de la SD, des faces et de la flash sont refusées |
-| `gpio 26 up`, `gpio 26 down` | sortie, à l'état haut ou bas |
-| `gpio 26 in`, `gpio 26 in up`, `gpio 26 in down` | entrée, sans tirage, ou tirée vers 3,3 V ou la masse |
-| `gpio 26 pwm 7.5 50` | PWM : rapport en %, puis fréquence en Hz (1000 par défaut) |
-| `gpio 26 off` | libère la broche ; un redémarrage les libère toutes |
-| `hostname salon` | change le nom : `http://salon.local/` |
-| `ntp SERVEUR`, `ntp off` | change le serveur de temps, ou arrête la synchronisation |
-| `timezone CET-1CEST,M3.5.0,M10.5.0/3` | change le fuseau horaire (celui de Paris par défaut) |
+| `gpio` | the usable pins; those of the display, the SD card, the faces and the flash are refused |
+| `gpio 26 up`, `gpio 26 down` | output, high or low |
+| `gpio 26 in`, `gpio 26 in up`, `gpio 26 in down` | input, with no pull, or pulled to 3.3 V or to ground |
+| `gpio 26 pwm 7.5 50` | PWM: duty in %, then frequency in Hz (1000 by default) |
+| `gpio 26 off` | releases the pin; a restart releases them all |
+| `hostname lounge` | changes the name: `http://lounge.local/` |
+| `ntp SERVER`, `ntp off` | changes the time server, or stops the synchronisation |
+| `timezone CET-1CEST,M3.5.0,M10.5.0/3` | changes the time zone (Paris by default) |
 
-Les apps ont les mêmes fonctions : `components/eos_gpio/include/eos_gpio.h`.
+Apps have the same functions: `components/eos_gpio/include/eos_gpio.h`.
 
-La page est en HTTP : le mot de passe circule sans chiffrement sur le réseau local. Ne pas l'exposer sur Internet.
+The page is served over HTTP: the password travels unencrypted on the local network. Do not expose it to the Internet.
 
-## L'écran et les faces
+## The screen and the faces
 
-L'interface suit celle d'Android : barre d'état en haut (heure, carte SD, niveau du WiFi, batterie), accueil avec des icônes, et barre de navigation juste au-dessus des trois boutons. Les symboles ◁ ○ ▢ sont l'appui long, le texte gris l'appui court. ▢ ouvre les apps récentes et les réglages rapides (WiFi, luminosité). L'adresse et le mot de passe de la page web sont dans Réglages, « À propos de la carte ». Une app marquée d'une flèche ronde est une image complète : elle redémarre la carte.
+The interface follows Android's: a status bar at the top (time, SD card, WiFi level, battery), a home screen with icons, and a navigation bar just above the three buttons. The symbols ◁ ○ ▢ are the long press, the grey text the short press. ▢ opens the recent apps and the quick settings (WiFi, brightness). The address and the password of the web page are in Settings, "About the board". An app marked with a round arrow is a full image: it restarts the board.
 
-Sans clavier, OK sur un champ de texte ouvre un clavier AZERTY à l'écran. `screen 0` à `screen 100` règle la luminosité.
+Without a keyboard, OK on a text field opens an AZERTY keyboard on the screen. `screen 0` to `screen 100` sets the brightness.
 
-| | Se déplacer | Valider | Retour | Accueil | Apps récentes |
+| | Move | Validate | Back | Home | Recent apps |
 |---|---|---|---|---|---|
-| Boutons, dans l'interface | gauche, droite | milieu | gauche, appui long | milieu, appui long | droite, appui long |
-| Boutons, dans une app ou sur le clavier à l'écran | gauche, droite (se répètent) | milieu | milieu, appui long | | |
-| Clavier | Fn + K, M, N, $ | Entrée | Alt + effacer | | |
-| Gamepad | croix | A | B | Start | Select |
+| Buttons, in the interface | left, right | middle | left, long press | middle, long press | right, long press |
+| Buttons, in an app or on the on-screen keyboard | left, right (they repeat) | middle | middle, long press | | |
+| Keyboard | Fn + K, M, N, $ | Enter | Alt + delete | | |
+| Gamepad | d-pad | A | B | Start | Select |
 
-**Écran tactile** (Open Nextion). Les symboles ◁ ○ ▢ sont les boutons, et toucher la barre d'état ouvre les réglages rapides. Toucher un champ de texte ouvre le clavier. Dans le terminal, glisser fait défiler le texte et un toucher montre ou cache le clavier, dont les flèches rappellent les commandes précédentes. Dans les apps, un toucher vaut OK, un glissement vaut une flèche et un appui long vaut retour ; une app peut aussi lire la position avec `eos_touch_read()`. Le bouton BOOT ramène à l'accueil, ou ouvre les apps récentes en appui long. `touch` affiche les positions touchées.
+**Touch screen** (Open Nextion). The symbols ◁ ○ ▢ are the buttons, and touching the status bar opens the quick settings. Touching a text field opens the keyboard. In the terminal, dragging scrolls the text and a touch shows or hides the keyboard, whose arrows recall the previous commands. In apps, a touch is OK, a drag is an arrow and a long press is back; an app can also read the position with `eos_touch_read()`. The BOOT button goes back to the home screen, or opens the recent apps with a long press. `touch` shows the touched positions.
 
-![L'interface tactile en 480x320](docs/tactile.png)
+![The touch interface at 480x320](docs/tactile.png)
 
-**Batterie.** Le pourcentage est estimé d'après la tension sur les Open Nextion. Sur la M5Stack il avance par pas de 25 %, et n'apparaît que si la puce de charge répond (ce n'est pas le cas de toutes les séries).
+**Battery.** The percentage is estimated from the voltage on the Open Nextion boards. On the M5Stack it moves in steps of 25 %, and appears only if the charging chip answers (not all series do).
 
-**Bluetooth.** EspOS se connecte aux claviers, souris et manettes Bluetooth LE (pas aux appareils en Bluetooth classique). Réglages, « Bluetooth », ou `bt scan` puis `bt connect 1`, avec l'appareil en mode appairage. Certains claviers demandent de taper le code affiché. L'appareil se reconnecte ensuite seul ; quatre peuvent être enregistrés, et trois connectés en même temps.
+**Bluetooth.** EspOS connects to Bluetooth LE keyboards, mice and gamepads (not to classic Bluetooth devices). Settings, "Bluetooth", or `bt scan` then `bt connect 1`, with the device in pairing mode. Some keyboards ask to type the code that is shown. The device then reconnects by itself; four can be saved, and three connected at the same time.
 
-- Clavier : AZERTY, ou QWERTY avec `bt layout qwerty`. La touche Windows seule ramène à l'accueil.
-- Souris : clic gauche pour valider, droit pour revenir, molette pour défiler. Dans une app, le clic vaut OK.
-- Manette : comme le gamepad de la M5Stack (croix ou stick, A, B, Select, Start).
+- Keyboard: AZERTY, or QWERTY with `bt layout qwerty`. The Windows key alone goes back to the home screen.
+- Mouse: left click to validate, right click to go back, wheel to scroll. In an app, the click is OK.
+- Gamepad: like the M5Stack gamepad (d-pad or stick, A, B, Select, Start).
 
-Sur la M5Stack, le Bluetooth prend de la mémoire aux apps : il est désactivé au départ (`bt on`, puis `reboot`). La version pour 4 Mo de flash n'a pas le Bluetooth.
+On the M5Stack, Bluetooth takes memory from the apps: it is off at first (`bt on`, then `reboot`). The 4 MB flash version has no Bluetooth.
 
-**Couleurs.** Réglages, « Couleurs » propose huit couleurs et un fond sombre ou clair. La commande `theme` fait de même et accepte n'importe quelle couleur, par exemple `theme light #C04020`. Le choix est enregistré. Les apps qui dessinent gardent leurs propres couleurs.
+**Colours.** Settings, "Colours" offers eight colours and a dark or light background. The `theme` command does the same and accepts any colour, for example `theme light #C04020`. The choice is saved. Apps that draw keep their own colours.
 
-![Trois thèmes](docs/themes.png)
+![Three themes](docs/themes.png)
 
-L'interface s'adapte à la taille de l'écran, avec trois niveaux (`eos_ui_layout()` dans `components/eos_ui/eos_ui.c`) :
+The interface adapts to the size of the screen, with three levels (`eos_ui_layout()` in `components/eos_ui/eos_ui.c`):
 
-| Niveau | Écran | Accueil |
+| Level | Screen | Home |
 |---|---|---|
-| petit | petit côté de moins de 200 pixels, comme 160x160 | les quatre icônes du système |
-| standard | comme 320x240 | en plus, l'heure, la date et une ligne d'apps |
-| grand | à partir de 480x320 | en plus, l'état du réseau et de la mémoire, et davantage d'apps |
+| small | short side under 200 pixels, like 160x160 | the four system icons |
+| standard | like 320x240 | plus the time, the date and a row of apps |
+| large | from 480x320 | plus the state of the network and the memory, and more apps |
 
-![L'accueil sur les trois tailles](docs/tailles.png)
+![The home screen at the three sizes](docs/tailles.png)
 
-`qemu_small` et `qemu_large` sont l'émulateur avec un petit et un grand écran.
+`qemu_small` and `qemu_large` are the emulator with a small and a large screen.
 
-Dans le terminal, les boutons gauche et droite font défiler le texte. Fn + K et Fn + M rappellent les commandes précédentes.
+In the terminal, the left and right buttons scroll the text. Fn + K and Fn + M recall the previous commands.
 
-**Clavier AZERTY.** Le clavier d'origine envoie des codes QWERTY. Si la touche marquée A écrit « q », taper `keys layout azerty` sur l'USB. Pour les autres touches :
+**AZERTY keyboard.** The original keyboard sends QWERTY codes. If the key marked A types "q", type `keys layout azerty` over USB. For the other keys:
 
-1. `keys test` affiche le code de chaque touche pressée et ce qu'elle donne.
-2. `keys map 0x24 é` change le sens d'un code. Cela marche aussi avec les touches spéciales, par exemple `keys map 0x24 up`.
-3. `keys map 0x24` annule ce changement, `keys reset` les annule tous.
+1. `keys test` shows the code of each key pressed and what it gives.
+2. `keys map 0x24 é` changes the meaning of a code. It also works with special keys, for example `keys map 0x24 up`.
+3. `keys map 0x24` undoes that change, `keys reset` undoes them all.
 
-Alt + lettre écrit les accents : a à, z â, e é, r è, t ê, u ù, i î, o ô, c ç.
+Alt + letter types the accents: a à, z â, e é, r è, t ê, u ù, i î, o ô, c ç.
 
-**Calculatrice.** Elle ne se distingue pas d'un clavier. `keys face calculator` active ses touches spéciales : AC revient en arrière et +/- écrit « - ». Un appui long sur = envoie Entrée. `keys face auto` revient à la détection.
+**Calculator.** It cannot be told from a keyboard. `keys face calculator` turns on its special keys: AC goes back and +/- types "-". A long press on = sends Enter. `keys face auto` goes back to detection.
 
-## Compiler
+## Build
 
-Avec ESP-IDF 5.5 activé (`. $IDF_PATH/export.sh`) :
+With ESP-IDF 5.5 active (`. $IDF_PATH/export.sh`):
 
-    tools/build.sh os m5stack_core                       # ou m5stack_core_4mb, esp32s3, onx3248g035, onx2432g028, qemu
+    tools/build.sh os m5stack_core                       # or m5stack_core_4mb, esp32s3, onx3248g035, onx2432g028, qemu
     tools/build.sh os m5stack_core -p PORT flash monitor
-    tools/build.sh elf m5stack_core apps/hello           # module, lancé par le shell
-    tools/build.sh standalone m5stack_core apps/hello    # image complète
+    tools/build.sh elf m5stack_core apps/hello           # module, run by the shell
+    tools/build.sh standalone m5stack_core apps/hello    # full image
 
-Les résultats sont dans `build/<carte>/`. Une nouvelle carte se décrit dans `configs/` et `components/eos_core/eos_board.c`. Pour la publier, l'ajouter aussi dans `.github/workflows/firmware.yml` et `site/devices.json`.
+The results are in `build/<board>/`. A new board is described in `configs/` and `components/eos_core/eos_board.c`. To publish it, also add it to `.github/workflows/firmware.yml` and `site/devices.json`.
 
-Tests dans l'émulateur (il faut `qemu-system-xtensa` d'Espressif et `mtools`) : compiler `os` pour `qemu`, `qemu_small` et `qemu_large`, `standalone` (`apps/hello`, `apps/snake`) pour `qemu`, `elf` de `apps/hello`, `apps/keys`, `apps/snake` et `tests/drawing` pour `m5stack_core`, puis lancer `python tests/test_qemu.py`.
+Tests in the emulator (needs Espressif's `qemu-system-xtensa` and `mtools`): build `os` for `qemu`, `qemu_small` and `qemu_large`, `standalone` (`apps/hello`, `apps/snake`) for `qemu`, `elf` of `apps/hello`, `apps/keys`, `apps/snake` and `tests/drawing` for `m5stack_core`, then run `python tests/test_qemu.py`.
 
-## Écrire une app
+## Languages
 
-Voir `apps/hello/hello.c`. Le même source donne les deux formes :
+The screen interface and the web page are in English. A build in another language is chosen when compiling; nothing is translated while the board runs, and the builds published by GitHub are in English only.
 
-- **Module `.elf`** : petit, chargé en RAM, rend la main au shell. Sur l'ESP32 classique, le code doit tenir dans la RAM exécutable libre (ligne « App code » de `info`).
-- **Image `.bin`** : contient les bibliothèques d'EspOS, copiée dans la partition `app` puis démarrée. Elle peut aussi être flashée seule. Lancée depuis EspOS, tout reset ramène à EspOS.
+    EOS_LANG=fr tools/build.sh os m5stack_core           # French (builds in build/<board>/os-fr)
 
-`apps/keys/keys.c` montre comment lire les touches et le gamepad (`eos_input.h`). Une app affiche du texte, avec `printf`, dans le terminal d'où elle est lancée.
+A language is:
 
-![Le jeu Snake](docs/snake.png)
+- `components/eos_ui/lang/xx.h`: the texts of the screen interface, as `#define TXT_… "…"`. A text that the file leaves out stays in English. `lang/en.h` lists them all, with a comment on the placeholders (`%s`, `%d`) that a translation must keep in the same order.
+- `components/eos_web/lang/xx.json`: the dictionary of the web page, from the English text to its translation, with `{names}` for what varies.
+- a choice in `components/eos_core/Kconfig` and a file `configs/lang_xx.defaults`.
 
-**Dessiner à l'écran.** `apps/snake/snake.c` est un jeu complet, jouable aux boutons, au clavier et au gamepad. Les fonctions sont dans `eos_gfx.h` : rectangles, lignes, cercles, texte en trois tailles et images.
+If the emulator build for French exists (`EOS_LANG=fr tools/build.sh os qemu`), `tests/test_qemu.py` also checks it. The fonts cover the Latin alphabet with accents; another alphabet needs other fonts. The on-screen keyboard stays AZERTY.
 
-    if (eos_gfx_begin() != ESP_OK) return 1;    // carte sans écran
+## Write an app
+
+See `apps/hello/hello.c`. The same source gives both forms:
+
+- **`.elf` module**: small, loaded in RAM, gives the shell back. On the classic ESP32, the code must fit in the free executable RAM ("App code" line of `info`).
+- **`.bin` image**: contains the EspOS libraries, copied to the `app` partition then started. It can also be flashed on its own. Run from EspOS, any reset brings back EspOS.
+
+`apps/keys/keys.c` shows how to read the keys and the gamepad (`eos_input.h`). An app prints text, with `printf`, in the terminal it is run from.
+
+![The Snake game](docs/snake.png)
+
+**Drawing on the screen.** `apps/snake/snake.c` is a complete game, playable with the buttons, the keyboard and the gamepad. The functions are in `eos_gfx.h`: rectangles, lines, circles, text in three sizes and images.
+
+    if (eos_gfx_begin() != ESP_OK) return 1;    // board without a screen
     eos_gfx_fill(0, 0, eos_gfx_width(), eos_gfx_height(), EOS_BLACK);
-    eos_gfx_text(10, 10, "Bonjour", EOS_FONT_BIG, EOS_RGB(43, 176, 138), EOS_BLACK);
+    eos_gfx_text(10, 10, "Hello", EOS_FONT_BIG, EOS_RGB(43, 176, 138), EOS_BLACK);
     eos_key_t key;
     eos_key_read(&key, 60000);
     eos_gfx_end();
 
-Entre `eos_gfx_begin` et `eos_gfx_end`, l'app a tout l'écran et toutes les touches. L'interface d'EspOS revient ensuite. Le dessin va directement à l'écran, sans copie en mémoire : pour éviter les clignotements, ne redessiner que ce qui change. Une app lancée d'un shell USB ou de la page web prend aussi l'écran.
+Between `eos_gfx_begin` and `eos_gfx_end`, the app has the whole screen and all the keys. The EspOS interface comes back afterwards. Drawing goes straight to the screen, with no copy in memory: to avoid flicker, redraw only what changes. An app run from a USB shell or from the web page also takes the screen.
 
-Un module n'a accès qu'aux fonctions listées dans `eos_app_symbols.c` (et à une partie de la libc). S'il en manque une, le shell affiche son nom.
+A module can only reach the functions listed in `eos_app_symbols.c` (and part of the libc). If one is missing, the shell shows its name.
 
-Un module n'est pas isolé : s'il plante, la carte redémarre.
+A module is not isolated: if it crashes, the board restarts.
 
 ## Licences
 
-Code tiers inclus, avec ses licences : commandes de BreezyBox (MIT, `components/eos_shell/breezybox`), et `mdns`, `elf_loader`, `cmake_utilities`, `littlefs` et `lvgl` (MIT) dans `third_party`. La séquence de démarrage de l'écran vient de M5GFX (FreeBSD). Les polices sont Montserrat et Font Awesome (OFL), et DejaVu Sans Mono (`components/eos_display/fonts`). EspOS lui-même est sous GPL v3 (`LICENSE`).
+Third-party code is included, with its licences: commands from BreezyBox (MIT, `components/eos_shell/breezybox`), and `mdns`, `elf_loader`, `cmake_utilities`, `littlefs` and `lvgl` (MIT) in `third_party`. The start-up sequence of the display comes from M5GFX (FreeBSD). The fonts are Montserrat and Font Awesome (OFL), and DejaVu Sans Mono (`components/eos_display/fonts`). EspOS itself is under GPL v3 (`LICENSE`).

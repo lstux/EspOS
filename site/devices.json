@@ -1,31 +1,31 @@
 {
   "devices": [
     {
-      "id": "m5stack_core", "name": "M5Stack Core · flash 16 Mo",
-      "needs": "une M5Stack Core (Basic, Gray ou Fire, 3 boutons) avec 16 Mo de flash et un câble USB de données.",
-      "tip": "Si la carte redémarre en boucle après l'installation, elle n'a sans doute que 4 Mo de flash : choisis l'autre version."
+      "id": "m5stack_core", "name": "M5Stack Core · 16 MB flash",
+      "needs": "an M5Stack Core (Basic, Gray or Fire, 3 buttons) with 16 MB of flash and a USB data cable.",
+      "tip": "If the board restarts in a loop after the installation, it probably has only 4 MB of flash: choose the other version."
     },
     {
-      "id": "m5stack_core_4mb", "name": "M5Stack Core · flash 4 Mo (premières séries)",
-      "needs": "une M5Stack Core des premières séries, avec 4 Mo de flash, et un câble USB de données."
+      "id": "m5stack_core_4mb", "name": "M5Stack Core · 4 MB flash (early series)",
+      "needs": "an early-series M5Stack Core, with 4 MB of flash, and a USB data cable."
     },
     {
-      "id": "esp32s3", "name": "ESP32-S3 générique · flash 8 Mo ou plus",
-      "needs": "une carte ESP32-S3 avec au moins 8 Mo de flash, branchée sur son port USB natif.",
-      "tip": "Aucun port visible ? Maintiens BOOT en branchant l'USB, puis relâche. Après l'installation, appuie sur RESET.",
-      "note": "Cette version est compilée, mais n'a encore jamais été essayée."
+      "id": "esp32s3", "name": "Generic ESP32-S3 · 8 MB flash or more",
+      "needs": "an ESP32-S3 board with at least 8 MB of flash, plugged into its native USB port.",
+      "tip": "No port visible? Hold BOOT while plugging in the USB, then release. After the installation, press RESET.",
+      "note": "This version is built, but has never been tried."
     },
     {
-      "id": "onx3248g035", "name": "Open Nextion ONX3248G035 · écran tactile 3,5 pouces",
-      "needs": "une carte Open Nextion ONX3248G035 et un câble USB-C de données.",
-      "tip": "Aucun port visible ? Le pilote CH340 manque sans doute sur ton ordinateur.",
-      "note": "Cette version est compilée, mais n'a encore jamais été essayée sur la carte."
+      "id": "onx3248g035", "name": "Open Nextion ONX3248G035 · 3.5 inch touch screen",
+      "needs": "an Open Nextion ONX3248G035 board and a USB-C data cable.",
+      "tip": "No port visible? The CH340 driver is probably missing on your computer.",
+      "note": "This version is built, but has never been tried on the board."
     },
     {
-      "id": "onx2432g028", "name": "Open Nextion ONX2432G028 · écran tactile 2,8 pouces",
-      "needs": "une carte Open Nextion ONX2432G028 et un câble USB-C de données.",
-      "tip": "Aucun port visible ? Le pilote CH340 manque sans doute sur ton ordinateur.",
-      "note": "Cette version est compilée, mais n'a encore jamais été essayée sur la carte."
+      "id": "onx2432g028", "name": "Open Nextion ONX2432G028 · 2.8 inch touch screen",
+      "needs": "an Open Nextion ONX2432G028 board and a USB-C data cable.",
+      "tip": "No port visible? The CH340 driver is probably missing on your computer.",
+      "note": "Tried on the board: touch screen, WiFi, web page, SD card and apps. Pairing a Bluetooth device has not been tried."
     }
   ]
 }
