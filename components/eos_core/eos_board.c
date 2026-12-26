@@ -12,6 +12,7 @@ static const eos_board_t s_board = {
     .display = { EOS_DISPLAY_ILI9342, 320, 240, .cs = 14, .dc = 27, .reset = 33, .backlight = 32 },
     .buttons = { 39, 38, 37 },
     .face_sda = 21, .face_scl = 22, .face_irq = 5,
+    .speaker = 25,
 };
 #elif CONFIG_EOS_BOARD_QEMU
 static const eos_board_t s_board = {
@@ -21,6 +22,7 @@ static const eos_board_t s_board = {
     .display = { EOS_DISPLAY_QEMU, CONFIG_EOS_QEMU_WIDTH, CONFIG_EOS_QEMU_HEIGHT, .cs = -1, .dc = -1, .reset = -1, .backlight = -1 },
     .buttons = { -1, -1, -1 },
     .face_sda = -1, .face_scl = -1, .face_irq = -1,
+    .speaker = -1,
 };
 #else
 static const eos_board_t s_board = {
@@ -30,6 +32,7 @@ static const eos_board_t s_board = {
     .display = { EOS_DISPLAY_NONE, 0, 0, .cs = -1, .dc = -1, .reset = -1, .backlight = -1 },
     .buttons = { -1, -1, -1 },
     .face_sda = -1, .face_scl = -1, .face_irq = -1,
+    .speaker = -1,
 };
 #endif
 
@@ -40,6 +43,13 @@ static void deselect(int pin)
     if (pin < 0) return;
     gpio_set_level(pin, 1);
     gpio_set_direction(pin, GPIO_MODE_OUTPUT);
+}
+
+void eos_board_silence_speaker(void)
+{
+    if (s_board.speaker < 0) return;
+    gpio_set_level(s_board.speaker, 0);
+    gpio_set_direction(s_board.speaker, GPIO_MODE_OUTPUT);
 }
 
 esp_err_t eos_board_spi_start(void)

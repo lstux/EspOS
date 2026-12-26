@@ -21,8 +21,12 @@ typedef struct {
     int buttons[3];
     /** I2C bus of the M5Stack faces, and the pin that a face pulls low when it has data. -1 when there is none. */
     int face_sda, face_scl, face_irq;
+    /** Input of the speaker amplifier. Held low from the start, because left floating it picks up the radio and hisses. -1 when there is none. */
+    int speaker;
 } eos_board_t;
 
 const eos_board_t *eos_board(void);
 /** Starts the SPI bus on first use. Keeps the chip selects of the SD card and the display inactive until their drivers take over. */
 esp_err_t eos_board_spi_start(void);
+/** Holds the speaker input low. A pin handed over with the gpio command is released as usual. */
+void eos_board_silence_speaker(void);

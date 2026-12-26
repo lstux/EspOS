@@ -16,6 +16,8 @@ esp_err_t eos_init(void)
     static bool done;
     if (done) return ESP_OK;
 
+    eos_board_silence_speaker();
+
     esp_err_t err = nvs_flash_init();
     if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
         err = nvs_flash_erase();
