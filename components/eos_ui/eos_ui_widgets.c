@@ -1,4 +1,5 @@
 #include "eos_ui_priv.h"
+#include "eos_ui_text.h"
 #include "eos_display.h"
 #include "eos_wifi.h"
 
@@ -140,12 +141,11 @@ bool eos_ui_time(char *out, size_t size, const char *format)
 
 bool eos_ui_date(char *out, size_t size)
 {
-    static const char *const days[] = { "dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi" };
-    static const char *const months[] = { "janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
-                                          "septembre", "octobre", "novembre", "décembre" };
+    static const char *const days[] = TXT_DAY_NAMES;
+    static const char *const months[] = TXT_MONTH_NAMES;
     struct tm now;
     if (!local_time(&now)) return false;
-    snprintf(out, size, "%s %d%s %s", days[now.tm_wday], now.tm_mday, now.tm_mday == 1 ? "er" : "", months[now.tm_mon]);
+    TXT_DATE(out, size, days[now.tm_wday], now.tm_mday, months[now.tm_mon]);
     return true;
 }
 
@@ -154,9 +154,9 @@ void eos_ui_wifi_summary(char *out, size_t size)
     eos_wifi_status_t wifi;
     eos_wifi_status(&wifi);
     if (wifi.state == EOS_WIFI_CONNECTED) snprintf(out, size, "%s", wifi.ssid);
-    else if (wifi.state == EOS_WIFI_CONNECTING) snprintf(out, size, "Connexion...");
+    else if (wifi.state == EOS_WIFI_CONNECTING) snprintf(out, size, TXT_CONNECTING);
     else if (wifi.ap_active) snprintf(out, size, "%s", wifi.ap_ssid);
-    else snprintf(out, size, "Hors ligne");
+    else snprintf(out, size, TXT_OFFLINE);
 }
 
 int eos_ui_next_brightness(void)

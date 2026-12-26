@@ -1,0 +1,2 @@
+# Interface en français. Ajouté par `EOS_LANG=fr tools/build.sh ...`
+CONFIG_EOS_LANGUAGE_FR=y

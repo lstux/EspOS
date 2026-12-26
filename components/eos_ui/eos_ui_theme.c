@@ -1,5 +1,6 @@
 /* The colours of the interface: all of them come from one accent colour, on a dark or a light background. */
 #include "eos_ui_priv.h"
+#include "eos_ui_text.h"
 #include "eos.h"
 #include "eos_display.h"
 
@@ -8,10 +9,12 @@
 #include <string.h>
 #include "esp_console.h"
 
-static const struct { const char *name, *label; uint32_t accent; } s_presets[] = {
-    { "green", "Vert", 0x2BB08A }, { "blue", "Bleu", 0x4C8DF5 }, { "purple", "Violet", 0x9A72E8 }, { "pink", "Rose", 0xE0609E },
-    { "red", "Rouge", 0xE35D4F }, { "orange", "Orange", 0xE8893A }, { "yellow", "Jaune", 0xD9B32E }, { "grey", "Gris", 0x9AA7A4 },
+/* The names that the theme command takes, then the colours, in the order of TXT_COLOUR_NAMES */
+static const struct { const char *name; uint32_t accent; } s_presets[] = {
+    { "green", 0x2BB08A }, { "blue", 0x4C8DF5 }, { "purple", 0x9A72E8 }, { "pink", 0xE0609E },
+    { "red", 0xE35D4F }, { "orange", 0xE8893A }, { "yellow", 0xD9B32E }, { "grey", 0x9AA7A4 },
 };
+static const char *const s_labels[] = TXT_COLOUR_NAMES;
 #define PRESET_COUNT (sizeof(s_presets) / sizeof(s_presets[0]))
 
 static uint32_t s_accent = 0x2BB08A;
@@ -143,17 +146,17 @@ static void build_theme(lv_obj_t *content)
     for (size_t i = 0; i < PRESET_COUNT; i++) {
         const bool current = s_presets[i].accent == s_accent;
         lv_obj_t *icon = eos_ui_icon(grid, current ? LV_SYMBOL_OK : "", &eos_font_text, lv_color_hex(s_presets[i].accent), NULL,
-                                     s_presets[i].label, choose_color, (void *)(intptr_t)i);
+                                     s_labels[i], choose_color, (void *)(intptr_t)i);
         if (current) selected = icon;
     }
-    lv_obj_t *mode = eos_ui_button(list, LV_SYMBOL_TINT, s_light ? "Fond clair" : "Fond sombre", NULL, switch_mode, NULL);
+    lv_obj_t *mode = eos_ui_button(list, LV_SYMBOL_TINT, s_light ? TXT_LIGHT_BACKGROUND : TXT_DARK_BACKGROUND, NULL, switch_mode, NULL);
     if (s_focus_mode) selected = mode;
     if (selected) lv_group_focus_obj(selected);
 }
 
 void eos_ui_theme(void)
 {
-    static const eos_screen_t screen = { .title = "Couleurs", .build = build_theme, .back = eos_ui_settings };
+    static const eos_screen_t screen = { .title = TXT_COLOURS, .build = build_theme, .back = eos_ui_settings };
     s_focus_mode = false;
     eos_ui_show(&screen);
 }
@@ -164,7 +167,7 @@ void eos_ui_theme_summary(char *out, size_t size)
     snprintf(color, sizeof(color), "#%06X", (unsigned)s_accent);
     const char *label = color;
     for (size_t i = 0; i < PRESET_COUNT; i++) {
-        if (s_presets[i].accent == s_accent) label = s_presets[i].label;
+        if (s_presets[i].accent == s_accent) label = s_labels[i];
     }
-    snprintf(out, size, "%s, fond %s", label, s_light ? "clair" : "sombre");
+    snprintf(out, size, s_light ? TXT_COLOUR_SUMMARY_LIGHT : TXT_COLOUR_SUMMARY_DARK, label);
 }

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -40,22 +40,22 @@ pre { background: #8882; border-radius: 6px; padding: .6rem; margin: .5rem 0; ma
 <h1>EspOS</h1>
 <h2>WiFi</h2>
 <dl id="wifi"></dl>
-<p><button id="scan">Chercher les réseaux</button></p>
+<p><button id="scan">Search for networks</button></p>
 <div id="networks"></div>
 <form id="form">
-  <label for="ssid">Nom du réseau</label>
+  <label for="ssid">Network name</label>
   <input id="ssid" maxlength="32" required autocomplete="off">
-  <label for="password">Mot de passe du réseau</label>
+  <label for="password">Network password</label>
   <input id="password" type="password" maxlength="64" autocomplete="off">
-  <button class="main">Se connecter</button>
+  <button class="main">Connect</button>
 </form>
 <p id="message" role="status"></p>
-<h2>Fichiers</h2>
+<h2>Files</h2>
 <div class="bar" id="crumbs"></div>
 <ul id="files"></ul>
 <div class="bar" id="fileActions" hidden>
-  <button id="upload">Envoyer des fichiers</button>
-  <button id="mkdir">Nouveau dossier</button>
+  <button id="upload">Upload files</button>
+  <button id="mkdir">New folder</button>
   <input id="picker" type="file" multiple hidden>
 </div>
 <progress id="progress" max="1" value="0" hidden></progress>
@@ -66,37 +66,51 @@ pre { background: #8882; border-radius: 6px; padding: .6rem; margin: .5rem 0; ma
   <p id="runState" role="status"></p>
   <pre id="output"></pre>
 </div>
-<h2>Broches (GPIO)</h2>
+<h2>Pins (GPIO)</h2>
 <ul id="pins"></ul>
 <form id="pinForm">
   <div class="fields">
-    <div><label for="pin">Broche libre</label><select id="pin" required></select></div>
-    <div><label for="mode">Usage</label><select id="mode">
-      <option value="out">Sortie</option><option value="pwm">PWM</option><option value="in">Entrée</option>
-      <option value="in_up">Entrée, tirage au +3,3 V</option><option value="in_down">Entrée, tirage à la masse</option>
+    <div><label for="pin">Free pin</label><select id="pin" required></select></div>
+    <div><label for="mode">Mode</label><select id="mode">
+      <option value="out">Output</option><option value="pwm">PWM</option><option value="in">Input</option>
+      <option value="in_up">Input, pulled up to 3.3 V</option><option value="in_down">Input, pulled to ground</option>
     </select></div>
   </div>
-  <button class="main">Utiliser cette broche</button>
+  <button class="main">Use this pin</button>
 </form>
 <p id="pinMessage" role="status"></p>
-<h2>Nom et heure</h2>
+<h2>Name and time</h2>
 <dl id="clock"></dl>
 <form id="settings">
-  <label for="hostname">Nom de la carte sur le réseau</label>
-  <input id="hostname" maxlength="32" pattern="[A-Za-z0-9]([A-Za-z0-9\-]*[A-Za-z0-9])?" title="Lettres, chiffres et tirets" required autocomplete="off">
-  <label for="ntp">Serveur de temps (vide pour ne pas synchroniser)</label>
+  <label for="hostname">Name of the board on the network</label>
+  <input id="hostname" maxlength="32" pattern="[A-Za-z0-9]([A-Za-z0-9\-]*[A-Za-z0-9])?" title="Letters, digits and hyphens" required autocomplete="off">
+  <label for="ntp">Time server (empty for no synchronisation)</label>
   <input id="ntp" maxlength="64" autocomplete="off">
-  <label for="zone">Fuseau horaire</label>
+  <label for="zone">Time zone</label>
   <select id="zone"></select>
-  <button class="main">Enregistrer</button>
+  <button class="main">Save</button>
 </form>
 <p id="settingsMessage" role="status"></p>
-<h2>Carte</h2>
+<h2>Board</h2>
 <dl id="info"></dl>
 <script>
+/* The texts are in English. A build in another language replaces the placeholder below by a dictionary:
+   the English text -> its translation, with {names} for what varies (components/eos_web/lang/). */
+const L = /*EOS_LANG*/{};
+const t = (text, vars) => (L[text] ?? text).replace(/\{(\w+)\}/g, (all, key) => vars && key in vars ? vars[key] : all);
+(() => {
+  document.documentElement.lang = L['@lang'] || 'en';
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node; (node = walker.nextNode());) {
+    const key = node.textContent.trim();
+    if (key && node.parentNode.tagName !== 'SCRIPT' && L[key] !== undefined) node.textContent = L[key];
+  }
+  for (const element of document.querySelectorAll('[title]')) if (L[element.title] !== undefined) element.title = L[element.title];
+})();
+
 const $ = id => document.getElementById(id);
 const say = text => { $('message').textContent = text; };
-const size = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.round(n / 1024) + ' Ko';
+const size = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', t('.')) + ' ' + t('MB') : Math.round(n / 1024) + ' ' + t('KB');
 
 // Always textContent: network names come from strangers
 function rows(list, entries) {
@@ -120,23 +134,23 @@ async function api(path, options) {
 const post = (path, body) => api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 async function showWifi() {
   const w = await api('/api/wifi');
-  const states = { off: 'arrêté', idle: 'aucun réseau enregistré', connecting: 'connexion en cours…', connected: 'connecté' };
-  const entries = [['État', states[w.state]]];
-  if (w.ssid) entries.push(['Réseau', w.ssid]);
-  if (w.ip) entries.push(['Adresse', w.ip]);
-  if (w.state === 'connected') entries.push(['Signal', w.rssi + ' dBm']);
-  if (w.last_error) entries.push(['Dernier échec', 'code ' + w.last_error]);
-  if (w.ap) entries.push(["Point d'accès", w.ap]);
+  const states = { off: t('stopped'), idle: t('no saved network'), connecting: t('connecting…'), connected: t('connected') };
+  const entries = [[t('State'), states[w.state]]];
+  if (w.ssid) entries.push([t('Network'), w.ssid]);
+  if (w.ip) entries.push([t('Address'), w.ip]);
+  if (w.state === 'connected') entries.push([t('Signal'), w.rssi + ' dBm']);
+  if (w.last_error) entries.push([t('Last failure'), t('code {code}', { code: w.last_error })]);
+  if (w.ap) entries.push([t('Access point'), w.ap]);
   rows($('wifi'), entries);
 }
 async function showInfo() {
   const i = await api('/api/info');
   rows($('info'), [
-    ['Version', i.version], ['Carte', i.board], ['Puce', `${i.chip}, ${i.cores} cœurs`], ['Flash', size(i.flash)],
-    ['RAM libre', `${size(i.ram_free)} (minimum ${size(i.ram_min_free)})`],
-    ["Code d'app", `${size(i.exec_largest)} au plus`],
-    ...i.disks.map(d => [d.path, `${size(d.used)} utilisés sur ${size(d.total)}`]),
-    ['Allumée depuis', Math.floor(i.uptime / 60) + ' min'],
+    [t('Version'), i.version], [t('Board'), i.board], [t('Chip'), t('{chip}, {cores} cores', { chip: i.chip, cores: i.cores })], ['Flash', size(i.flash)],
+    [t('Free RAM'), t('{free} (minimum {min})', { free: size(i.ram_free), min: size(i.ram_min_free) })],
+    [t('App code'), t('{size} at most', { size: size(i.exec_largest) })],
+    ...i.disks.map(d => [d.path, t('{used} used of {total}', { used: size(d.used), total: size(d.total) })]),
+    [t('Uptime'), t('{n} min', { n: Math.floor(i.uptime / 60) })],
   ]);
 }
 async function refresh() {
@@ -145,19 +159,19 @@ async function refresh() {
 }
 $('scan').onclick = async () => {
   $('scan').disabled = true;
-  say('Recherche…');
+  say(t('Searching…'));
   try {
     const list = (await api('/api/wifi/scan')).filter(n => n.ssid);
     $('networks').replaceChildren(...list.map(n => {
       const button = document.createElement('button'), name = document.createElement('span'), signal = document.createElement('span');
-      name.textContent = n.ssid + (n.secured ? '' : ' (ouvert)');
+      name.textContent = n.ssid + (n.secured ? '' : ' ' + t('(open)'));
       signal.textContent = n.rssi + ' dBm';
       button.append(name, signal);
       button.onclick = () => { $('ssid').value = n.ssid; $('password').focus(); };
       return button;
     }));
-    say(list.length ? '' : 'Aucun réseau trouvé.');
-  } catch { say('La recherche a échoué. Réessaie dans quelques secondes.'); }
+    say(list.length ? '' : t('No network found.'));
+  } catch { say(t('The search failed. Try again in a few seconds.')); }
   $('scan').disabled = false;
 };
 $('form').onsubmit = async event => {
@@ -168,16 +182,16 @@ $('form').onsubmit = async event => {
       body: JSON.stringify({ ssid: $('ssid').value, password: $('password').value }),
     });
     $('password').value = '';
-    say("Enregistré. La carte se connecte : son adresse s'affiche ci-dessus et sur la console.");
-  } catch { say('Refusé : le mot de passe doit avoir 8 à 64 caractères, ou être vide pour un réseau ouvert.'); }
+    say(t('Saved. The board is connecting: its address appears above and on the console.'));
+  } catch { say(t('Refused: the password must have 8 to 64 characters, or be empty for an open network.')); }
 };
 /* ---- Files ---- */
 const sayFiles = text => { $('filesMessage').textContent = text; };
 const problems = {
-  missing: "il n'existe plus", exists: 'ce nom est déjà pris', busy: 'il est utilisé', full: 'la mémoire est pleine',
-  name: 'ce nom est trop long ou contient des caractères interdits', path: "cet endroit n'est pas accessible", memory: 'pas assez de RAM libre',
+  missing: 'it no longer exists', exists: 'this name is already taken', busy: 'it is in use', full: 'the memory is full',
+  name: 'this name is too long or contains forbidden characters', path: 'this place is not accessible', memory: 'not enough free RAM',
 };
-const why = error => problems[error.code] || 'la carte ne répond pas correctement';
+const why = error => t(problems[error.code] || 'the board does not answer properly');
 let here = '/';
 let listing = [];
 const join = name => (here === '/' ? '' : here) + '/' + name;
@@ -187,16 +201,16 @@ async function open(path) {
     listing = await api('/api/files?path=' + encodeURIComponent(path));
     here = path;
   } catch (e) {
-    sayFiles(`Impossible d'ouvrir ${path} : ${why(e)}.`);
+    sayFiles(t('Cannot open {path}: {why}.', { path, why: why(e) }));
     return;
   }
   const parts = here.split('/').filter(Boolean);
-  $('crumbs').replaceChildren(make('button', 'Carte', { className: 'link', onclick: () => go('/') }), ...parts.flatMap((name, i) =>
+  $('crumbs').replaceChildren(make('button', t('Board'), { className: 'link', onclick: () => go('/') }), ...parts.flatMap((name, i) =>
     [make('span', '/'), make('button', name, { className: 'link', onclick: () => go('/' + parts.slice(0, i + 1).join('/')) })]));
   $('fileActions').hidden = here === '/';
   listing.sort((a, b) => b.dir - a.dir || a.name.localeCompare(b.name));
   $('files').replaceChildren(...listing.map(row));
-  if (!listing.length) $('files').append(make('li', 'Dossier vide', { className: 'soft' }));
+  if (!listing.length) $('files').append(make('li', t('Empty folder'), { className: 'soft' }));
 }
 const go = path => { sayFiles(''); return open(path); };
 
@@ -204,32 +218,32 @@ function row(entry) {
   const li = make('li', ''), path = join(entry.name);
   li.append(entry.dir ? make('button', entry.name + '/', { className: 'link name', onclick: () => go(path) }) : make('span', entry.name, { className: 'name' }));
   if (!entry.dir) {
-    li.append(make('span', entry.size < 1024 ? entry.size + ' o' : size(entry.size), { className: 'soft' }));
-    li.append(make('a', 'Télécharger', { href: '/api/file?path=' + encodeURIComponent(path), download: entry.name }));
+    li.append(make('span', entry.size < 1024 ? entry.size + ' ' + t('B') : size(entry.size), { className: 'soft' }));
+    li.append(make('a', t('Download'), { href: '/api/file?path=' + encodeURIComponent(path), download: entry.name }));
   }
   if (here === '/') return li;
-  li.append(make('button', 'Renommer', { onclick: async () => {
-    const name = prompt('Nouveau nom', entry.name);
-    if (name && name !== entry.name) await change('/api/rename', { from: path, to: join(name) }, 'Impossible de renommer');
-  } }), make('button', 'Supprimer', { onclick: async () => {
-    if (confirm(entry.dir ? `Supprimer le dossier ${entry.name} et tout ce qu'il contient ?` : `Supprimer ${entry.name} ?`)) {
-      await change('/api/delete', { path }, 'Impossible de supprimer');
+  li.append(make('button', t('Rename'), { onclick: async () => {
+    const name = prompt(t('New name'), entry.name);
+    if (name && name !== entry.name) await change('/api/rename', { from: path, to: join(name) }, t('Cannot rename'));
+  } }), make('button', t('Delete'), { onclick: async () => {
+    if (confirm(entry.dir ? t('Delete the folder {name} and everything in it?', { name: entry.name }) : t('Delete {name}?', { name: entry.name }))) {
+      await change('/api/delete', { path }, t('Cannot delete'));
     }
   } }));
   return li;
 }
 async function change(route, body, failure) {
-  sayFiles('En cours…');
+  sayFiles(t('Working…'));
   try {
     await post(route, body);
     sayFiles('');
-  } catch (e) { sayFiles(`${failure} : ${why(e)}.`); }
+  } catch (e) { sayFiles(t('{failure}: {why}.', { failure, why: why(e) })); }
   await open(here);
   showApps();
 }
 $('mkdir').onclick = async () => {
-  const name = prompt('Nom du dossier');
-  if (name) await change('/api/mkdir', { path: join(name) }, 'Impossible de créer le dossier');
+  const name = prompt(t('Folder name'));
+  if (name) await change('/api/mkdir', { path: join(name) }, t('Cannot create the folder'));
 };
 
 /* fetch() can't tell how much was sent */
@@ -253,15 +267,15 @@ $('picker').onchange = async () => {
   $('progress').hidden = false;
   for (const file of $('picker').files) {
     const known = listing.find(e => e.name.toLowerCase() === file.name.toLowerCase());
-    if (known && !confirm(`${file.name} existe déjà. Le remplacer ?`)) continue;
-    sayFiles(`Envoi de ${file.name}…`);
+    if (known && !confirm(t('{name} already exists. Replace it?', { name: file.name }))) continue;
+    sayFiles(t('Sending {name}…', { name: file.name }));
     $('progress').value = 0;
-    try { await send(file, `${folder}/${file.name}`, known); } catch (e) { failures.push(`${file.name} : ${why(e)}.`); }
+    try { await send(file, `${folder}/${file.name}`, known); } catch (e) { failures.push(t('{name}: {why}.', { name: file.name, why: why(e) })); }
   }
   $('picker').value = '';
   $('progress').hidden = true;
   $('upload').disabled = false;
-  sayFiles(failures.length ? 'Non envoyé. ' + failures.join(' ') : '');
+  sayFiles(failures.length ? t('Not sent.') + ' ' + failures.join(' ') : '');
   await open(here);
   showApps();
 };
@@ -273,22 +287,22 @@ async function showApps() {
     const apps = await api('/api/apps');
     $('apps').replaceChildren(...apps.map(app => {
       const li = make('li', '');
-      li.append(make('span', app.path, { className: 'name' }), make('span', app.standalone ? 'image complète' : 'module', { className: 'soft' }),
-        make('button', 'Lancer', { className: 'launch', disabled: running, onclick: () => launch(app) }));
+      li.append(make('span', app.path, { className: 'name' }), make('span', app.standalone ? t('full image') : t('module'), { className: 'soft' }),
+        make('button', t('Run'), { className: 'launch', disabled: running, onclick: () => launch(app) }));
       return li;
     }));
-    if (!apps.length) $('apps').append(make('li', 'Aucune app. Dépose des fichiers .elf ou .bin dans /data/bin ou /sd/bin.', { className: 'soft' }));
+    if (!apps.length) $('apps').append(make('li', t('No apps. Put .elf or .bin files in /data/bin or /sd/bin.'), { className: 'soft' }));
   } catch { /* shown again after the next change */ }
 }
 async function launch(app) {
-  if (app.standalone && !confirm("La carte va redémarrer sur cette app et quitter EspOS. Pour revenir à EspOS, appuie sur son bouton reset. Continuer ?")) return;
+  if (app.standalone && !confirm(t('The board will restart on this app and leave EspOS. To come back to EspOS, press its reset button. Continue?'))) return;
   try {
     showRun(await post('/api/run', { path: app.path }));
     watch(app.standalone);
   } catch (e) {
     $('run').hidden = false;
     $('output').textContent = '';
-    $('runState').textContent = e.code === 'running' ? 'Une app tourne déjà.' : `Impossible de lancer ${app.path} : ${why(e)}.`;
+    $('runState').textContent = e.code === 'running' ? t('An app is already running.') : t('Cannot run {path}: {why}.', { path: app.path, why: why(e) });
   }
 }
 function showRun(run) {
@@ -296,7 +310,7 @@ function showRun(run) {
   running = run.running;
   for (const button of document.querySelectorAll('.launch')) button.disabled = running;
   $('run').hidden = false;
-  $('runState').textContent = running ? `${run.path} tourne…` : `${run.path} est terminée` + (run.result ? ` (code ${run.result}).` : '.');
+  $('runState').textContent = running ? t('{path} is running…', { path: run.path }) : t('{path} has finished', { path: run.path }) + (run.result ? ' ' + t('(code {result}).', { result: run.result }) : '.');
   // A carriage return starts the line again
   const text = run.output.replace(/[^\n]*\r(?!\n)/g, '');
   if ($('output').textContent !== text) {
@@ -315,18 +329,18 @@ async function watch(standalone) {
       if (run.path) continue;
       // The board forgot the run: it restarted
       running = false;
-      $('runState').textContent = 'La carte a redémarré. EspOS est de nouveau prêt.';
+      $('runState').textContent = t('The board restarted. EspOS is ready again.');
       await open(here);
       await showApps();
     } catch {
       if (++failures === 3) {
-        $('runState').textContent = standalone ? "La carte a redémarré sur l'app. Pour revenir à EspOS, appuie sur son bouton reset." : 'La carte ne répond plus…';
+        $('runState').textContent = standalone ? t('The board restarted on the app. To come back to EspOS, press its reset button.') : t('The board no longer answers…');
       }
     }
   }
 }
 /* ---- Pins ---- */
-const inputs = { in: 'entrée', in_up: 'entrée, tirage au +3,3 V', in_down: 'entrée, tirage à la masse' };
+const inputs = { in: 'input', in_up: 'input, pulled up to 3.3 V', in_down: 'input, pulled to ground' };
 let pinList = [];
 const pinsInUse = () => pinList.some(p => p.mode !== 'free');
 
@@ -335,9 +349,9 @@ async function setPin(body) {
   try {
     showPins(await post('/api/gpio', body), true);
   } catch (e) {
-    $('pinMessage').textContent = e.code === 'pwm' ? 'Au plus 7 broches en PWM, et 3 fréquences différentes.'
-      : e.code === 'values' ? 'Le rapport va de 0 à 100 %, la fréquence de 10 à 40 000 Hz.'
-      : e.code === 'pin' ? 'Cette broche ne permet pas cet usage.' : 'La carte ne répond pas correctement.';
+    $('pinMessage').textContent = t(e.code === 'pwm' ? 'At most 7 PWM pins, and 3 different frequencies.'
+      : e.code === 'values' ? 'The duty cycle goes from 0 to 100 %, the frequency from 10 to 40,000 Hz.'
+      : e.code === 'pin' ? 'This pin cannot be used this way.' : 'The board does not answer properly.');
   }
 }
 /* Leaves a control alone while it is being used, unless @a now */
@@ -358,17 +372,17 @@ function pinRow(p) {
   li.append(name);
   if (p.mode === 'pwm') {
     const label = make('span', `${p.duty} %`, { className: 'soft' });
-    const duty = make('input', '', { type: 'range', min: 0, max: 100, step: 0.5, value: p.duty, ariaLabel: `Rapport cyclique de GPIO ${p.pin}` });
-    const frequency = make('input', '', { type: 'number', min: 10, max: 40000, value: p.frequency, ariaLabel: `Fréquence de GPIO ${p.pin} en hertz` });
+    const duty = make('input', '', { type: 'range', min: 0, max: 100, step: 0.5, value: p.duty, ariaLabel: t('Duty cycle of GPIO {pin}', { pin: p.pin }) });
+    const frequency = make('input', '', { type: 'number', min: 10, max: 40000, value: p.frequency, ariaLabel: t('Frequency of GPIO {pin} in hertz', { pin: p.pin }) });
     duty.oninput = () => { label.textContent = `${duty.value} %`; };
     duty.onchange = frequency.onchange = () => setPin({ pin: p.pin, mode: 'pwm', duty: Number(duty.value), frequency: Number(frequency.value) });
-    name.textContent += ' : PWM';
+    name.textContent = t('GPIO {pin}: PWM', { pin: p.pin });
     li.append(duty, label, frequency, make('span', 'Hz', { className: 'soft' }));
   } else {
-    name.textContent += ` : ${inputs[p.mode] || 'sortie'}, ${p.level ? 'haut' : 'bas'}`;
-    if (p.mode === 'out') li.append(make('button', p.level ? 'Mettre en bas' : 'Mettre en haut', { onclick: () => setPin({ pin: p.pin, mode: 'out', level: p.level ? 0 : 1 }) }));
+    name.textContent = t('GPIO {pin}: {mode}, {level}', { pin: p.pin, mode: t(inputs[p.mode] || 'output'), level: p.level ? t('high') : t('low') });
+    if (p.mode === 'out') li.append(make('button', p.level ? t('Set low') : t('Set high'), { onclick: () => setPin({ pin: p.pin, mode: 'out', level: p.level ? 0 : 1 }) }));
   }
-  li.append(make('button', 'Libérer', { onclick: () => setPin({ pin: p.pin, mode: 'free' }) }));
+  li.append(make('button', t('Release'), { onclick: () => setPin({ pin: p.pin, mode: 'free' }) }));
   return li;
 }
 $('pin').onchange = limitModes;
@@ -379,17 +393,17 @@ $('pinForm').onsubmit = event => {
 
 /* ---- Name and time ---- */
 const zones = [
-  ['Paris, Bruxelles, Berlin, Madrid', 'CET-1CEST,M3.5.0,M10.5.0/3'], ['Londres, Lisbonne', 'GMT0BST,M3.5.0/1,M10.5.0'],
-  ['Athènes, Helsinki', 'EET-2EEST,M3.5.0/3,M10.5.0/4'], ['Temps universel (UTC)', 'UTC0'], ['La Réunion', '<+04>-4'],
-  ['Guadeloupe, Martinique', 'AST4'], ['Guyane', '<-03>3'], ['Nouméa', '<+11>-11'], ['Tahiti', '<-10>10'],
-  ['Montréal, New York', 'EST5EDT,M3.2.0,M11.1.0'], ['Los Angeles, Vancouver', 'PST8PDT,M3.2.0,M11.1.0'], ['Tokyo', 'JST-9'],
+  [t('Paris, Brussels, Berlin, Madrid'), 'CET-1CEST,M3.5.0,M10.5.0/3'], [t('London, Lisbon'), 'GMT0BST,M3.5.0/1,M10.5.0'],
+  [t('Athens, Helsinki'), 'EET-2EEST,M3.5.0/3,M10.5.0/4'], [t('Universal time (UTC)'), 'UTC0'], [t('Réunion'), '<+04>-4'],
+  [t('Guadeloupe, Martinique'), 'AST4'], [t('French Guiana'), '<-03>3'], [t('Nouméa'), '<+11>-11'], ['Tahiti', '<-10>10'],
+  [t('Montreal, New York'), 'EST5EDT,M3.2.0,M11.1.0'], [t('Los Angeles, Vancouver'), 'PST8PDT,M3.2.0,M11.1.0'], ['Tokyo', 'JST-9'],
 ];
 $('zone').replaceChildren(...zones.map(([name, value]) => new Option(name, value)));
 async function showClock(fill) {
   const s = await api('/api/settings');
   rows($('clock'), [
-    ['Heure', s.time ? s.time : "pas encore à l'heure"], ['Synchronisée', !s.ntp ? 'désactivé' : s.synced ? 'oui' : 'pas encore de réponse du serveur'],
-    ['Adresse', `http://${s.hostname}.local`],
+    [t('Time'), s.time ? s.time : t('not set yet')], [t('Synchronised'), !s.ntp ? t('disabled') : s.synced ? t('yes') : t('no response from the server yet')],
+    [t('Address'), `http://${s.hostname}.local`],
   ]);
   if (!fill) return;
   $('hostname').value = s.hostname;
@@ -402,8 +416,8 @@ $('settings').onsubmit = async event => {
   try {
     await post('/api/settings', { hostname: $('hostname').value, ntp: $('ntp').value.trim(), timezone: $('zone').value });
     await showClock(true);
-    $('settingsMessage').textContent = 'Enregistré.';
-  } catch { $('settingsMessage').textContent = 'Refusé : le nom ne doit contenir que des lettres, des chiffres et des tirets.'; }
+    $('settingsMessage').textContent = t('Saved.');
+  } catch { $('settingsMessage').textContent = t('Refused: the name may only contain letters, digits and hyphens.'); }
 };
 
 (async () => {

@@ -1,5 +1,6 @@
 /* The shell on the board's own screen. It runs the same commands as the USB one, in its own task. */
 #include "eos_term.h"
+#include "eos_ui_text.h"
 #include "eos.h"
 #include "eos_shell.h"
 
@@ -140,7 +141,7 @@ static void shell_task(void *arg)
     if (!stdin || !stdout) abort();
     setvbuf(stdin, NULL, _IONBF, 0);
     setvbuf(stdout, NULL, _IOLBF, 128);
-    printf("EspOS %s. Tape help pour les commandes.\n", eos_version());
+    printf(TXT_TERMINAL_GREETING, eos_version());
     while (true) {
         printf("%s $ ", eos_path_cwd());
         fflush(stdout);

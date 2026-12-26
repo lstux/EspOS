@@ -1,5 +1,6 @@
 /* The home screen, the installed apps, and the panel of the recent apps. */
 #include "eos_ui_priv.h"
+#include "eos_ui_text.h"
 #include "eos.h"
 #include "eos_apps.h"
 #include "eos_board.h"
@@ -57,14 +58,14 @@ static void build_confirmation(lv_obj_t *content)
 {
     char text[EOS_PATH_MAX + 128];
     lv_obj_t *list = eos_ui_list(content);
-    snprintf(text, sizeof(text), "%s\n\nCette app remplace EspOS et redémarre la carte. Le bouton reset ramène à EspOS.", s_restarting_app);
+    snprintf(text, sizeof(text), TXT_APP_REPLACES_OS, s_restarting_app);
     eos_ui_text(list, text);
-    eos_ui_button(list, LV_SYMBOL_REFRESH, "Redémarrer sur l'app", NULL, run_restarting_app, NULL);
+    eos_ui_button(list, LV_SYMBOL_REFRESH, TXT_RESTART_ON_APP, NULL, run_restarting_app, NULL);
 }
 
 static void open_app(lv_event_t *event)
 {
-    static const eos_screen_t confirmation = { .title = "Lancer l'app", .build = build_confirmation, .back = show_apps };
+    static const eos_screen_t confirmation = { .title = TXT_RUN_APP, .build = build_confirmation, .back = show_apps };
     const char *path = lv_event_get_user_data(event);
     if (!is_standalone(path)) {
         run(path);
@@ -101,12 +102,12 @@ static void build_apps(lv_obj_t *content)
     lv_obj_t *grid = eos_ui_icon_grid(content, eos_ui_width());
     lv_obj_set_height(grid, lv_pct(100));
     eos_apps_list(visit_app, grid);
-    if (lv_obj_get_child_count(grid) == 0) eos_ui_text(grid, "Aucune app. Copie des fichiers .elf ou .bin dans /sd/bin ou /data/bin.");
+    if (lv_obj_get_child_count(grid) == 0) eos_ui_text(grid, TXT_NO_APPS);
 }
 
 static void show_apps(void)
 {
-    static const eos_screen_t screen = { .title = "Apps", .build = build_apps, .back = eos_ui_home };
+    static const eos_screen_t screen = { .title = TXT_APPS, .build = build_apps, .back = eos_ui_home };
     eos_ui_show(&screen);
 }
 
@@ -132,7 +133,7 @@ static void refresh_home(void)
     eos_wifi_status(&wifi);
     eos_info_t info;
     eos_info(&info);
-    snprintf(text, sizeof(text), LV_SYMBOL_WIFI "  %s\n%s\n" LV_SYMBOL_DRIVE "  %u Ko libres", network,
+    snprintf(text, sizeof(text), LV_SYMBOL_WIFI "  %s\n%s\n" LV_SYMBOL_DRIVE "  " TXT_FREE_KB, network,
              wifi.state == EOS_WIFI_CONNECTED ? wifi.ip : wifi.ap_active ? wifi.ap_ip : "", (unsigned)(info.ram_free >> 10));
     set_text(s_card, text);
 }
@@ -155,10 +156,10 @@ static void visit_home_app(const char *path, bool standalone, void *grid)
 static void add_system_icons(lv_obj_t *grid)
 {
     static const struct { const char *icon, *name; void (*show)(void); } items[] = {
-        { EOS_ICON_TERMINAL, "Terminal", eos_ui_terminal },
-        { EOS_ICON_APPS, "Apps", show_apps },
-        { EOS_ICON_WIFI, "WiFi", eos_ui_wifi },
-        { EOS_ICON_SETTINGS, "Réglages", eos_ui_settings },
+        { EOS_ICON_TERMINAL, TXT_TERMINAL, eos_ui_terminal },
+        { EOS_ICON_APPS, TXT_APPS, show_apps },
+        { EOS_ICON_WIFI, TXT_WIFI, eos_ui_wifi },
+        { EOS_ICON_SETTINGS, TXT_SETTINGS, eos_ui_settings },
     };
     for (size_t i = 0; i < sizeof(items) / sizeof(items[0]); i++) {
         lv_obj_t *icon = eos_ui_icon(grid, items[i].icon, &eos_font_icons, EOS_COLOR_ICON, NULL, items[i].name, open_screen, items[i].show);
@@ -291,10 +292,10 @@ static void build_recents(lv_obj_t *content)
     eos_wifi_status_t wifi;
     eos_wifi_status(&wifi);
     if (wifi.state == EOS_WIFI_CONNECTED || wifi.ap_active) {
-        snprintf(text, sizeof(text), "Page web : http://%s", wifi.state == EOS_WIFI_CONNECTED ? wifi.ip : wifi.ap_ip);
+        snprintf(text, sizeof(text), TXT_WEB_PAGE_URL, wifi.state == EOS_WIFI_CONNECTED ? wifi.ip : wifi.ap_ip);
         eos_ui_text(list, text);
     }
-    eos_ui_text(list, s_recent[0][0] ? "Apps récentes" : "Aucune app récente");
+    eos_ui_text(list, s_recent[0][0] ? TXT_RECENT_APPS : TXT_NO_RECENT_APPS);
     lv_obj_t *grid = eos_ui_icon_grid(list, eos_ui_width());
     lv_obj_set_width(grid, lv_pct(100));
     lv_obj_set_style_pad_hor(grid, 0, 0);

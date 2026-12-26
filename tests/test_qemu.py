@@ -197,7 +197,7 @@ def test_files(b):
 def test_web(b):
     check("no password is refused", b.http("/", password=None)[0], 401)
     check("wrong password is refused", b.http("/api/info", password="wrong-password")[0], 401)
-    check("the page", b.http("/"), lambda r: r[0] == 200 and "Chercher les réseaux" in r[1])
+    check("the page", b.http("/"), lambda r: r[0] == 200 and "Search for networks" in r[1] and "/*EOS_LANG*/" not in r[1])
     status, body = b.http("/api/info")
     info = json.loads(body)
     check("info", (status, info["board"], [d["path"] for d in info["disks"]]), (200, "ESP32 emulator", ["/data", "/sd"]))
@@ -686,6 +686,22 @@ def main():
                         test_touch(other)
                 finally:
                     other.stop()
+
+            if (BUILD / "qemu/os-fr").exists():     # EOS_LANG=fr tools/build.sh os qemu: not built by the CI
+                print("-- French")
+                french = Board(workdir)
+                french.flash = Path(workdir) / "french.bin"
+                french.make_flash(BUILD / "qemu/os-fr")
+                french.start()
+                try:
+                    french.expect(r"password '([a-z2-9]{12})'", 40)
+                    french.boot()
+                    french.run(f"passwd {PASSWORD}")
+                    check("the web page has its French dictionary", french.http("/"),
+                          lambda r: r[0] == 200 and '"@lang": "fr"' in r[1] and "Chercher les réseaux" in r[1] and "/*EOS_LANG*/" not in r[1])
+                    test_navigation(french)
+                finally:
+                    french.stop()
 
             standalone = Board(workdir)
             standalone.flash = Path(workdir) / "alone.bin"

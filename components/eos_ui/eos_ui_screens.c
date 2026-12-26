@@ -1,4 +1,5 @@
 #include "eos_ui_priv.h"
+#include "eos_ui_text.h"
 #include "eos.h"
 #include "eos_display.h"
 #include "eos_net.h"
@@ -82,7 +83,7 @@ void eos_ui_terminal(void)
     };
     eos_ui_show(&screen);
     if (eos_term_shell_start() != ESP_OK) {
-        static const char error[] = "Pas assez de mémoire pour le terminal.\n";
+        static const char error[] = TXT_NO_TERMINAL_MEMORY;
         eos_term_write(error, sizeof(error) - 1);
     }
 }
@@ -124,14 +125,14 @@ static void join(const char *password)
         eos_ui_show(&s_wifi_screen);
         return;
     }
-    if (s_wifi_state) lv_label_set_text(s_wifi_state, "Le mot de passe doit avoir au moins 8 caractères.");
+    if (s_wifi_state) lv_label_set_text(s_wifi_state, TXT_PASSWORD_TOO_SHORT);
 }
 
 static void build_password(lv_obj_t *content)
 {
     lv_obj_t *list = eos_ui_list(content);
     char text[96];
-    snprintf(text, sizeof(text), "Mot de passe de « %s »", s_chosen);
+    snprintf(text, sizeof(text), TXT_PASSWORD_OF, s_chosen);
     s_wifi_state = eos_ui_text(list, text);
     lv_obj_t *field = eos_ui_text_field(list, "", join);
     lv_obj_set_width(field, lv_pct(100));
@@ -140,7 +141,7 @@ static void build_password(lv_obj_t *content)
 static void choose_network(lv_event_t *event)
 {
     static const eos_screen_t screen = {
-        .title = "WiFi", .build = build_password, .back = eos_ui_wifi,
+        .title = TXT_WIFI, .build = build_password, .back = eos_ui_wifi,
     };
     const eos_wifi_network_t *network = &s_networks[(intptr_t)lv_event_get_user_data(event)];
     strlcpy(s_chosen, network->ssid, sizeof(s_chosen));
@@ -167,12 +168,12 @@ static void refresh_wifi(void)
     eos_wifi_status_t wifi;
     eos_wifi_status(&wifi);
     char text[160];
-    if (wifi.state == EOS_WIFI_CONNECTED) snprintf(text, sizeof(text), "Connecté à « %s »\nAdresse : %s", wifi.ssid, wifi.ip);
-    else if (wifi.state == EOS_WIFI_CONNECTING) snprintf(text, sizeof(text), "Connexion à « %s »%s", wifi.ssid, wifi.last_error ? " : échec, nouvel essai en cours" : "...");
-    else snprintf(text, sizeof(text), "Aucun réseau enregistré");
+    if (wifi.state == EOS_WIFI_CONNECTED) snprintf(text, sizeof(text), TXT_CONNECTED_TO, wifi.ssid, wifi.ip);
+    else if (wifi.state == EOS_WIFI_CONNECTING) snprintf(text, sizeof(text), TXT_CONNECTING_TO, wifi.ssid, wifi.last_error ? TXT_CONNECTING_FAILED : "...");
+    else snprintf(text, sizeof(text), TXT_NO_SAVED_NETWORK);
     if (wifi.ap_active) {
         const size_t len = strlen(text);
-        snprintf(text + len, sizeof(text) - len, "\nRéseau de la carte : %s", wifi.ap_ssid);
+        snprintf(text + len, sizeof(text) - len, TXT_BOARD_NETWORK, wifi.ap_ssid);
     }
     if (strcmp(lv_label_get_text(s_wifi_state), text) != 0) lv_label_set_text(s_wifi_state, text);
 }
@@ -189,23 +190,23 @@ static void build_wifi(lv_obj_t *content)
     s_wifi_list = eos_ui_list(content);
     s_wifi_state = eos_ui_text(s_wifi_list, "");
     lv_obj_add_event_cb(s_wifi_state, wifi_deleted, LV_EVENT_DELETE, NULL);
-    eos_ui_button(s_wifi_list, LV_SYMBOL_REFRESH, s_scan == SCAN_RUNNING ? "Recherche..." : "Chercher", NULL, start_scan, NULL);
+    eos_ui_button(s_wifi_list, LV_SYMBOL_REFRESH, s_scan == SCAN_RUNNING ? TXT_SEARCHING : TXT_SEARCH, NULL, start_scan, NULL);
     if (s_scan == SCAN_DONE) {
         for (int i = 0; i < s_network_count; i++) {
             char text[32];
-            snprintf(text, sizeof(text), "%s, %d dBm", s_networks[i].secured ? "Sécurisé" : "Ouvert", s_networks[i].rssi);
+            snprintf(text, sizeof(text), "%s, %d dBm", s_networks[i].secured ? TXT_SECURED : TXT_OPEN, s_networks[i].rssi);
             lv_obj_t *button = eos_ui_button(s_wifi_list, LV_SYMBOL_WIFI, s_networks[i].ssid, text, choose_network, (void *)(intptr_t)i);
             if (i == 0) lv_group_focus_obj(button);
         }
-        if (s_network_count == 0) eos_ui_text(s_wifi_list, "Aucun réseau trouvé.");
+        if (s_network_count == 0) eos_ui_text(s_wifi_list, TXT_NO_NETWORK_FOUND);
     }
-    if (s_scan == SCAN_FAILED) eos_ui_text(s_wifi_list, "La recherche a échoué. Réessaie dans quelques secondes.");
-    if (wifi.ssid[0]) eos_ui_button(s_wifi_list, LV_SYMBOL_TRASH, "Oublier ce réseau", NULL, forget, NULL);
+    if (s_scan == SCAN_FAILED) eos_ui_text(s_wifi_list, TXT_SCAN_FAILED);
+    if (wifi.ssid[0]) eos_ui_button(s_wifi_list, LV_SYMBOL_TRASH, TXT_FORGET_NETWORK, NULL, forget, NULL);
     refresh_wifi();
 }
 
 static const eos_screen_t s_wifi_screen = {
-    .title = "WiFi", .build = build_wifi, .refresh = refresh_wifi, .back = eos_ui_home,
+    .title = TXT_WIFI, .build = build_wifi, .refresh = refresh_wifi, .back = eos_ui_home,
 };
 
 void eos_ui_wifi(void) { eos_ui_show(&s_wifi_screen); }
@@ -238,7 +239,7 @@ static void add_row(lv_obj_t *list, const char *name, const char *format, ...)
 
 static void build_info(lv_obj_t *content)
 {
-    static const char *const faces[] = { "aucune", "clavier", "calculatrice", "gamepad" };
+    static const char *const faces[] = TXT_FACE_NAMES;
     lv_obj_set_flex_flow(content, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_hor(content, 14, 0);
     eos_info_t info;
@@ -247,31 +248,31 @@ static void build_info(lv_obj_t *content)
     eos_wifi_status(&wifi);
     char password[EOS_WIFI_PASSWORD_SIZE] = "";
     eos_password_get(password, sizeof(password));
-    add_row(content, "Carte", "%s", info.board);
+    add_row(content, TXT_BOARD, "%s", info.board);
     add_row(content, "EspOS", "%s", eos_version());
-    add_row(content, "Puce", "%s, rév. %d.%d", info.chip, info.chip_revision / 100, info.chip_revision % 100);
-    add_row(content, "Flash", "%u Mo", (unsigned)(info.flash_size >> 20));
-    if (info.psram_size) add_row(content, "PSRAM", "%u Mo", (unsigned)(info.psram_size >> 20));
-    add_row(content, "RAM libre", "%u Ko", (unsigned)(info.ram_free >> 10));
-    add_row(content, "Code d'app", "%u Ko au plus", (unsigned)(info.exec_largest >> 10));
-    add_row(content, "Face", "%s", faces[eos_face_type()]);
+    add_row(content, TXT_CHIP, TXT_CHIP_REV, info.chip, info.chip_revision / 100, info.chip_revision % 100);
+    add_row(content, "Flash", TXT_MB, (unsigned)(info.flash_size >> 20));
+    if (info.psram_size) add_row(content, "PSRAM", TXT_MB, (unsigned)(info.psram_size >> 20));
+    add_row(content, TXT_FREE_RAM, TXT_KB, (unsigned)(info.ram_free >> 10));
+    add_row(content, TXT_APP_CODE, TXT_AT_MOST_KB, (unsigned)(info.exec_largest >> 10));
+    add_row(content, TXT_FACE, "%s", faces[eos_face_type()]);
     const eos_mount_t *mounts;
     const size_t count = eos_fs_mounts(&mounts);
     for (size_t i = 0; i < count; i++) {
         uint64_t total, used;
         if (!mounts[i].mounted || eos_fs_usage(mounts[i].path, &total, &used) != ESP_OK) continue;
-        add_row(content, mounts[i].path, "%u Mo libres sur %u", (unsigned)((total - used) >> 20), (unsigned)(total >> 20));
+        add_row(content, mounts[i].path, TXT_DISK_FREE, (unsigned)((total - used) >> 20), (unsigned)(total >> 20));
     }
-    if (wifi.state == EOS_WIFI_CONNECTED) add_row(content, "Page web", "http://%s", wifi.ip);
-    if (wifi.ap_active) add_row(content, "Réseau", "%s", wifi.ap_ssid);
-    if (wifi.ap_active) add_row(content, "Page web", "http://%s", wifi.ap_ip);
-    add_row(content, "Compte", "admin");
-    add_row(content, "Mot de passe", "%s", password);
+    if (wifi.state == EOS_WIFI_CONNECTED) add_row(content, TXT_WEB_PAGE, "http://%s", wifi.ip);
+    if (wifi.ap_active) add_row(content, TXT_NETWORK, "%s", wifi.ap_ssid);
+    if (wifi.ap_active) add_row(content, TXT_WEB_PAGE, "http://%s", wifi.ap_ip);
+    add_row(content, TXT_ACCOUNT, "admin");
+    add_row(content, TXT_PASSWORD, "%s", password);
 }
 
 static void show_info(lv_event_t *event)
 {
-    static const eos_screen_t screen = { .title = "À propos de la carte", .build = build_info, .back = eos_ui_settings };
+    static const eos_screen_t screen = { .title = TXT_ABOUT_TITLE, .build = build_info, .back = eos_ui_settings };
     eos_ui_show(&screen);
 }
 
@@ -282,13 +283,13 @@ static lv_obj_t *s_name_message;
 static void save_name(const char *name)
 {
     if (eos_net_set_hostname(name) == ESP_OK) eos_ui_settings();
-    else lv_label_set_text(s_name_message, "De 1 à 32 lettres sans accent, chiffres ou tirets.");
+    else lv_label_set_text(s_name_message, TXT_NAME_RULES);
 }
 
 static void build_name(lv_obj_t *content)
 {
     lv_obj_t *list = eos_ui_list(content);
-    s_name_message = eos_ui_text(list, "Nom de la carte sur le réseau, sans « .local »");
+    s_name_message = eos_ui_text(list, TXT_NAME_HINT);
     eos_net_settings_t net;
     eos_net_get(&net);
     lv_obj_t *field = eos_ui_text_field(list, "", save_name);
@@ -298,7 +299,7 @@ static void build_name(lv_obj_t *content)
 
 static void show_name(lv_event_t *event)
 {
-    static const eos_screen_t screen = { .title = "Nom de la carte", .build = build_name, .back = eos_ui_settings };
+    static const eos_screen_t screen = { .title = TXT_NAME_TITLE, .build = build_name, .back = eos_ui_settings };
     eos_ui_show(&screen);
 }
 
@@ -320,21 +321,21 @@ static void build_settings(lv_obj_t *content)
     char text[64];
     lv_obj_t *list = eos_ui_list(content);
     eos_ui_wifi_summary(text, sizeof(text));
-    eos_ui_button(list, LV_SYMBOL_WIFI, "WiFi", text, open_wifi, NULL);
+    eos_ui_button(list, LV_SYMBOL_WIFI, TXT_WIFI, text, open_wifi, NULL);
     if (eos_ui_bluetooth_summary(text, sizeof(text))) eos_ui_button(list, LV_SYMBOL_BLUETOOTH, "Bluetooth", text, open_bluetooth, NULL);
     snprintf(text, sizeof(text), "%d %%", eos_display_brightness());
-    eos_ui_button(list, LV_SYMBOL_EYE_OPEN, "Luminosité", text, change_brightness, NULL);
+    eos_ui_button(list, LV_SYMBOL_EYE_OPEN, TXT_BRIGHTNESS, text, change_brightness, NULL);
     eos_ui_theme_summary(text, sizeof(text));
-    eos_ui_button(list, LV_SYMBOL_TINT, "Couleurs", text, open_theme, NULL);
+    eos_ui_button(list, LV_SYMBOL_TINT, TXT_COLOURS, text, open_theme, NULL);
     eos_net_settings_t net;
     eos_net_get(&net);
     snprintf(text, sizeof(text), "%s.local", net.hostname);
-    eos_ui_button(list, LV_SYMBOL_EDIT, "Nom de la carte", text, show_name, NULL);
-    eos_ui_button(list, LV_SYMBOL_LIST, "À propos de la carte", "Mémoire, page web et mot de passe", show_info, NULL);
+    eos_ui_button(list, LV_SYMBOL_EDIT, TXT_NAME_TITLE, text, show_name, NULL);
+    eos_ui_button(list, LV_SYMBOL_LIST, TXT_ABOUT_TITLE, TXT_ABOUT_HINT, show_info, NULL);
 }
 
 void eos_ui_settings(void)
 {
-    static const eos_screen_t screen = { .title = "Réglages", .build = build_settings, .back = eos_ui_home };
+    static const eos_screen_t screen = { .title = TXT_SETTINGS, .build = build_settings, .back = eos_ui_home };
     eos_ui_show(&screen);
 }

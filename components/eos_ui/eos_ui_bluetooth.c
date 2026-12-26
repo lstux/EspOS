@@ -1,5 +1,6 @@
 /* Bluetooth keyboards, mice and gamepads: the saved ones, the search and the pairing */
 #include "eos_ui_priv.h"
+#include "eos_ui_text.h"
 #include "eos_bt.h"
 
 #include <stdio.h>
@@ -26,16 +27,16 @@ bool eos_ui_bluetooth_summary(char *out, size_t size)
     eos_bt_status_t bt;
     eos_bt_status(&bt);
     if (!bt.supported) return false;
-    if (bt.connected) snprintf(out, size, "%d appareil%s connecté%s", bt.connected, bt.connected > 1 ? "s" : "", bt.connected > 1 ? "s" : "");
-    else snprintf(out, size, "%s", bt.running ? "Aucun appareil connecté" : "Désactivé");
+    if (bt.connected) snprintf(out, size, bt.connected > 1 ? TXT_BT_MANY_CONNECTED : TXT_BT_ONE_CONNECTED, bt.connected);
+    else snprintf(out, size, "%s", bt.running ? TXT_BT_NONE_CONNECTED : TXT_BT_OFF);
     return true;
 }
 
 static const char *kind_name(uint8_t kinds)
 {
-    if (kinds & EOS_BT_GAMEPAD) return "Manette";
-    if (kinds & EOS_BT_KEYBOARD) return "Clavier";
-    return kinds & EOS_BT_MOUSE ? "Souris" : "Appareil";
+    if (kinds & EOS_BT_GAMEPAD) return TXT_GAMEPAD;
+    if (kinds & EOS_BT_KEYBOARD) return TXT_KEYBOARD;
+    return kinds & EOS_BT_MOUSE ? TXT_MOUSE : TXT_DEVICE;
 }
 
 /* Changes when the screen has to be built again */
@@ -67,10 +68,10 @@ static void build_device(lv_obj_t *content)
 {
     lv_obj_t *list = eos_ui_list(content);
     char text[96];
-    snprintf(text, sizeof(text), "%s\n%s", s_chosen.name[0] ? s_chosen.name : "Sans nom",
-             s_chosen.connected ? "Connecté" : "Se connecte seul quand il est allumé");
+    snprintf(text, sizeof(text), "%s\n%s", s_chosen.name[0] ? s_chosen.name : TXT_NO_NAME,
+             s_chosen.connected ? TXT_BT_CONNECTED : TXT_BT_RECONNECTS);
     eos_ui_text(list, text);
-    eos_ui_button(list, LV_SYMBOL_TRASH, "Oublier cet appareil", NULL, forget, NULL);
+    eos_ui_button(list, LV_SYMBOL_TRASH, TXT_BT_FORGET, NULL, forget, NULL);
 }
 
 static void show_device(lv_event_t *event)
@@ -128,23 +129,23 @@ static void add_found(lv_obj_t *list)
     eos_bt_device_t saved[EOS_BT_MAX_SAVED];
     const size_t saved_count = eos_bt_saved(saved);
     if (saved_count == EOS_BT_MAX_SAVED) {
-        eos_ui_text(list, "Quatre appareils sont déjà enregistrés. Oublies-en un pour en ajouter un autre.");
+        eos_ui_text(list, TXT_BT_FULL);
         return;
     }
     for (size_t i = 0; i < s_found_count; i++) {
         char text[48];
         snprintf(text, sizeof(text), "%s, %d dBm", kind_name(s_found[i].kinds), s_found[i].rssi);
-        lv_obj_t *button = eos_ui_button(list, LV_SYMBOL_PLUS, s_found[i].name[0] ? s_found[i].name : "Sans nom", text, connect, (void *)(uintptr_t)i);
+        lv_obj_t *button = eos_ui_button(list, LV_SYMBOL_PLUS, s_found[i].name[0] ? s_found[i].name : TXT_NO_NAME, text, connect, (void *)(uintptr_t)i);
         if (i == 0) lv_group_focus_obj(button);
     }
-    if (s_found_count == 0) eos_ui_text(list, "Aucun appareil trouvé. Mets-le en mode appairage, puis cherche à nouveau.");
+    if (s_found_count == 0) eos_ui_text(list, TXT_BT_NONE_FOUND);
 }
 
 static void build(lv_obj_t *content)
 {
     static const char *const errors[] = {
-        "", "L'appareil ne répond pas.", "L'appairage a échoué. Remets l'appareil en mode appairage.",
-        "Ce n'est ni un clavier, ni une souris, ni une manette.",
+        "", TXT_BT_ERR_NO_ANSWER, TXT_BT_ERR_PAIRING,
+        TXT_BT_ERR_NOT_INPUT,
     };
     s_shown = summary();
     eos_bt_status_t bt;
@@ -152,14 +153,14 @@ static void build(lv_obj_t *content)
     lv_obj_t *list = eos_ui_list(content);
     char text[96];
     if (!bt.running) {
-        eos_ui_text(list, "Le Bluetooth prend de la mémoire aux apps. Le changement redémarre la carte.");
-        eos_ui_button(list, LV_SYMBOL_BLUETOOTH, "Activer et redémarrer", NULL, restart, NULL);
+        eos_ui_text(list, TXT_BT_USES_MEMORY);
+        eos_ui_button(list, LV_SYMBOL_BLUETOOTH, TXT_BT_ENABLE, NULL, restart, NULL);
         return;
     }
     if (bt.connecting) {
-        const char *name = s_chosen.name[0] ? s_chosen.name : "l'appareil";
-        if (bt.passkey) snprintf(text, sizeof(text), "Tape %06u sur « %s », puis Entrée", (unsigned)bt.passkey, name);
-        else snprintf(text, sizeof(text), "Connexion à « %s »...", name);
+        const char *name = s_chosen.name[0] ? s_chosen.name : TXT_BT_THE_DEVICE;
+        if (bt.passkey) snprintf(text, sizeof(text), TXT_BT_TYPE_PASSKEY, (unsigned)bt.passkey, name);
+        else snprintf(text, sizeof(text), TXT_BT_CONNECTING, name);
         eos_ui_text(list, text);
         return;
     }
@@ -168,16 +169,16 @@ static void build(lv_obj_t *content)
     eos_bt_device_t saved[EOS_BT_MAX_SAVED];
     const size_t count = eos_bt_saved(saved);
     for (size_t i = 0; i < count; i++) {
-        size_t len = snprintf(text, sizeof(text), "%s, %s", kind_name(saved[i].kinds), saved[i].connected ? "connecté" : "absent");
-        if (saved[i].battery >= 0) snprintf(text + len, sizeof(text) - len, ", batterie %d %%", saved[i].battery);
-        eos_ui_button(list, saved[i].connected ? LV_SYMBOL_OK : LV_SYMBOL_BLUETOOTH, saved[i].name[0] ? saved[i].name : "Sans nom", text, show_device, (void *)(uintptr_t)i);
+        size_t len = snprintf(text, sizeof(text), "%s, %s", kind_name(saved[i].kinds), saved[i].connected ? TXT_BT_STATE_CONNECTED : TXT_BT_STATE_ABSENT);
+        if (saved[i].battery >= 0) snprintf(text + len, sizeof(text) - len, TXT_BT_BATTERY, saved[i].battery);
+        eos_ui_button(list, saved[i].connected ? LV_SYMBOL_OK : LV_SYMBOL_BLUETOOTH, saved[i].name[0] ? saved[i].name : TXT_NO_NAME, text, show_device, (void *)(uintptr_t)i);
     }
-    eos_ui_button(list, LV_SYMBOL_REFRESH, s_scan == SCAN_RUNNING ? "Recherche..." : "Chercher un appareil", NULL, start_scan, NULL);
+    eos_ui_button(list, LV_SYMBOL_REFRESH, s_scan == SCAN_RUNNING ? TXT_SEARCHING : TXT_BT_SEARCH_DEVICE, NULL, start_scan, NULL);
     if (s_scan == SCAN_DONE) add_found(list);
-    if (s_scan == SCAN_FAILED) eos_ui_text(list, "La recherche a échoué. Réessaie dans quelques secondes.");
+    if (s_scan == SCAN_FAILED) eos_ui_text(list, TXT_SCAN_FAILED);
     if (s_scan == SCAN_IDLE) {
         eos_ui_button(list, LV_SYMBOL_KEYBOARD, "Lettres du clavier", strcmp(eos_bt_layout(), "azerty") == 0 ? "AZERTY" : "QWERTY", change_layout, NULL);
-        eos_ui_button(list, LV_SYMBOL_POWER, "Désactiver et redémarrer", NULL, restart, NULL);
+        eos_ui_button(list, LV_SYMBOL_POWER, TXT_BT_DISABLE, NULL, restart, NULL);
     }
 }
 

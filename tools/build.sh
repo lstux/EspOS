@@ -5,6 +5,7 @@
 #   tools/build.sh elf        m5stack_core apps/hello
 #   tools/build.sh standalone m5stack_core apps/hello
 #
+# EOS_LANG=fr tools/build.sh os m5stack_core builds the interface in another language (see configs/lang_*.defaults).
 # Extra arguments go to idf.py, e.g. `tools/build.sh os m5stack_core -p /dev/ttyUSB0 flash monitor`.
 set -euo pipefail
 
@@ -30,6 +31,14 @@ case $kind in
     *) usage ;;
 esac
 
+lang=${EOS_LANG:-en}
+defaults="$root/configs/common.defaults;$config"
+if [ "$lang" != en ]; then
+    [ -f "$root/configs/lang_$lang.defaults" ] || { echo "Unknown language: $lang. Known: en $(cd "$root/configs" && ls lang_* | sed 's/lang_//;s/\.defaults//' | tr '\n' ' ')"; exit 2; }
+    defaults="$defaults;$root/configs/lang_$lang.defaults"
+    build=$build-$lang
+fi
+
 target=$(sed -n 's/^CONFIG_IDF_TARGET="\(.*\)"/\1/p' "$config")
 goal=("$@")
 if [ ${#goal[@]} -eq 0 ]; then
@@ -38,5 +47,5 @@ fi
 exec idf.py -C "$project" -B "$build" \
     -D IDF_TARGET="$target" \
     -D SDKCONFIG="$build/sdkconfig" \
-    -D SDKCONFIG_DEFAULTS="$root/configs/common.defaults;$config" \
+    -D SDKCONFIG_DEFAULTS="$defaults" \
     "${goal[@]}"
