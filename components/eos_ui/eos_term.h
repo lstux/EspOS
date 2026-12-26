@@ -3,6 +3,8 @@
 #include "eos_input.h"
 #include "lvgl.h"
 
+#define EOS_TERM_LINE_HEIGHT 13       /* pixels */
+
 esp_err_t eos_term_init(void);
 /** The object that shows the text. It fills @a parent. */
 lv_obj_t *eos_term_create(lv_obj_t *parent);

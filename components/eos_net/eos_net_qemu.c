@@ -10,6 +10,7 @@
 #include "esp_check.h"
 #include "esp_eth.h"
 #include "esp_event.h"
+#include "esp_log.h"
 #include "esp_netif.h"
 
 static eos_wifi_status_t s_status;
@@ -22,6 +23,10 @@ static void on_ip(void *arg, esp_event_base_t base, int32_t id, void *data)
 esp_err_t eos_wifi_start(void)
 {
     if (s_status.state != EOS_WIFI_OFF) return ESP_OK;
+    /* The simulated chip has no multicast filter: the errors would land in the middle of what the shell prints */
+    esp_log_level_set("esp_eth", ESP_LOG_NONE);
+    esp_log_level_set("esp_eth.netif.netif_glue", ESP_LOG_NONE);
+    esp_log_level_set("esp_netif_lwip", ESP_LOG_NONE);
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
     esp_netif_config_t netif_config = ESP_NETIF_DEFAULT_ETH();
@@ -40,7 +45,11 @@ esp_err_t eos_wifi_start(void)
     return esp_eth_start(eth);
 }
 
-void eos_wifi_status(eos_wifi_status_t *out) { *out = s_status; }
+void eos_wifi_status(eos_wifi_status_t *out)
+{
+    *out = s_status;
+    if (out->state == EOS_WIFI_CONNECTED) out->rssi = -62;
+}
 
 esp_err_t eos_wifi_scan(eos_wifi_network_t *out, uint16_t *count)
 {

@@ -1,10 +1,10 @@
 # EspOS
 
-Socle réutilisable pour ESP32 et ESP32-S3 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.5.0 : le Bluetooth n'est pas encore pris en charge.
+Socle réutilisable pour ESP32 et ESP32-S3 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.7.0.
 
 ![L'interface dans l'émulateur](docs/ecran.png)
 
-**État des tests.** Shell, fichiers, SD, page web, apps, interface et disposition du clavier sont testés dans l'émulateur ESP32 d'Espressif (`tests/test_qemu.py`). L'émulateur n'a pas de radio : le WiFi y est remplacé par un réseau simulé, et le firmware de la M5Stack s'y arrête au démarrage du WiFi. L'écran, les boutons et les faces de la M5Stack n'y existent pas non plus. Le vrai WiFi et la M5Stack elle-même ne sont donc pas encore testés. La version ESP32-S3 est seulement compilée.
+**État des tests.** Shell, fichiers, SD, page web, apps, interface et disposition du clavier sont testés dans l'émulateur ESP32 d'Espressif (`tests/test_qemu.py`). L'émulateur n'a pas de radio : le WiFi y est remplacé par un réseau simulé, et le firmware de la M5Stack s'y arrête au démarrage du WiFi. L'écran, les boutons et les faces de la M5Stack n'y existent pas non plus. Le vrai WiFi et la M5Stack elle-même ne sont donc pas encore testés. Les versions ESP32-S3 et Open Nextion (ONX3248G035, ONX2432G028) sont seulement compilées ; leur interface tactile est testée avec `qemu_large`.
 
 ## Installer depuis le navigateur
 
@@ -75,7 +75,7 @@ La page est en HTTP : le mot de passe circule sans chiffrement sur le réseau lo
 
 ## L'écran et les faces
 
-L'interface suit celle d'Android : barre d'état en haut (heure, carte SD, WiFi), accueil avec des icônes, et barre de navigation juste au-dessus des trois boutons. Les symboles ◁ ○ ▢ sont l'appui long, le texte gris l'appui court. ▢ ouvre les apps récentes et les réglages rapides (WiFi, luminosité). L'adresse et le mot de passe de la page web sont dans Réglages, « À propos de la carte ». Une app marquée d'une flèche ronde est une image complète : elle redémarre la carte.
+L'interface suit celle d'Android : barre d'état en haut (heure, carte SD, niveau du WiFi, batterie), accueil avec des icônes, et barre de navigation juste au-dessus des trois boutons. Les symboles ◁ ○ ▢ sont l'appui long, le texte gris l'appui court. ▢ ouvre les apps récentes et les réglages rapides (WiFi, luminosité). L'adresse et le mot de passe de la page web sont dans Réglages, « À propos de la carte ». Une app marquée d'une flèche ronde est une image complète : elle redémarre la carte.
 
 Sans clavier, OK sur un champ de texte ouvre un clavier AZERTY à l'écran. `screen 0` à `screen 100` règle la luminosité.
 
@@ -85,6 +85,20 @@ Sans clavier, OK sur un champ de texte ouvre un clavier AZERTY à l'écran. `scr
 | Boutons, dans une app ou sur le clavier à l'écran | gauche, droite (se répètent) | milieu | milieu, appui long | | |
 | Clavier | Fn + K, M, N, $ | Entrée | Alt + effacer | | |
 | Gamepad | croix | A | B | Start | Select |
+
+**Écran tactile** (Open Nextion). Les symboles ◁ ○ ▢ sont les boutons, et toucher la barre d'état ouvre les réglages rapides. Toucher un champ de texte ouvre le clavier. Dans le terminal, glisser fait défiler le texte et un toucher montre ou cache le clavier, dont les flèches rappellent les commandes précédentes. Dans les apps, un toucher vaut OK, un glissement vaut une flèche et un appui long vaut retour ; une app peut aussi lire la position avec `eos_touch_read()`. Le bouton BOOT ramène à l'accueil, ou ouvre les apps récentes en appui long. `touch` affiche les positions touchées.
+
+![L'interface tactile en 480x320](docs/tactile.png)
+
+**Batterie.** Le pourcentage est estimé d'après la tension sur les Open Nextion. Sur la M5Stack il avance par pas de 25 %, et n'apparaît que si la puce de charge répond (ce n'est pas le cas de toutes les séries).
+
+**Bluetooth.** EspOS se connecte aux claviers, souris et manettes Bluetooth LE (pas aux appareils en Bluetooth classique). Réglages, « Bluetooth », ou `bt scan` puis `bt connect 1`, avec l'appareil en mode appairage. Certains claviers demandent de taper le code affiché. L'appareil se reconnecte ensuite seul ; quatre peuvent être enregistrés, et trois connectés en même temps.
+
+- Clavier : AZERTY, ou QWERTY avec `bt layout qwerty`. La touche Windows seule ramène à l'accueil.
+- Souris : clic gauche pour valider, droit pour revenir, molette pour défiler. Dans une app, le clic vaut OK.
+- Manette : comme le gamepad de la M5Stack (croix ou stick, A, B, Select, Start).
+
+Sur la M5Stack, le Bluetooth prend de la mémoire aux apps : il est désactivé au départ (`bt on`, puis `reboot`). La version pour 4 Mo de flash n'a pas le Bluetooth.
 
 **Couleurs.** Réglages, « Couleurs » propose huit couleurs et un fond sombre ou clair. La commande `theme` fait de même et accepte n'importe quelle couleur, par exemple `theme light #C04020`. Le choix est enregistré. Les apps qui dessinent gardent leurs propres couleurs.
 
@@ -118,7 +132,7 @@ Alt + lettre écrit les accents : a à, z â, e é, r è, t ê, u ù, i î, o ô
 
 Avec ESP-IDF 5.5 activé (`. $IDF_PATH/export.sh`) :
 
-    tools/build.sh os m5stack_core                       # ou m5stack_core_4mb, esp32s3, qemu
+    tools/build.sh os m5stack_core                       # ou m5stack_core_4mb, esp32s3, onx3248g035, onx2432g028, qemu
     tools/build.sh os m5stack_core -p PORT flash monitor
     tools/build.sh elf m5stack_core apps/hello           # module, lancé par le shell
     tools/build.sh standalone m5stack_core apps/hello    # image complète

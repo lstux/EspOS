@@ -30,6 +30,8 @@ lv_obj_t *eos_ui_button(lv_obj_t *list, const char *icon, const char *text, cons
     lv_obj_set_style_bg_opa(button, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(button, EOS_COLOR_ACCENT, LV_STATE_FOCUS_KEY);
     lv_obj_set_style_text_color(button, EOS_COLOR_ON_ACCENT, LV_STATE_FOCUS_KEY);
+    lv_obj_set_style_bg_color(button, EOS_COLOR_ACCENT, LV_STATE_PRESSED);
+    lv_obj_set_style_text_color(button, EOS_COLOR_ON_ACCENT, LV_STATE_PRESSED);
     lv_obj_t *image = lv_label_create(button);
     lv_label_set_text(image, icon);
     lv_obj_align(image, LV_ALIGN_LEFT_MID, 0, 0);
@@ -90,9 +92,11 @@ lv_obj_t *eos_ui_icon(lv_obj_t *grid, const char *icon, const lv_font_t *font, l
     lv_obj_set_style_radius(cell, 12, 0);
     lv_obj_set_style_bg_color(cell, EOS_COLOR_TEXT, 0);
     lv_obj_set_style_bg_opa(cell, LV_OPA_30, LV_STATE_FOCUS_KEY);
+    lv_obj_set_style_bg_opa(cell, LV_OPA_30, LV_STATE_PRESSED);
 
     lv_obj_t *disc = lv_obj_create(cell);
     lv_obj_remove_style_all(disc);
+    lv_obj_set_clickable(disc, false);      /* the touch is for the whole cell */
     lv_obj_set_size(disc, size, size);
     lv_obj_align(disc, LV_ALIGN_TOP_MID, 0, 0);
     lv_obj_set_style_radius(disc, LV_RADIUS_CIRCLE, 0);

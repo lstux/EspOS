@@ -9,6 +9,12 @@ menu "EspOS"
         config EOS_BOARD_M5STACK_CORE
             bool "M5Stack Core (Basic / Gray / Fire)"
             depends on IDF_TARGET_ESP32
+        config EOS_BOARD_ONX3248G035
+            bool "Open Nextion ONX3248G035 (3.5 inch, 480x320)"
+            depends on IDF_TARGET_ESP32S3
+        config EOS_BOARD_ONX2432G028
+            bool "Open Nextion ONX2432G028 (2.8 inch, 320x240)"
+            depends on IDF_TARGET_ESP32S3
         config EOS_BOARD_QEMU
             bool "ESP32 emulator (tests)"
             depends on IDF_TARGET_ESP32
@@ -25,7 +31,7 @@ menu "EspOS"
 
     config EOS_DISPLAY
         bool
-        default y if EOS_BOARD_M5STACK_CORE || EOS_BOARD_QEMU
+        default y if !EOS_BOARD_GENERIC
         help
             The board has a display: builds LVGL and the graphical interface.
 

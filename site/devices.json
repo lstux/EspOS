@@ -14,6 +14,18 @@
       "needs": "une carte ESP32-S3 avec au moins 8 Mo de flash, branchée sur son port USB natif.",
       "tip": "Aucun port visible ? Maintiens BOOT en branchant l'USB, puis relâche. Après l'installation, appuie sur RESET.",
       "note": "Cette version est compilée, mais n'a encore jamais été essayée."
+    },
+    {
+      "id": "onx3248g035", "name": "Open Nextion ONX3248G035 · écran tactile 3,5 pouces",
+      "needs": "une carte Open Nextion ONX3248G035 et un câble USB-C de données.",
+      "tip": "Aucun port visible ? Le pilote CH340 manque sans doute sur ton ordinateur.",
+      "note": "Cette version est compilée, mais n'a encore jamais été essayée sur la carte."
+    },
+    {
+      "id": "onx2432g028", "name": "Open Nextion ONX2432G028 · écran tactile 2,8 pouces",
+      "needs": "une carte Open Nextion ONX2432G028 et un câble USB-C de données.",
+      "tip": "Aucun port visible ? Le pilote CH340 manque sans doute sur ton ordinateur.",
+      "note": "Cette version est compilée, mais n'a encore jamais été essayée sur la carte."
     }
   ]
 }

@@ -38,6 +38,9 @@ typedef struct {
 const eos_ui_layout_t *eos_ui_layout(void);
 int eos_ui_width(void);
 int eos_ui_height(void);
+bool eos_ui_touch(void);
+/** True in a callback that comes from a finger */
+bool eos_ui_touching(void);
 
 /* In eos_font_icons */
 #define EOS_ICON_TERMINAL "\xEF\x84\xA0"
@@ -70,6 +73,7 @@ void eos_ui_home(void);
 void eos_ui_recents(void);
 void eos_ui_terminal(void);
 void eos_ui_wifi(void);
+void eos_ui_bluetooth(void);
 void eos_ui_settings(void);
 /** The choice of the colours */
 void eos_ui_theme(void);
@@ -92,6 +96,8 @@ bool eos_ui_time(char *out, size_t size, const char *format);
 /** "jeudi 24 décembre". @return false when the clock isn't set */
 bool eos_ui_date(char *out, size_t size);
 void eos_ui_wifi_summary(char *out, size_t size);
+/** @return false when this firmware has no Bluetooth */
+bool eos_ui_bluetooth_summary(char *out, size_t size);
 /** "Bleu, fond sombre" */
 void eos_ui_theme_summary(char *out, size_t size);
 /** @return the new brightness */
@@ -114,7 +120,13 @@ int eos_ui_icon_height(void);
 lv_obj_t *eos_ui_icon(lv_obj_t *grid, const char *icon, const lv_font_t *font, lv_color_t color, const char *badge, const char *name,
                       lv_event_cb_t clicked, void *data);
 
-/** A one-line text field. When it has the focus, OK opens the on-screen keyboard. */
+/**
+ * The on-screen keyboard, for @a field or, when it is NULL, to call @a type with each key. It is at the bottom of
+ * @a parent, @a bottom pixels higher.
+ */
+lv_obj_t *eos_ui_keyboard(lv_obj_t *parent, int bottom, lv_obj_t *field, void (*type)(eos_key_t key));
+
+/** A one-line text field. When it has the focus, OK or a touch opens the on-screen keyboard. */
 lv_obj_t *eos_ui_text_field(lv_obj_t *parent, const char *placeholder, void (*submit)(const char *text));
 /** Handles a key for the text field that has the focus. @return false when there is none, or the key isn't for it */
 bool eos_ui_text_field_key(eos_key_t key);
