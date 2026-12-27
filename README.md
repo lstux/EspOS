@@ -1,6 +1,6 @@
 # EspOS
 
-A reusable base for ESP32 and ESP32-S3: a Unix-like shell over USB and on the screen, WiFi, a web page, a graphical interface, Bluetooth LE keyboards, mice and gamepads, and apps run from the flash or the SD card. Version 0.8.0.
+A reusable base for ESP32 and ESP32-S3: a Unix-like shell over USB and on the screen, WiFi, a web page, a graphical interface, Bluetooth LE keyboards, mice and gamepads, and apps run from the flash or the SD card. Version 0.9.0.
 
 *Français : [README.fr.md](README.fr.md). The interface is in English; see [Languages](#languages).*
 
@@ -147,6 +147,8 @@ The results are in `build/<board>/`. A new board is described in `configs/` and 
 
 Tests in the emulator (needs Espressif's `qemu-system-xtensa` and `mtools`): build `os` for `qemu`, `qemu_small` and `qemu_large`, `standalone` (`apps/hello`, `apps/snake`) for `qemu`, `elf` of `apps/hello`, `apps/keys`, `apps/snake` and `tests/drawing` for `m5stack_core`, then run `python tests/test_qemu.py`.
 
+In the ESP32-S3 emulator, `tests/test_s3.py` checks downloads and images. The builds it needs are at the top of the file.
+
 ## Languages
 
 The screen interface and the web page are in English. A build in another language is chosen when compiling; nothing is translated while the board runs, and the builds published by GitHub are in English only.
@@ -182,6 +184,8 @@ See `apps/hello/hello.c`. The same source gives both forms:
     eos_gfx_end();
 
 Between `eos_gfx_begin` and `eos_gfx_end`, the app has the whole screen and all the keys. The EspOS interface comes back afterwards. Drawing goes straight to the screen, with no copy in memory: to avoid flicker, redraw only what changes. An app run from a USB shell or from the web page also takes the screen.
+
+**Downloads and JPEG images.** `eos_http_get()` (`eos_http.h`) downloads a file over HTTP or HTTPS, with the certificate checked, and can call the app meanwhile to draw the progress. `eos_jpeg_decode()` (`eos_image.h`) turns a baseline JPEG into pixels for `eos_gfx_bitmap()`. Downloads are left out of the 4 MB M5Stack firmware, which has no room for them, and JPEG decoding exists on ESP32 and ESP32-S3 only. Example: `tests/download/download.c`.
 
 A module can only reach the functions listed in `eos_app_symbols.c` (and part of the libc). If one is missing, the shell shows its name.
 
