@@ -1,6 +1,6 @@
 file(GLOB unix_cmds "breezybox/*.c")
 idf_component_register(
-    SRCS "eos_shell.c" "eos_exec.c" "eos_commands.c" "eos_commands_system.c" ${unix_cmds}
+    SRCS "eos_shell.c" "eos_exec.c" "eos_commands.c" "eos_commands_system.c" "eos_commands_wget.c" ${unix_cmds}
     INCLUDE_DIRS "include"
     PRIV_INCLUDE_DIRS "." "breezybox"
     REQUIRES eos_core

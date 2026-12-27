@@ -18,6 +18,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
+#include "sdkconfig.h"
 
 #define KB(bytes) ((unsigned)((bytes) / 1024))
 
@@ -503,6 +504,9 @@ esp_err_t eos_commands_register(void)
         { .command = "info", .help = "Show the board, chip and memory", .func = cmd_info },
         { .command = "sd", .help = "Mount or unmount the SD card", .hint = "mount|unmount", .func = cmd_sd },
         { .command = "wifi", .help = "Configure WiFi", .hint = "[status|scan|connect|forget]", .func = cmd_wifi },
+#if CONFIG_EOS_HTTP_CLIENT
+        { .command = "wget", .help = "Download a file over http or https", .hint = "[-O file|-] <url>", .func = cmd_wget },
+#endif
         { .command = "hostname", .help = "Show or change the name of the board on the network", .hint = "[name]", .func = cmd_hostname },
         { .command = "ntp", .help = "Set the server that gives the time", .hint = "[server|off]", .func = cmd_ntp },
         { .command = "timezone", .help = "Show or change the time zone", .hint = "[TZ value]", .func = cmd_timezone },

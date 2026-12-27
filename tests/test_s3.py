@@ -91,6 +91,19 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Location", "http://10.0.2.2:1/text")
             self.send_header("Content-Length", "0")
             self.end_headers()
+        elif self.path == "/short":
+            self.send_response(200)
+            self.send_header("Content-Length", "50000")
+            self.end_headers()
+            self.wfile.write(b"x" * 20000)
+            self.close_connection = True
+        elif self.path == "/trickle":
+            self.send_response(200)
+            self.send_header("Content-Length", "1000000")
+            self.end_headers()
+            for _ in range(100):
+                self.wfile.write(b"x" * 10000)
+                time.sleep(0.2)
         elif self.path == "/slow":
             time.sleep(5)
             self.answer(b"late")
@@ -101,8 +114,8 @@ class Handler(BaseHTTPRequestHandler):
             for part in (b"abc" * 1000, b"def" * 1000):
                 self.wfile.write(b"%x\r\n%s\r\n" % (len(part), part))
             self.wfile.write(b"0\r\n\r\n")
-        elif self.path in self.server.files:
-            self.answer(self.server.files[self.path])
+        elif self.path.split("?")[0] in self.server.files:
+            self.answer(self.server.files[self.path.split("?")[0]])
         else:
             self.answer(b"<html>not here</html>", 404)
 
@@ -169,6 +182,45 @@ def test_downloads(b):
     check(f"downloads leak no memory ({before} then {after})", before - after, lambda lost: lost < 300)
 
 
+def test_wget(b):
+    big = bytes(i * 7 % 251 for i in range(700000))       # more than the internal memory
+    files = {"/dir/big.bin": big, "/text": "Dobrý deň\n".encode(), "/empty": b"", "/dir/": b"index"}
+    plain, secure = Server(files), Server(files, secure=True)
+    content = lambda path: b.http(f"/api/file?path={path}", raw=True)[1]
+
+    b.run("mkdir -p /data/w")
+    b.run("cd /data/w")
+    for server in (plain, secure):
+        kind = server.url.split(":")[0]
+        check(f"wget {kind}: a file of 700 KB", b.run(f"wget {server.url}/dir/big.bin?a=1", 120), has("big.bin: 700000 bytes"))
+        check(f"wget {kind}: its content", content("/data/w/big.bin") == big, True)
+        b.run("rm big.bin")
+    check("wget: chosen name", (b.run(f"wget -O /data/w/n.txt {plain.url}/text"), b.run("cat n.txt")), lambda t: "/data/w/n.txt: 12 bytes" in t[0] and t[1] == "Dobrý deň")
+    check("wget: printed", b.run(f"wget -O - {secure.url}/text"), "Dobrý deň")
+    check("wget: into a pipe", b.run(f"wget -O - {plain.url}/text | wc -c"), has("12"))
+    check("wget: a folder of the server", b.run(f"wget {plain.url}/dir/"), has("index.html: 5 bytes"))
+    check("wget: into a directory", b.run(f"wget -O /data {plain.url}/text"), has("/data/text: 12 bytes"))
+    check("wget: without http://", b.run(f"wget {plain.url[7:]}/text"), has("text: 12 bytes"))
+    check("wget: an empty file", (b.run(f"wget {plain.url}/empty"), b.run("ls")), lambda t: "empty: 0 bytes" in t[0] and "empty" in t[1])
+    check("wget: a missing file leaves the old one", (b.run(f"wget -O n.txt {plain.url}/nope"), b.run("cat n.txt")), lambda t: "no such file" in t[0] and t[1] == "Dobrý deň")
+    check("wget: a cut download leaves the old one", (b.run(f"wget -O n.txt {plain.url}/short"), b.run("cat n.txt")), lambda t: "connection lost" in t[0] and t[1] == "Dobrý deň")
+    check("wget: no such directory", b.run(f"wget -O /data/none/x {plain.url}/text"), has("cannot write"))
+    check("wget: no server", b.run("wget http://10.0.2.2:1/x", 60), has("no answer"))
+    check("wget: usage", (b.run("wget"), b.run("wget -x y")), lambda t: all("usage" in line for line in t))
+
+    b.send(f"wget {plain.url}/trickle")
+    b.expect(r"\d+ %  \d+ of 976 KB", 20)
+    start = time.time()
+    b.process.stdin.write(b"\x03")
+    b.process.stdin.flush()
+    b.expect(r"wget: stopped.*?\$ ", 20)
+    check("wget: Ctrl+C stops it", time.time() - start, lambda t: t < 2)
+    time.sleep(1.5)
+    check("wget: nothing is left of what failed", b.run("ls"), lambda t: ".part" not in t and "trickle" not in t)
+    b.run("cd /data")
+    b.run("rm -r /data/w /data/text")
+
+
 def main():
     with tempfile.TemporaryDirectory() as workdir:
         b = S3Board(workdir)
@@ -180,6 +232,7 @@ def main():
             time.sleep(2)
             b.upload(BUILD / "onx2432g028/elf-download/download.app.elf", "/data/bin/download.elf")
             test_downloads(b)
+            test_wget(b)
         finally:
             b.stop()
             Path("/tmp/s3.log").write_text(b.log)

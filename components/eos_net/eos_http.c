@@ -2,10 +2,14 @@
 #include "sdkconfig.h"
 
 #if CONFIG_EOS_HTTP_CLIENT
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include "eos.h"
 #include "esp_crt_bundle.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
@@ -26,6 +30,8 @@ typedef struct {
     uint32_t timeout_ms;
     size_t max_size;
     SemaphoreHandle_t done;
+    char *path, *part;          /* of the file to write, and its name until it is complete. NULL: into memory */
+    FILE *file;
     uint8_t *data;
     size_t size, capacity;
     esp_err_t err;
@@ -47,13 +53,48 @@ static void release(job_t *job)
     if (!last) return;
     if (job->done) vSemaphoreDelete(job->done);
     free(job->url);
+    free(job->path);
+    free(job->part);
     free(job->data);
     free(job);
 }
 
+static esp_err_t open_file(job_t *job, int64_t announced)
+{
+    uint64_t total, used;
+    if (announced > 0 && strncmp(job->path, "/data/", 6) == 0 && eos_fs_usage("/data", &total, &used) == ESP_OK
+        && (uint64_t)announced > total - used) return ESP_ERR_INVALID_STATE;
+    job->file = fopen(job->part, "wb");
+    return job->file ? ESP_OK : ESP_ERR_INVALID_STATE;
+}
+
+/* The file gets its name only once it is complete: a failure leaves the one that was there. */
+static void close_file(job_t *job)
+{
+    if (job->err == ESP_OK && !job->file) job->err = open_file(job, 0);     /* an empty file */
+    if (!job->file) return;
+    const bool written = fclose(job->file) == 0;
+    job->file = NULL;
+    if (job->err == ESP_OK && job->abandoned) job->err = ESP_ERR_NOT_FINISHED;
+    if (job->err == ESP_OK && !written) job->err = ESP_ERR_INVALID_STATE;
+    if (job->err == ESP_OK) {
+        struct stat info;
+        if (stat(job->path, &info) == 0 && !S_ISDIR(info.st_mode)) unlink(job->path);       /* FAT doesn't replace a file */
+        if (rename(job->part, job->path) != 0) job->err = ESP_ERR_INVALID_STATE;
+    }
+    if (job->err != ESP_OK) unlink(job->part);
+}
+
 static esp_err_t append(job_t *job, const void *data, size_t length, int64_t announced)
 {
-    if (job->size + length > job->max_size) return ESP_ERR_INVALID_SIZE;
+    if (length > job->max_size - job->size) return ESP_ERR_INVALID_SIZE;
+    if (job->path) {
+        const esp_err_t err = job->file ? ESP_OK : open_file(job, announced);
+        if (err != ESP_OK) return err;
+        if (fwrite(data, 1, length, job->file) != length) return ESP_ERR_INVALID_STATE;
+        job->size += length;
+        return ESP_OK;
+    }
     if (job->size + length + 1 > job->capacity) {
         size_t wanted = announced > 0 && announced <= job->max_size ? announced + 1 : 0;
         if (wanted < job->size + length + 1) wanted = (job->size + length) * 3 / 2 + 1024;
@@ -136,7 +177,10 @@ static void http_task(void *arg)
     job_t *job;
     while (true) {
         if (xQueueReceive(s_jobs, &job, pdMS_TO_TICKS(IDLE_MS)) == pdTRUE) {
-            if (!job->abandoned) run(job, &client, &current);
+            if (!job->abandoned) {
+                run(job, &client, &current);
+                if (job->path) close_file(job);
+            }
             xSemaphoreGive(job->done);
             release(job);
             continue;
@@ -187,10 +231,9 @@ static bool wanted(const eos_http_options_t *options, const job_t *job)
     return !options || !options->progress || options->progress(job ? job->received : 0, job ? job->total : 0, options->ctx);
 }
 
-esp_err_t eos_http_get(const char *url, const eos_http_options_t *options, uint8_t **data, size_t *size)
+/* @param path NULL to download into memory: *data is then set */
+static esp_err_t download(const char *url, const char *path, const eos_http_options_t *options, uint8_t **data, size_t *size)
 {
-    *data = NULL;
-    *size = 0;
     if (strncasecmp(url, "http://", 7) != 0 && strncasecmp(url, "https://", 8) != 0) return ESP_ERR_INVALID_ARG;
     if (!lock()) return ESP_ERR_NO_MEM;
     while (xSemaphoreTake(s_lock, pdMS_TO_TICKS(TICK_MS)) != pdTRUE) {
@@ -204,10 +247,15 @@ esp_err_t eos_http_get(const char *url, const eos_http_options_t *options, uint8
     }
     job->users = 1;
     job->timeout_ms = options && options->timeout_ms ? options->timeout_ms : DEFAULT_TIMEOUT_MS;
-    job->max_size = options && options->max_size ? options->max_size : DEFAULT_MAX_SIZE;
+    job->max_size = options && options->max_size ? options->max_size : path ? SIZE_MAX : DEFAULT_MAX_SIZE;
     job->url = strdup(url);
     job->done = xSemaphoreCreateBinary();
-    esp_err_t err = job->url && job->done ? start_task() : ESP_ERR_NO_MEM;
+    bool ready = job->url && job->done;
+    if (ready && path) {
+        job->path = strdup(path);
+        ready = job->path && asprintf(&job->part, "%s.part", path) > 0;
+    }
+    esp_err_t err = ready ? start_task() : ESP_ERR_NO_MEM;
     if (err == ESP_OK) {
         job->users = 2;
         xQueueSend(s_jobs, &job, portMAX_DELAY);    /* waits when the task still has two that were given up */
@@ -218,9 +266,9 @@ esp_err_t eos_http_get(const char *url, const eos_http_options_t *options, uint8
             break;
         }
         if (err == ESP_OK) err = job->err;
-        if (err == ESP_OK) {
+        if (err == ESP_OK) *size = job->size;
+        if (err == ESP_OK && !path) {
             *data = job->data ? job->data : calloc(1, 1);       /* an empty file */
-            *size = job->size;
             job->data = NULL;
             if (!*data) err = ESP_ERR_NO_MEM;
         }
@@ -229,11 +277,34 @@ esp_err_t eos_http_get(const char *url, const eos_http_options_t *options, uint8
     release(job);
     return err;
 }
+
+esp_err_t eos_http_get(const char *url, const eos_http_options_t *options, uint8_t **data, size_t *size)
+{
+    *data = NULL;
+    *size = 0;
+    return download(url, NULL, options, data, size);
+}
+
+esp_err_t eos_http_download(const char *url, const char *path, const eos_http_options_t *options, size_t *size)
+{
+    size_t written = 0;
+    char absolute[EOS_PATH_MAX];
+    if (!eos_path_resolve(path, absolute, sizeof(absolute))) return ESP_ERR_INVALID_ARG;
+    const esp_err_t err = download(url, absolute, options, NULL, &written);
+    if (size) *size = written;
+    return err;
+}
 #else
 esp_err_t eos_http_get(const char *url, const eos_http_options_t *options, uint8_t **data, size_t *size)
 {
     *data = NULL;
     *size = 0;
+    return ESP_ERR_NOT_SUPPORTED;
+}
+
+esp_err_t eos_http_download(const char *url, const char *path, const eos_http_options_t *options, size_t *size)
+{
+    if (size) *size = 0;
     return ESP_ERR_NOT_SUPPORTED;
 }
 #endif

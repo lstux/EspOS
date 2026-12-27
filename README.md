@@ -1,6 +1,6 @@
 # EspOS
 
-A reusable base for ESP32 and ESP32-S3: a Unix-like shell over USB and on the screen, WiFi, a web page, a graphical interface, Bluetooth LE keyboards, mice and gamepads, and apps run from the flash or the SD card. Version 0.9.0.
+A reusable base for ESP32 and ESP32-S3: a Unix-like shell over USB and on the screen, WiFi, a web page, a graphical interface, Bluetooth LE keyboards, mice and gamepads, and apps run from the flash or the SD card. Version 0.10.0.
 
 *Français : [README.fr.md](README.fr.md). The interface is in English; see [Languages](#languages).*
 
@@ -67,6 +67,8 @@ It is also at `http://espos.local/`, unless the name has been changed. The time 
 | `gpio 26 in`, `gpio 26 in up`, `gpio 26 in down` | input, with no pull, or pulled to 3.3 V or to ground |
 | `gpio 26 pwm 7.5 50` | PWM: duty in %, then frequency in Hz (1000 by default) |
 | `gpio 26 off` | releases the pin; a restart releases them all |
+| `wget https://example.org/file.txt` | downloads the file into the current directory, over http or https, with the certificate checked. Ctrl+C or Esc stops. Not in the 4 MB M5Stack firmware |
+| `wget -O /data/bin/game.elf URL`, `wget -O - URL` | chooses the file, or prints the content |
 | `hostname lounge` | changes the name: `http://lounge.local/` |
 | `ntp SERVER`, `ntp off` | changes the time server, or stops the synchronisation |
 | `timezone CET-1CEST,M3.5.0,M10.5.0/3` | changes the time zone (Paris by default) |
@@ -189,7 +191,7 @@ See `apps/hello/hello.c`. The same source gives both forms:
 
 Between `eos_gfx_begin` and `eos_gfx_end`, the app has the whole screen and all the keys. The EspOS interface comes back afterwards. Drawing goes straight to the screen, with no copy in memory: to avoid flicker, redraw only what changes. An app run from a USB shell or from the web page also takes the screen.
 
-**Downloads and JPEG images.** `eos_http_get()` (`eos_http.h`) downloads a file over HTTP or HTTPS, with the certificate checked, and can call the app meanwhile to draw the progress. `eos_jpeg_decode()` (`eos_image.h`) turns a baseline JPEG into pixels for `eos_gfx_bitmap()`. Downloads are left out of the 4 MB M5Stack firmware, which has no room for them, and JPEG decoding exists on ESP32 and ESP32-S3 only. Example: `tests/download/download.c`.
+**Downloads and JPEG images.** `eos_http_get()` and, straight into a file, `eos_http_download()` (`eos_http.h`) download over HTTP or HTTPS, with the certificate checked, and can call the app meanwhile to draw the progress. `eos_jpeg_decode()` (`eos_image.h`) turns a baseline JPEG into pixels for `eos_gfx_bitmap()`. Downloads are left out of the 4 MB M5Stack firmware, which has no room for them, and JPEG decoding exists on ESP32 and ESP32-S3 only. Example: `tests/download/download.c`.
 
 A module can only reach the functions listed in `eos_app_symbols.c` (and part of the libc). If one is missing, the shell shows its name.
 

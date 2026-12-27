@@ -22,6 +22,33 @@
 #endif
 
 #define LINE_MAX_LENGTH 256
+#define CTRL_C 0x03
+#define ESCAPE 0x1B
+
+static TaskHandle_t s_shell;
+
+static TaskHandle_t s_other_shell;
+static bool (*s_other_stop)(void);
+
+void eos_shell_on_stop(TaskHandle_t shell, bool (*wants_stop)(void))
+{
+    s_other_stop = wants_stop;
+    s_other_shell = shell;
+}
+
+bool eos_shell_wants_stop(void)
+{
+    if (s_other_shell && xTaskGetCurrentTaskHandle() == s_other_shell) return s_other_stop();
+    if (xTaskGetCurrentTaskHandle() != s_shell) return false;
+    bool stop = false;
+    char c;
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+    while (usb_serial_jtag_read_bytes(&c, 1, 0) == 1) stop = stop || c == CTRL_C || c == ESCAPE;
+#else
+    while (uart_read_bytes(CONFIG_ESP_CONSOLE_UART_NUM, &c, 1, 0) == 1) stop = stop || c == CTRL_C || c == ESCAPE;
+#endif
+    return stop;
+}
 
 static esp_err_t open_console(void)
 {
@@ -114,5 +141,5 @@ esp_err_t eos_shell_start(void)
     if (err == ESP_OK) err = eos_exec_init();
     if (err == ESP_OK) err = eos_commands_register();
     if (err != ESP_OK) return err;
-    return xTaskCreate(shell_task, "shell", EOS_SHELL_STACK, NULL, 5, NULL) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM;
+    return xTaskCreate(shell_task, "shell", EOS_SHELL_STACK, NULL, 5, &s_shell) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM;
 }

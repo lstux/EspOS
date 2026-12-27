@@ -90,6 +90,7 @@ static const struct esp_elfsym s_symbols[] = {
     ESP_ELFSYM_EXPORT(eos_gfx_bitmap),
     ESP_ELFSYM_EXPORT(eos_jpeg_decode),
     ESP_ELFSYM_EXPORT(eos_http_get),
+    ESP_ELFSYM_EXPORT(eos_http_download),
     ESP_ELFSYM_EXPORT(eos_wifi_start),
     ESP_ELFSYM_EXPORT(eos_wifi_status),
     ESP_ELFSYM_EXPORT(esp_timer_get_time),
