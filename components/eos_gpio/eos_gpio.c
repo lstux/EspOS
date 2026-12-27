@@ -16,6 +16,12 @@
 #define FIRST_TIMER 1
 #define CHANNEL_COUNT SOC_LEDC_CHANNEL_NUM
 #define TIMER_COUNT SOC_LEDC_TIMER_NUM
+/* 80 MHz on all chips */
+#if CONFIG_IDF_TARGET_ESP32P4
+#define PWM_CLOCK LEDC_USE_PLL_DIV_CLK
+#else
+#define PWM_CLOCK LEDC_USE_APB_CLK
+#endif
 /* Enough for a servo, and reachable from EOS_GPIO_FREQ_MIN with the 80 MHz clock */
 #define MAX_RESOLUTION 13
 
@@ -55,6 +61,8 @@ static bool board_uses(int pin)
         b->sd_clk, b->sd_cmd, b->sd_d0, b->battery.kind == EOS_BATTERY_ADC ? b->battery.adc_pin : -1,
 #if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG && CONFIG_IDF_TARGET_ESP32S3
         19, 20,
+#elif CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG && CONFIG_IDF_TARGET_ESP32P4
+        24, 25,
 #elif !CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
         U0TXD_GPIO_NUM, U0RXD_GPIO_NUM,
 #endif
@@ -62,6 +70,8 @@ static bool board_uses(int pin)
     for (size_t i = 0; i < sizeof(pins) / sizeof(pins[0]); i++) {
         if (pins[i] == pin) return true;
     }
+    if (b->other_pins >> pin & 1) return true;
+    if (b->touch == EOS_TOUCH_GT911 && (pin == b->touch_reset || pin == b->touch_irq)) return true;
     if (b->display.parallel) {
         if (pin == b->display.wr) return true;
         for (int i = 0; i < 8; i++) {
@@ -185,7 +195,7 @@ static int take_timer(uint32_t frequency)
     const uint8_t resolution = found < MAX_RESOLUTION ? found : MAX_RESOLUTION;
     const ledc_timer_config_t config = {
         .speed_mode = LEDC_LOW_SPEED_MODE, .duty_resolution = resolution, .timer_num = timer,
-        .freq_hz = frequency, .clk_cfg = LEDC_USE_APB_CLK,
+        .freq_hz = frequency, .clk_cfg = PWM_CLOCK,
     };
     if (ledc_timer_config(&config) != ESP_OK) return 0;
     s_timers[timer].frequency = frequency;

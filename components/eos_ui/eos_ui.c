@@ -434,12 +434,27 @@ static int cmd_screen(int argc, char **argv)
 {
     if (argc == 1) {
         printf("Brightness %d%%\n", eos_display_brightness());
+        if (eos_display_panel()) printf("Panel      %d\n", eos_display_panel());
+        if (eos_display_flipped()) printf("Upside down\n");
         return 0;
+    }
+    if (argc == 2 && strcmp(argv[1], "flip") == 0) {
+        if (eos_display_set_flipped(!eos_display_flipped()) == ESP_OK) return 0;
+        printf("screen: this display cannot be turned\n");
+        return 1;
+    }
+    if (argc == 3 && strcmp(argv[1], "panel") == 0 && eos_display_panel()) {
+        if (eos_display_set_panel(atoi(argv[2])) == ESP_OK) {
+            printf("Type 'reboot' to use it.\n");
+            return 0;
+        }
     }
     char *end;
     const long percent = strtol(argv[1], &end, 10);
     if (argc == 2 && end != argv[1] && !*end && eos_display_set_brightness(percent) == ESP_OK) return 0;
-    printf("usage: screen [brightness: 0 to 100]\n");
+    printf("usage: screen [brightness: 0 to 100]\n"
+           "       screen flip          turns the image upside down (MIPI displays)\n");
+    if (eos_display_panel()) printf("       screen panel 1|2     which panel the board has, when the image is wrong\n");
     return 2;
 }
 
@@ -449,7 +464,7 @@ esp_err_t eos_ui_start(void)
     if (err != ESP_OK) return err;
     err = eos_term_init();
     if (err != ESP_OK) return err;
-    const esp_console_cmd_t command = { .command = "screen", .help = "Show or set the brightness", .hint = "[0-100]", .func = cmd_screen };
+    const esp_console_cmd_t command = { .command = "screen", .help = "Show or set the brightness, or turn the image", .hint = "[0-100|flip]", .func = cmd_screen };
     esp_console_cmd_register(&command);
 
     eos_display_lock();

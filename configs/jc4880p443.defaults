@@ -1,0 +1,5 @@
+# Guition JC4880P443C, 4.3 inch 800x480 touch display, ESP32-P4 revision 1.x. A firmware for one kind of revision does not start on the other
+CONFIG_IDF_TARGET="esp32p4"
+CONFIG_EOS_BOARD_JC4880P443=y
+CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y
+CONFIG_ESP32P4_REV_MIN_100=y

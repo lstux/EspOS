@@ -45,6 +45,8 @@ esp_err_t eos_wifi_start(void)
     return esp_eth_start(eth);
 }
 
+bool eos_wifi_chip(char *out, size_t size) { return false; }
+
 void eos_wifi_status(eos_wifi_status_t *out)
 {
     *out = s_status;

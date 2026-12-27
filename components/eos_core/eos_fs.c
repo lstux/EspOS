@@ -8,6 +8,10 @@
 #include "esp_littlefs.h"
 #include "esp_log.h"
 #include "esp_vfs_fat.h"
+#include "soc/soc_caps.h"
+#if SOC_SDMMC_IO_POWER_EXTERNAL
+#include "sd_pwr_ctrl_by_on_chip_ldo.h"
+#endif
 #include "sdmmc_cmd.h"
 
 #define DATA_LABEL "data"
@@ -68,8 +72,21 @@ static esp_err_t mount_sdmmc(const esp_vfs_fat_mount_config_t *config)
 #if SOC_SDMMC_HOST_SUPPORTED
     sdmmc_host_t host = SDMMC_HOST_DEFAULT();
     sdmmc_slot_config_t slot = SDMMC_SLOT_CONFIG_DEFAULT();
-#if SOC_SDMMC_USE_GPIO_MATRIX
     const eos_board_t *board = eos_board();
+#if SOC_SDMMC_IO_POWER_EXTERNAL
+    if (board->sd_ldo) {
+        static sd_pwr_ctrl_handle_t power;
+        const sd_pwr_ctrl_ldo_config_t config_ldo = { .ldo_chan_id = board->sd_ldo };
+        esp_err_t err = power ? ESP_OK : sd_pwr_ctrl_new_on_chip_ldo(&config_ldo, &power);
+        if (err != ESP_OK) return err;
+        host.slot = SDMMC_HOST_SLOT_0;      /* slot 1 belongs to the radio */
+        host.pwr_ctrl_handle = power;
+        slot.width = 4;
+        slot.flags |= SDMMC_SLOT_FLAG_INTERNAL_PULLUP;
+        return esp_vfs_fat_sdmmc_mount(s_mounts[MOUNT_SD].path, &host, &slot, config, &s_card);
+    }
+#endif
+#if SOC_SDMMC_USE_GPIO_MATRIX
     if (board->sd_clk >= 0) {
         slot.width = 1;
         slot.clk = board->sd_clk;

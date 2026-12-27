@@ -1,12 +1,14 @@
 /*
- * Touch screen: CST826 of the Open Nextion boards, XPT2046 of the T-HMI, or simulated touches in the emulator. There
+ * Touch screen: CST826 of the Open Nextion boards, GT911 of the Guition ones, XPT2046 of the T-HMI, or simulated touches in the emulator. There
  * they go through a made-up resistive panel, to test the calibration.
  */
 #include "eos_touch.h"
 #include "eos.h"
 #include "eos_board.h"
+#include "eos_gt911.h"
 #include "eos_input.h"
 #include "eos_touch_calibration.h"
+#include "eos_turn.h"
 #include "eos_xpt2046.h"
 
 #include <stdio.h>
@@ -84,6 +86,7 @@ esp_err_t eos_touch_init(void)
 {
     if (eos_touch_can_calibrate()) load_calibration();
     if (eos_board()->touch == EOS_TOUCH_XPT2046) return eos_xpt2046_init();
+    if (eos_board()->touch == EOS_TOUCH_GT911) return eos_gt911_init();
     if (eos_board()->touch != EOS_TOUCH_CST826) return ESP_OK;
     i2c_master_bus_handle_t bus;
     esp_err_t err = eos_board_i2c(&bus);
@@ -107,6 +110,13 @@ static touch_t read_cst826(void)
     touch.y = board->display.height - 1 - ((data[1] & 0x0F) << 8 | data[2]);
     touch.down = touch.x < board->display.width && touch.y >= 0;
     return touch;
+}
+
+static touch_t read_gt911(void)
+{
+    int x, y;
+    if (!eos_gt911_read(&x, &y) || !eos_turn_from_panel(eos_turn_board(), x, y, &x, &y)) return (touch_t){ 0 };
+    return (touch_t){ x, y, true };
 }
 
 static touch_t read_resistive(void)
@@ -165,7 +175,7 @@ static void to_keys(const touch_t *touch)
 void eos_touch_poll(void)
 {
     if (!eos_board()->touch) return;
-    touch_t touch = eos_touch_can_calibrate() ? read_resistive() : read_cst826();
+    touch_t touch = eos_touch_can_calibrate() ? read_resistive() : eos_board()->touch == EOS_TOUCH_GT911 ? read_gt911() : read_cst826();
     portENTER_CRITICAL(&s_mux);
     if (!touch.down && eos_board()->touch != EOS_TOUCH_QEMU) touch = s_simulated;
     const bool pressed = touch.down && !s_touch.down;

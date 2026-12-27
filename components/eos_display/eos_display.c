@@ -3,6 +3,7 @@
 #include "eos_board.h"
 #include "eos_display_priv.h"
 #include "eos_panel.h"
+#include "eos_turn.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,6 +20,7 @@
 #define TASK_STACK 7168
 #define TASK_PRIORITY 4
 #define DEFAULT_BRIGHTNESS 70
+#define KEY_PANEL "panel"
 
 static SemaphoreHandle_t s_lock;
 static bool s_started;
@@ -92,6 +94,36 @@ esp_err_t eos_display_set_brightness(int percent)
     return eos_config_set("brightness", text);
 }
 
+int eos_display_panel(void)
+{
+    if (eos_board()->display.kind != EOS_DISPLAY_JD9165) return 0;
+    char text[4];
+    return eos_config_get(KEY_PANEL, text, sizeof(text)) == ESP_OK && text[0] == '1' ? 1 : 2;
+}
+
+esp_err_t eos_display_set_panel(int panel)
+{
+    if (!eos_display_panel()) return ESP_ERR_NOT_SUPPORTED;
+    if (panel != 1 && panel != 2) return ESP_ERR_INVALID_ARG;
+    return eos_config_set(KEY_PANEL, panel == 1 ? "1" : "2");
+}
+
+static bool is_dsi(void) { return eos_board()->display.kind == EOS_DISPLAY_JD9165 || eos_board()->display.kind == EOS_DISPLAY_ST7701; }
+
+bool eos_display_flipped(void) { return is_dsi() && eos_turn_board()->flipped; }
+
+esp_err_t eos_display_set_flipped(bool flipped)
+{
+    if (!is_dsi()) return ESP_ERR_NOT_SUPPORTED;
+    if (!s_started) return eos_turn_set_flipped(flipped);
+    eos_display_lock();
+    esp_err_t err = eos_turn_set_flipped(flipped);
+    lv_obj_invalidate(lv_screen_active());
+    lv_obj_invalidate(lv_layer_top());
+    eos_display_unlock();
+    return err;
+}
+
 esp_err_t eos_display_start(void)
 {
     const eos_board_t *board = eos_board();
@@ -107,7 +139,8 @@ esp_err_t eos_display_start(void)
     lv_tick_set_cb(tick_ms);
     lv_display_t *display = lv_display_create(board->display.width, board->display.height);
     if (!display) return ESP_ERR_NO_MEM;
-    esp_err_t err = board->display.kind == EOS_DISPLAY_QEMU ? eos_panel_qemu_init(display) : eos_panel_lcd_init(display);
+    esp_err_t err = is_dsi() ? eos_panel_dsi_init(display)
+                  : board->display.kind == EOS_DISPLAY_QEMU ? eos_panel_qemu_init(display) : eos_panel_lcd_init(display);
     if (err != ESP_OK) return err;
     lv_display_set_buffers(display, s_buffer, NULL, s_buffer_size, LV_DISPLAY_RENDER_MODE_PARTIAL);
 

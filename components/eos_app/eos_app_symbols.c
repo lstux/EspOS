@@ -45,9 +45,11 @@ extern void __floatdidf(void);
 extern void __fixdfdi(void);
 extern void __truncdfsf2(void);
 extern void __extendsfdf2(void);
+#if !__riscv_flen          /* the ESP32-P4 has instructions for these */
 extern void __addsf3(void);
 extern void __subsf3(void);
 extern void __mulsf3(void);
+#endif
 extern void __divsf3(void);
 extern void __floatdisf(void);
 extern void __fixsfdi(void);
@@ -151,9 +153,11 @@ static const struct esp_elfsym s_symbols[] = {
     ESP_ELFSYM_EXPORT(__fixdfdi),
     ESP_ELFSYM_EXPORT(__truncdfsf2),
     ESP_ELFSYM_EXPORT(__extendsfdf2),
+#if !__riscv_flen          /* the ESP32-P4 has instructions for these */
     ESP_ELFSYM_EXPORT(__addsf3),
     ESP_ELFSYM_EXPORT(__subsf3),
     ESP_ELFSYM_EXPORT(__mulsf3),
+#endif
     ESP_ELFSYM_EXPORT(__divsf3),
     ESP_ELFSYM_EXPORT(__floatdisf),
     ESP_ELFSYM_EXPORT(__fixsfdi),

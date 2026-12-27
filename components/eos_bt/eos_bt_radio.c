@@ -6,7 +6,13 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include "sdkconfig.h"
+#if CONFIG_BT_CONTROLLER_ENABLED
 #include "esp_bt.h"
+#else
+#include "esp_hosted.h"
+#include "esp_hosted_bt_host_stack.h"
+#endif
 #include "esp_check.h"
 #include "esp_random.h"
 #include "freertos/FreeRTOS.h"
@@ -550,7 +556,21 @@ static void host_task(void *arg)
     nimble_port_freertos_deinit();
 }
 
+#if CONFIG_BT_CONTROLLER_ENABLED
 void eos_bt_radio_release(void) { esp_bt_mem_release(ESP_BT_MODE_BTDM); }
+static esp_err_t start_controller(void) { return ESP_OK; }      /* nimble_port_init() does it */
+#else
+void eos_bt_radio_release(void) {}
+
+/* The radio is in another chip, that WiFi has already started */
+static esp_err_t start_controller(void)
+{
+    esp_err_t err = esp_hosted_connect_to_slave();
+    if (err != ESP_OK) return err;
+    esp_hosted_bt_host_stack_cfg_t config = ESP_HOSTED_BT_HOST_STACK_CONFIG_DEFAULT();
+    return esp_hosted_bt_host_stack_setup(&config);
+}
+#endif
 
 esp_err_t eos_bt_radio_start(void)
 {
@@ -560,6 +580,7 @@ esp_err_t eos_bt_radio_start(void)
     s_scan_free = xSemaphoreCreateMutex();
     s_value = malloc(MAX_MAP_SIZE);
     ESP_RETURN_ON_FALSE(s_requests && s_done && s_scan_done && s_scan_free && s_value, ESP_ERR_NO_MEM, TAG, "memory");
+    ESP_RETURN_ON_ERROR(start_controller(), TAG, "controller");
     ESP_RETURN_ON_ERROR(nimble_port_init(), TAG, "NimBLE");
     ble_hs_cfg.sync_cb = on_sync;
     ble_hs_cfg.store_status_cb = ble_store_util_status_rr;
