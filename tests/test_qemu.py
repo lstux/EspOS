@@ -397,7 +397,7 @@ def free_ram(b):
 def test_elf(b):
     check("list", b.run("app list"), has("module      /sd/bin/hello.elf", "standalone  /sd/bin/hello.bin"))
     check("run by name, with arguments", b.run('hello one "two three"'),
-          has("Hello from hello, on ESP32 emulator with EspOS 0.8.0", "argument 1: one", "argument 2: two three"))
+          has("Hello from hello, on ESP32 emulator with EspOS 0.9.0", "argument 1: one", "argument 2: two three"))
     check("run by path, into a file", (b.run("app run /sd/bin/hello.elf > /data/out"), b.run("cat /data/out")), lambda t: "Hello from" in t[1])
     b.run("rm /data/out")
     check("a file that isn't an app", b.run("junk"), has("cannot be loaded"))

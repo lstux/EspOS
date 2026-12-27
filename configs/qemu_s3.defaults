@@ -1,0 +1,18 @@
+# ESP32-S3 emulator, like the Open Nextion ONX2432G028: 320x240 touch display, 8 MB PSRAM where the apps run (the octal one stops the emulator). Ethernet replaces WiFi, no SD card
+CONFIG_IDF_TARGET="esp32s3"
+CONFIG_EOS_BOARD_QEMU=y
+CONFIG_EOS_QEMU_TOUCH=y
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions/16mb.csv"
+CONFIG_ETH_USE_OPENETH=y
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_QUAD=y
+CONFIG_SPIRAM_SPEED_40M=y
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
+# The emulator waits for ever on the clock of the USB port
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+# So that a server of the tests is trusted
+CONFIG_MBEDTLS_CUSTOM_CERTIFICATE_BUNDLE=y
+CONFIG_MBEDTLS_CUSTOM_CERTIFICATE_BUNDLE_PATH="tests/https/ca.pem"
+# The simulated AES unit cannot read the PSRAM
+CONFIG_MBEDTLS_HARDWARE_AES=n

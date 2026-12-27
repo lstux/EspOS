@@ -5,7 +5,7 @@ else()
     set(sources "eos_gfx_none.c")
 endif()
 idf_component_register(
-    SRCS ${sources}
+    SRCS ${sources} "eos_image.c"
     INCLUDE_DIRS "include" "fonts"
     REQUIRES lvgl
-    PRIV_REQUIRES eos_core eos_input esp_lcd esp_driver_gpio esp_driver_ledc esp_driver_spi esp_timer heap)
+    PRIV_REQUIRES eos_core esp_rom eos_input esp_lcd esp_driver_gpio esp_driver_ledc esp_driver_spi esp_timer heap)

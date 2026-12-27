@@ -6,3 +6,5 @@ dependencies.lock
 __pycache__/
 dist/
 _site/
+tests/https/*.pem
+tests/https/*.key

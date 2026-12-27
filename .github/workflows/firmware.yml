@@ -74,6 +74,23 @@ jobs:
               tests/test_touch.c components/eos_input/eos_touch_calibration.c -o /tmp/test_touch && /tmp/test_touch
           SLOW=2 python tests/test_qemu.py
 
+  emulator_s3:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v5.5.7
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compile pour l'émulateur ESP32-S3
+        run: |
+          . "$IDF_PATH/export.sh" > /dev/null
+          tests/https/make.sh
+          tools/build.sh os qemu_s3
+          tools/build.sh elf onx2432g028 tests/download
+      - name: Tests dans l'émulateur ESP32-S3 (téléchargements, images)
+        run: |
+          . "$IDF_PATH/export.sh" > /dev/null
+          pip install -q pillow
+          python tests/test_s3.py
+
   site:
     needs: build
     runs-on: ubuntu-latest
@@ -93,7 +110,7 @@ jobs:
   # Publie seulement depuis main, et seulement si les tests passent.
   deploy:
     if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
-    needs: [emulator, site]
+    needs: [emulator, emulator_s3, site]
     runs-on: ubuntu-latest
     concurrency: pages
     permissions:
