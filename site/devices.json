@@ -26,6 +26,12 @@
       "needs": "an Open Nextion ONX2432G028 board and a USB-C data cable.",
       "tip": "No port visible? The CH340 driver is probably missing on your computer.",
       "note": "Tried on the board: touch screen, WiFi, web page, SD card and apps. Pairing a Bluetooth device has not been tried."
+    },
+    {
+      "id": "t_hmi", "name": "LilyGO T-HMI · 2.8 inch touch screen",
+      "needs": "a LilyGO T-HMI board and a USB-C data cable.",
+      "tip": "No port visible? Hold BOOT, press and release RST, then release BOOT. After the installation, press RST. At the first start, touch the four crosses with the stylus.",
+      "note": "This version is built, but has never been tried on the board."
     }
   ]
 }

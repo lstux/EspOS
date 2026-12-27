@@ -122,6 +122,18 @@
 #ifndef TXT_COLOUR_SUMMARY_DARK
 #define TXT_COLOUR_SUMMARY_DARK "%s, dark background"
 #endif
+#ifndef TXT_CALIBRATE
+#define TXT_CALIBRATE "Calibrate the touch screen"
+#endif
+#ifndef TXT_TOUCH_CROSSES
+#define TXT_TOUCH_CROSSES "Touch the centre of each cross"
+#endif
+#ifndef TXT_TOUCH_CROSSES_AGAIN
+#define TXT_TOUCH_CROSSES_AGAIN "That did not work. Touch each cross again."
+#endif
+#ifndef TXT_POWER_OFF
+#define TXT_POWER_OFF "Turn off"
+#endif
 
 /* WiFi */
 #ifndef TXT_SEARCHING

@@ -1,6 +1,7 @@
 #include "eos_ui_priv.h"
 #include "eos_ui_text.h"
 #include "eos.h"
+#include "eos_board.h"
 #include "eos_display.h"
 #include "eos_net.h"
 #include "eos_term.h"
@@ -316,6 +317,14 @@ static void open_bluetooth(lv_event_t *event) { eos_ui_bluetooth(); }
 
 static void open_theme(lv_event_t *event) { eos_ui_theme(); }
 
+static void calibrate(lv_event_t *event) { eos_ui_calibrate(); }
+
+static void power_off(lv_event_t *event)
+{
+    eos_fs_sd_unmount();
+    eos_board_power_off();
+}
+
 static void build_settings(lv_obj_t *content)
 {
     char text[64];
@@ -332,6 +341,8 @@ static void build_settings(lv_obj_t *content)
     snprintf(text, sizeof(text), "%s.local", net.hostname);
     eos_ui_button(list, LV_SYMBOL_EDIT, TXT_NAME_TITLE, text, show_name, NULL);
     eos_ui_button(list, LV_SYMBOL_LIST, TXT_ABOUT_TITLE, TXT_ABOUT_HINT, show_info, NULL);
+    if (eos_touch_can_calibrate()) eos_ui_button(list, LV_SYMBOL_GPS, TXT_CALIBRATE, NULL, calibrate, NULL);
+    if (eos_board_has_power_off()) eos_ui_button(list, LV_SYMBOL_POWER, TXT_POWER_OFF, NULL, power_off, NULL);
 }
 
 void eos_ui_settings(void)

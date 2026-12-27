@@ -2,8 +2,12 @@
 #include "sdkconfig.h"
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
+#include "driver/rtc_io.h"
 #include "driver/spi_common.h"
 #include "esp_log.h"
+#include "esp_sleep.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 #if CONFIG_EOS_BOARD_M5STACK_CORE
 /* https://docs.m5stack.com/en/core/Basic */
@@ -33,15 +37,33 @@ static const eos_board_t s_board = {
 #endif
     .buttons = { -1, 0, -1 },       /* BOOT */
     .i2c_sda = 8, .i2c_scl = 7, .face_irq = -1,
-    .touch = true,
+    .touch = EOS_TOUCH_CST826,
     .battery = { EOS_BATTERY_ADC, .adc_pin = 4, .upper = 1050, .lower = 2150 },
+    .speaker = -1,
+};
+#elif CONFIG_EOS_BOARD_T_HMI
+/* LilyGO T-HMI: https://github.com/Xinyuan-LilyGO/T-HMI. Pins as in Slovingo (https://github.com/lstux/Slovingo, esp32/firmware). */
+static const eos_board_t s_board = {
+    .name = "LilyGO T-HMI",
+    .power = { 10, 14 },            /* the peripherals and the SD card, then the board itself */
+    .spi_mosi = -1, .spi_miso = -1, .spi_sclk = -1,
+    .sd = EOS_SD_SDMMC, .sd_cs = -1, .sd_clk = 12, .sd_cmd = 11, .sd_d0 = 13,
+    .display = {
+        EOS_DISPLAY_ST7789, 320, 240, .cs = 6, .dc = 7, .reset = -1, .backlight = 38, .bgr = true,
+        .parallel = true, .wr = 8, .data = { 48, 47, 39, 40, 41, 42, 45, 46 },
+    },
+    .buttons = { -1, 21, -1 },      /* OK */
+    .i2c_sda = -1, .i2c_scl = -1, .face_irq = -1,
+    .touch = EOS_TOUCH_XPT2046,
+    .touch_spi = { .sclk = 1, .miso = 4, .mosi = 3, .cs = 2, .irq = 9 },
+    .battery = { EOS_BATTERY_ADC, .adc_pin = 5, .upper = 1, .lower = 1 },
     .speaker = -1,
 };
 #elif CONFIG_EOS_BOARD_QEMU
 #if CONFIG_EOS_QEMU_TOUCH
-#define QEMU_TOUCH true
+#define QEMU_TOUCH EOS_TOUCH_QEMU
 #else
-#define QEMU_TOUCH false
+#define QEMU_TOUCH EOS_TOUCH_NONE
 #endif
 static const eos_board_t s_board = {
     .spi_mosi = -1,
@@ -74,18 +96,32 @@ static const eos_board_t s_board = {
 
 const eos_board_t *eos_board(void) { return &s_board; }
 
-static void deselect(int pin)
+static void hold(int pin, bool high)
 {
     if (pin < 0) return;
-    gpio_set_level(pin, 1);
+    gpio_set_level(pin, high);
     gpio_set_direction(pin, GPIO_MODE_OUTPUT);
 }
 
-void eos_board_silence_speaker(void)
+void eos_board_prepare(void)
 {
-    if (s_board.speaker < 0) return;
-    gpio_set_level(s_board.speaker, 0);
-    gpio_set_direction(s_board.speaker, GPIO_MODE_OUTPUT);
+    hold(s_board.speaker, false);
+    if (!eos_board_has_power_off()) return;
+    for (int i = 0; i < 2; i++) hold(s_board.power[i], true);
+    vTaskDelay(pdMS_TO_TICKS(50));      /* for what just got its power */
+}
+
+bool eos_board_has_power_off(void) { return s_board.power[0] > 0; }
+
+void eos_board_power_off(void)
+{
+    if (!eos_board_has_power_off()) return;
+    for (int i = 0; i < 2; i++) hold(s_board.power[i], false);
+    vTaskDelay(pdMS_TO_TICKS(200));
+    /* Still here: the power comes from USB */
+    rtc_gpio_pullup_en(s_board.buttons[1]);
+    esp_sleep_enable_ext0_wakeup(s_board.buttons[1], 0);
+    esp_deep_sleep_start();
 }
 
 esp_err_t eos_board_spi_start(void)
@@ -93,8 +129,8 @@ esp_err_t eos_board_spi_start(void)
     static bool started;
     if (started) return ESP_OK;
     if (s_board.spi_mosi < 0) return ESP_ERR_NOT_SUPPORTED;
-    deselect(s_board.sd_cs);
-    deselect(s_board.display.cs);
+    hold(s_board.sd_cs, true);
+    hold(s_board.display.cs, true);
     const spi_bus_config_t bus = {
         .mosi_io_num = s_board.spi_mosi,
         .miso_io_num = s_board.spi_miso,

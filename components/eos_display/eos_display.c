@@ -14,7 +14,7 @@
 #include "freertos/task.h"
 #include "lvgl.h"
 
-/* One part of the screen is drawn at a time, to save RAM. eos_board_spi_start() allows transfers of this size. */
+/* One part of the screen is drawn at a time, to save RAM. eos_board_spi_start() and eos_panel_lcd.c allow transfers of this size. */
 #define BUFFER_LINES 24
 #define TASK_STACK 7168
 #define TASK_PRIORITY 4
@@ -107,7 +107,7 @@ esp_err_t eos_display_start(void)
     lv_tick_set_cb(tick_ms);
     lv_display_t *display = lv_display_create(board->display.width, board->display.height);
     if (!display) return ESP_ERR_NO_MEM;
-    esp_err_t err = board->display.kind == EOS_DISPLAY_QEMU ? eos_panel_qemu_init(display) : eos_panel_spi_init(display);
+    esp_err_t err = board->display.kind == EOS_DISPLAY_QEMU ? eos_panel_qemu_init(display) : eos_panel_lcd_init(display);
     if (err != ESP_OK) return err;
     lv_display_set_buffers(display, s_buffer, NULL, s_buffer_size, LV_DISPLAY_RENDER_MODE_PARTIAL);
 

@@ -51,6 +51,7 @@ static bool board_uses(int pin)
         b->spi_mosi, b->spi_miso, b->spi_sclk, b->sd_cs,
         b->display.cs, b->display.dc, b->display.reset, b->display.backlight,
         b->buttons[0], b->buttons[1], b->buttons[2], b->i2c_sda, b->i2c_scl, b->face_irq,
+        b->power[0] ? b->power[0] : -1, b->power[1] ? b->power[1] : -1,
         b->sd_clk, b->sd_cmd, b->sd_d0, b->battery.kind == EOS_BATTERY_ADC ? b->battery.adc_pin : -1,
 #if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG && CONFIG_IDF_TARGET_ESP32S3
         19, 20,
@@ -60,6 +61,15 @@ static bool board_uses(int pin)
     };
     for (size_t i = 0; i < sizeof(pins) / sizeof(pins[0]); i++) {
         if (pins[i] == pin) return true;
+    }
+    if (b->display.parallel) {
+        if (pin == b->display.wr) return true;
+        for (int i = 0; i < 8; i++) {
+            if (pin == b->display.data[i]) return true;
+        }
+    }
+    if (b->touch == EOS_TOUCH_XPT2046) {
+        if (pin == b->touch_spi.sclk || pin == b->touch_spi.miso || pin == b->touch_spi.mosi || pin == b->touch_spi.cs || pin == b->touch_spi.irq) return true;
     }
 #if CONFIG_IDF_TARGET_ESP32
     /* The pins of slot 1, that the chip imposes */

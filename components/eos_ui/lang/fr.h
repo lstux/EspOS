@@ -43,6 +43,10 @@
 #define TXT_DARK_BACKGROUND "Fond sombre"
 #define TXT_COLOUR_SUMMARY_LIGHT "%s, fond clair"
 #define TXT_COLOUR_SUMMARY_DARK "%s, fond sombre"
+#define TXT_CALIBRATE "Calibrer le tactile"
+#define TXT_TOUCH_CROSSES "Touche le centre de chaque croix"
+#define TXT_TOUCH_CROSSES_AGAIN "Raté. Touche à nouveau chaque croix."
+#define TXT_POWER_OFF "Éteindre"
 
 /* WiFi */
 #define TXT_SEARCHING "Recherche..."

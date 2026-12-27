@@ -1,6 +1,6 @@
 /*
- * The SPI panels: ILI9342C of the M5Stack Core, ST7796 and ST7789 of the Open Nextion boards. They share the
- * same commands to receive pixels, and differ by their start-up sequence.
+ * The panels: ILI9342C of the M5Stack Core, ST7796 and ST7789 of the Open Nextion boards, on SPI, and ST7789 of
+ * the T-HMI, on 8 data lines. They share the same commands to receive pixels, and differ by their start-up sequence.
  */
 #include "eos_panel.h"
 #include "eos_board.h"
@@ -9,13 +9,16 @@
 #include "driver/spi_master.h"
 #include "esp_check.h"
 #include "esp_lcd_panel_commands.h"
+#include "esp_lcd_io_i80.h"
 #include "esp_lcd_panel_io.h"
 #include "esp_rom_sys.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "soc/soc_caps.h"
 
 #define PIXEL_HZ (40 * 1000 * 1000)
+#define PARALLEL_HZ (10 * 1000 * 1000)     /* a byte each time. The ST7789 allows 15 MHz. */
 
 static const char *TAG = "eos_panel";
 static esp_lcd_panel_io_handle_t s_io;
@@ -65,7 +68,7 @@ static const step_t s_st7796[] = {
     STEP(0xF0, 120, 0x69),
 };
 
-/* 240 x 320, turned to landscape. The defaults of the chip suit the ONX2432G028. */
+/* 240 x 320, turned to landscape. The defaults of the chip suit the ONX2432G028 and the T-HMI. */
 static const step_t s_st7789[] = {
     { LCD_CMD_SLPOUT, .delay_ms = 120 },
     STEP(LCD_CMD_MADCTL, 0, LCD_CMD_MV_BIT | LCD_CMD_MX_BIT),
@@ -138,11 +141,8 @@ static void write_pixels(const lv_area_t *area, const uint8_t *pixels)
     wait_sent();
 }
 
-esp_err_t eos_panel_spi_init(lv_display_t *display)
+static esp_err_t start_spi(const eos_board_t *board)
 {
-    const eos_board_t *board = eos_board();
-    s_sent = xSemaphoreCreateBinary();
-    ESP_RETURN_ON_FALSE(s_sent, ESP_ERR_NO_MEM, TAG, "semaphore");
     ESP_RETURN_ON_ERROR(eos_board_spi_start(), TAG, "SPI bus");
     const esp_lcd_panel_io_spi_config_t config = {
         .cs_gpio_num = board->display.cs,
@@ -155,6 +155,43 @@ esp_err_t eos_panel_spi_init(lv_display_t *display)
         .lcd_param_bits = 8,
     };
     ESP_RETURN_ON_ERROR(esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t)board->spi_host, &config, &s_io), TAG, "SPI device");
+    return ESP_OK;
+}
+
+static esp_err_t start_parallel(const eos_board_t *board)
+{
+#if SOC_LCDCAM_I80_LCD_SUPPORTED
+    esp_lcd_i80_bus_config_t bus_config = {
+        .dc_gpio_num = board->display.dc,
+        .wr_gpio_num = board->display.wr,
+        .clk_src = LCD_CLK_SRC_DEFAULT,
+        .bus_width = 8,
+        .max_transfer_bytes = board->display.width * 24 * 2,    /* as in eos_board_spi_start() */
+    };
+    for (int i = 0; i < 8; i++) bus_config.data_gpio_nums[i] = board->display.data[i];
+    esp_lcd_i80_bus_handle_t bus;
+    ESP_RETURN_ON_ERROR(esp_lcd_new_i80_bus(&bus_config, &bus), TAG, "parallel bus");
+    const esp_lcd_panel_io_i80_config_t config = {
+        .cs_gpio_num = board->display.cs,
+        .pclk_hz = PARALLEL_HZ,
+        .trans_queue_depth = 4,
+        .on_color_trans_done = on_sent,
+        .lcd_cmd_bits = 8,
+        .lcd_param_bits = 8,
+        .dc_levels = { .dc_cmd_level = 0, .dc_data_level = 1 },
+    };
+    return esp_lcd_new_panel_io_i80(bus, &config, &s_io);
+#else
+    return ESP_ERR_NOT_SUPPORTED;
+#endif
+}
+
+esp_err_t eos_panel_lcd_init(lv_display_t *display)
+{
+    const eos_board_t *board = eos_board();
+    s_sent = xSemaphoreCreateBinary();
+    ESP_RETURN_ON_FALSE(s_sent, ESP_ERR_NO_MEM, TAG, "semaphore");
+    ESP_RETURN_ON_ERROR(board->display.parallel ? start_parallel(board) : start_spi(board), TAG, "bus");
 
     const step_t *steps;
     size_t count;
@@ -165,10 +202,18 @@ esp_err_t eos_panel_spi_init(lv_display_t *display)
     }
     bool inverted = false;
     if (board->display.reset >= 0) inverted = reset_by_pin(board->display.reset);
-    else ESP_RETURN_ON_ERROR(reset_by_expander(board->expander.display_reset), TAG, "reset");
+    else if (board->expander.present) ESP_RETURN_ON_ERROR(reset_by_expander(board->expander.display_reset), TAG, "reset");
+    else {
+        ESP_RETURN_ON_ERROR(esp_lcd_panel_io_tx_param(s_io, LCD_CMD_SWRESET, NULL, 0), TAG, "reset");
+        vTaskDelay(pdMS_TO_TICKS(120));
+    }
     for (size_t i = 0; i < count; i++) {
         ESP_RETURN_ON_ERROR(esp_lcd_panel_io_tx_param(s_io, steps[i].command, steps[i].size ? steps[i].data : NULL, steps[i].size), TAG, "setup");
         if (steps[i].delay_ms) vTaskDelay(pdMS_TO_TICKS(steps[i].delay_ms));
+    }
+    if (board->display.bgr) {
+        const uint8_t madctl = LCD_CMD_MV_BIT | LCD_CMD_MX_BIT | LCD_CMD_BGR_BIT;
+        ESP_RETURN_ON_ERROR(esp_lcd_panel_io_tx_param(s_io, LCD_CMD_MADCTL, &madctl, 1), TAG, "setup");
     }
     ESP_RETURN_ON_ERROR(esp_lcd_panel_io_tx_param(s_io, inverted ? LCD_CMD_INVON : LCD_CMD_INVOFF, NULL, 0), TAG, "setup");
     ESP_RETURN_ON_ERROR(esp_lcd_panel_io_tx_param(s_io, LCD_CMD_DISPON, NULL, 0), TAG, "setup");

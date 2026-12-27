@@ -15,6 +15,9 @@ menu "EspOS"
         config EOS_BOARD_ONX2432G028
             bool "Open Nextion ONX2432G028 (2.8 inch, 320x240)"
             depends on IDF_TARGET_ESP32S3
+        config EOS_BOARD_T_HMI
+            bool "LilyGO T-HMI (2.8 inch, 320x240)"
+            depends on IDF_TARGET_ESP32S3
         config EOS_BOARD_QEMU
             bool "ESP32 or ESP32-S3 emulator (tests)"
             depends on IDF_TARGET_ESP32 || IDF_TARGET_ESP32S3
