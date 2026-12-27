@@ -2,7 +2,7 @@
 
 *Cette documentation en français correspond à une compilation en français : `EOS_LANG=fr tools/build.sh os …` (voir [README.md](README.md), section « Languages »). Les versions publiées sur GitHub sont en anglais.*
 
-Socle réutilisable pour ESP32 et ESP32-S3 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.7.0.
+Socle réutilisable pour ESP32 et ESP32-S3 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.8.0.
 
 ![L'interface dans l'émulateur](docs/ecran.png)
 
@@ -56,7 +56,7 @@ Il faut Python et `pip install esptool`. Remplace `PORT` par le port série (`CO
 
 Sans réseau enregistré, ou après 5 échecs de connexion, la carte crée son propre réseau `EspOS-XXXX`. Son mot de passe est celui de la page web.
 
-La page web de la carte (`http://ADRESSE_IP/`) règle le WiFi, le nom, l'heure et les broches libres, gère les fichiers de `/data` et `/sd` (envoyer, télécharger, renommer, supprimer, créer un dossier) et lance les apps de `/data/bin` et `/sd/bin` en affichant leur texte. Une app lancée depuis la page ne reçoit rien sur son entrée standard ; elle lit les touches de la carte. On ne peut pas l'arrêter depuis la page.
+La page web de la carte (`http://ADRESSE_IP/`) règle le WiFi, le nom, l'heure et les broches libres, gère les fichiers de `/data` et `/sd` (envoyer, télécharger, modifier un texte, renommer, supprimer, créer un dossier) et lance les apps de `/data/bin` et `/sd/bin` en affichant leur texte. Une app lancée depuis la page ne reçoit rien sur son entrée standard ; elle lit les touches de la carte. On ne peut pas l'arrêter depuis la page.
 
 Elle est aussi à l'adresse `http://espos.local/`, sauf si le nom a été changé. L'heure vient de `pool.ntp.org` dès que la carte a Internet.
 
@@ -78,6 +78,10 @@ La page est en HTTP : le mot de passe circule sans chiffrement sur le réseau lo
 ## L'écran et les faces
 
 L'interface suit celle d'Android : barre d'état en haut (heure, carte SD, niveau du WiFi, batterie), accueil avec des icônes, et barre de navigation juste au-dessus des trois boutons. Les symboles ◁ ○ ▢ sont l'appui long, le texte gris l'appui court. ▢ ouvre les apps récentes et les réglages rapides (WiFi, luminosité). L'adresse et le mot de passe de la page web sont dans Réglages, « À propos de la carte ». Une app marquée d'une flèche ronde est une image complète : elle redémarre la carte.
+
+**Fichiers et éditeur de texte.** « Fichiers », sur l'accueil, liste les dossiers de la carte, ouvre un fichier texte ou en crée un ; `edit notes.txt` dans un shell l'ouvre aussi à l'écran. On tape avec une face, un clavier Bluetooth ou au doigt ; avec les boutons, gauche et droite changent de ligne et OK ouvre le clavier à l'écran. « Retour » propose d'enregistrer les changements, et un écran tactile a aussi un bouton pour cela. Revenir à l'accueil ne les perd pas : « Fichiers » montre alors ce fichier en premier. L'écran accepte des textes en UTF-8 jusqu'à 8 Ko, car chaque touche parcourt tout le texte ; la page web, jusqu'à 256 Ko. Les fins de ligne (Windows ou Unix) sont gardées.
+
+![Les fichiers et l'éditeur](docs/editeur.png)
 
 Sans clavier, OK sur un champ de texte ouvre un clavier AZERTY à l'écran. `screen 0` à `screen 100` règle la luminosité.
 

@@ -1,6 +1,6 @@
 # EspOS
 
-A reusable base for ESP32 and ESP32-S3: a Unix-like shell over USB and on the screen, WiFi, a web page, a graphical interface, Bluetooth LE keyboards, mice and gamepads, and apps run from the flash or the SD card. Version 0.7.0.
+A reusable base for ESP32 and ESP32-S3: a Unix-like shell over USB and on the screen, WiFi, a web page, a graphical interface, Bluetooth LE keyboards, mice and gamepads, and apps run from the flash or the SD card. Version 0.8.0.
 
 *Français : [README.fr.md](README.fr.md). The interface is in English; see [Languages](#languages).*
 
@@ -56,7 +56,7 @@ You need Python and `pip install esptool`. Replace `PORT` with the serial port (
 
 With no saved network, or after 5 failed connections, the board creates its own network `EspOS-XXXX`. Its password is the one of the web page.
 
-The web page of the board (`http://IP_ADDRESS/`) sets the WiFi, the name, the time and the free pins, manages the files of `/data` and `/sd` (upload, download, rename, delete, create a folder) and runs the apps of `/data/bin` and `/sd/bin`, showing their text. An app run from the page receives nothing on its standard input; it reads the keys of the board. It cannot be stopped from the page.
+The web page of the board (`http://IP_ADDRESS/`) sets the WiFi, the name, the time and the free pins, manages the files of `/data` and `/sd` (upload, download, edit a text, rename, delete, create a folder) and runs the apps of `/data/bin` and `/sd/bin`, showing their text. An app run from the page receives nothing on its standard input; it reads the keys of the board. It cannot be stopped from the page.
 
 It is also at `http://espos.local/`, unless the name has been changed. The time comes from `pool.ntp.org` as soon as the board has Internet.
 
@@ -78,6 +78,10 @@ The page is served over HTTP: the password travels unencrypted on the local netw
 ## The screen and the faces
 
 The interface follows Android's: a status bar at the top (time, SD card, WiFi level, battery), a home screen with icons, and a navigation bar just above the three buttons. The symbols ◁ ○ ▢ are the long press, the grey text the short press. ▢ opens the recent apps and the quick settings (WiFi, brightness). The address and the password of the web page are in Settings, "About the board". An app marked with a round arrow is a full image: it restarts the board.
+
+**Files and text editor.** "Files" on the home screen lists the folders of the board, opens a text file or makes a new one; `edit notes.txt` in a shell opens it on the screen too. Type with a face, a Bluetooth keyboard or a finger; with the buttons, left and right change line and OK opens the keyboard on the screen. "Back" offers to save the changes, and a touch screen also has a button for it. Going home does not lose them: "Files" shows the file first. The screen takes UTF-8 texts up to 8 KB, because each key goes through the whole text; the web page takes them up to 256 KB. The ends of lines (Windows or Unix) are kept.
+
+![The files and the editor](docs/editeur.png)
 
 Without a keyboard, OK on a text field opens an AZERTY keyboard on the screen. `screen 0` to `screen 100` sets the brightness.
 

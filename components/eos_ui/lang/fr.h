@@ -93,6 +93,28 @@
 #define TXT_BT_BATTERY ", batterie %d %%"
 #define TXT_BT_SEARCH_DEVICE "Chercher un appareil"
 
+/* Files and text editor */
+#define TXT_FILES "Fichiers"
+#define TXT_NEW_FILE "Nouveau fichier texte"
+#define TXT_NEW_FILE_HINT "Nom du fichier, par exemple notes.txt"
+#define TXT_NEW_FILE_RULES "Ce nom est trop long, ou contient un « / »."
+#define TXT_EMPTY_FOLDER "Dossier vide"
+#define TXT_PREVIOUS_FILES "Fichiers précédents"
+#define TXT_NEXT_FILES "Fichiers suivants"
+#define TXT_TOO_MANY_FILES "Seuls les %d premiers sont affichés."
+#define TXT_NO_FILES_MEMORY "Pas assez de mémoire pour lister les fichiers."
+#define TXT_SAVED "Enregistré"
+#define TXT_NOT_SAVED "Échec : mémoire pleine ou fichier utilisé ?"
+#define TXT_UNSAVED "Modifications non enregistrées"
+#define TXT_SAVE_AND_CLOSE "Enregistrer et fermer"
+#define TXT_DISCARD "Abandonner les modifications"
+#define TXT_KEEP_EDITING "Continuer à modifier"
+#define TXT_EDIT_TOO_LARGE "Ce fichier est trop gros pour l'écran (%d Ko au plus). La page web peut le modifier."
+#define TXT_EDIT_NOT_TEXT "Ce n'est pas un fichier texte (UTF-8)."
+#define TXT_EDIT_NO_MEMORY "Pas assez de mémoire libre pour ouvrir ce fichier."
+#define TXT_EDIT_UNREADABLE "Ce fichier est illisible."
+#define TXT_EDIT_FULL "Plus de place pour du texte"
+
 #define TXT_DAY_NAMES { "dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi" }
 #define TXT_MONTH_NAMES { "janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre" }
 #define TXT_DATE(out, size, day_name, day, month_name) snprintf(out, size, "%s %d%s %s", day_name, day, (day) == 1 ? "er" : "", month_name)

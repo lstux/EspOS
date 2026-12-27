@@ -167,6 +167,7 @@ def check(name, got, wanted):
 
 
 check.failed = 0
+
 has = lambda *parts: lambda text: all(p in text for p in parts)
 
 
@@ -396,7 +397,7 @@ def free_ram(b):
 def test_elf(b):
     check("list", b.run("app list"), has("module      /sd/bin/hello.elf", "standalone  /sd/bin/hello.bin"))
     check("run by name, with arguments", b.run('hello one "two three"'),
-          has("Hello from hello, on ESP32 emulator with EspOS 0.7.0", "argument 1: one", "argument 2: two three"))
+          has("Hello from hello, on ESP32 emulator with EspOS 0.8.0", "argument 1: one", "argument 2: two three"))
     check("run by path, into a file", (b.run("app run /sd/bin/hello.elf > /data/out"), b.run("cat /data/out")), lambda t: "Hello from" in t[1])
     b.run("rm /data/out")
     check("a file that isn't an app", b.run("junk"), has("cannot be loaded"))
@@ -528,6 +529,18 @@ def test_touch(b):
     check("text typed with a finger", b.run("hostname"), has("esposaz"))
     b.run("hostname espos")
 
+    b.run('echo one > /data/t.txt')
+    b.run("edit /data/t.txt")
+    pause(1.5)
+    touch(12, 86)                                       # the end of the file, on its second line
+    touch(26, 159, wait=0.3)                            # a
+    touch(430, 268, wait=0.3)                           # Enter
+    touch(74, 195, wait=0.3)                            # s
+    touch(448, 43)                                      # Save
+    b.run("theme")                                      # waits until it is done
+    check("text edited with a finger", b.run("cat /data/t.txt"), "one\na\ns")
+    b.run("rm /data/t.txt")
+
     touch(240, 304)
     touch(244, 60)                                      # Terminal
     b.run('keys send "app run /sd/bin/keys.elf > /data/t.txt" enter')
@@ -542,6 +555,86 @@ def test_touch(b):
     touch(240, 304)
     s = b.screen()
     check("home again, nothing highlighted", home == [s(x, y) for y in range(28, 140, 3) for x in range(240, 480, 3)], True)
+
+
+def test_editor(b):
+    """The files and the text editor of the screen, on whatever size of display"""
+    def keys(*args, wait=1):
+        b.run("keys send " + " ".join(args))
+        pause(wait)
+        b.run("theme")                                  # waits until the screen is done: saving takes seconds here
+
+    b.run("rm -rf /data/ed")
+    b.run("mkdir /data/ed")
+    b.run("edit /data/ed/a.txt")
+    pause(1)
+    keys("one", "enter", "two", "up", "home", "0", "end", "1")
+    check("editor: nothing is written before saving", b.run("ls /data/ed"), lambda t: "a.txt" not in t)
+    keys("select")                                      # recent apps and back, then home: the text stays
+    keys("back")
+    keys("tab", "x", "start")
+    b.run("edit /data/ed/a.txt")
+    pause(1)
+    keys("y", "back")
+    keys("ok")                                          # Save and close
+    first, second = "0one1\txy\ntwo", "one1\txy\ntwo"
+    check("editor: new file", b.run("cat /data/ed/a.txt"), first)
+    keys("ok", wait=1.5)                                # Files, with this one selected
+    keys("backspace", "delete", "z", "back")
+    keys("next", "next", "ok")                          # Discard
+    check("editor: changes discarded", b.run("cat /data/ed/a.txt"), first)
+    keys("ok", wait=1.5)
+    keys("delete", "back")
+    b.run("edit /data/ed/b.txt")                        # asks about the first one instead
+    pause(1)
+    keys("ok")
+    check("editor: another file doesn't lose the changes", b.run("cat /data/ed/a.txt"), second)
+    keys("prev", "ok")                                  # New text file
+    keys("c.txt", "enter", wait=1.5)
+    keys("ok")                                          # the keyboard on the screen: a, then its last key, Enter
+    keys("ok", "prev", "ok", "back")
+    keys("back")
+    keys("ok")
+    check("editor: typed on the screen's keyboard", b.run("cat /data/ed/c.txt | wc -l"), "1")
+    check("editor: not a file", (b.run("edit /data"), b.run("edit /x"), b.run("edit")), lambda t: "not a file" in t[0] and "not a file" in t[1] and "usage" in t[2])
+    b.run("rm -r /data/ed")
+    keys("start")
+
+
+def test_editor_files(b):
+    """What the editor of the screen keeps of a file. Needs the web server to make them."""
+    def put(path, data):
+        b.http("/api/file?path=" + path, data, method="PUT")
+
+    def get(path):
+        return b.http("/api/file?path=" + path, raw=True)[1]
+
+    def edit(path, *typed):
+        b.run("edit " + path)
+        pause(2)
+        b.run("keys send " + " ".join(typed) + " back")
+        pause(2)
+        b.run("keys send ok")
+        pause(1)
+        b.run("theme")                                  # waits until the file is saved
+
+    text = "# Réglages\r\n\r\n\tnom = salon ; cœur, 10 €, 😀\r\nfin".encode()
+    for disk in ("/data", "/sd"):
+        put(f"{disk}/ed.txt", text)
+        edit(f"{disk}/ed.txt", "!")
+        check(f"editor: accents and ends of lines are kept in {disk}", get(f"{disk}/ed.txt"), b"!" + text)
+        b.run(f"rm {disk}/ed.txt")
+    for name, data in (("binary", bytes(range(256))), ("latin-1", "été".encode("latin-1")), ("too large", b"x" * 9000)):
+        put("/data/ed.bin", data)
+        edit("/data/ed.bin", "!")
+        check(f"editor: a {name} file is left alone", get("/data/ed.bin"), data)
+        b.run("rm /data/ed.bin")
+    full = b"y" * 8191
+    put("/data/ed.txt", full)
+    edit("/data/ed.txt", "abc")
+    check("editor: no more than it can open again", get("/data/ed.txt"), b"a" + full)
+    b.run("rm /data/ed.txt")
+    b.run("keys send start")
 
 
 def test_bluetooth(b):
@@ -653,6 +746,8 @@ def main():
             test_files(b)
             test_screen(b)
             test_navigation(b)
+            test_editor(b)
+            test_editor_files(b)
             test_bluetooth(b)
             test_drawing(b)
             test_web(b)
@@ -682,6 +777,7 @@ def main():
                 try:
                     other.boot()
                     test_navigation(other)
+                    test_editor(other)
                     if size == "large":
                         test_touch(other)
                 finally:
