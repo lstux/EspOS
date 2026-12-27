@@ -597,6 +597,9 @@ def test_portrait(b):
         b.boot()
         pause(2)
 
+    # With Internet access, the clock would replace the name on the home screen at any moment
+    b.run("ntp off")
+    restart()
     touch(240, 304)                                     # home, with nothing highlighted
     landscape = look()
     check("portrait: chosen", (b.run("screen portrait"), b.run("screen")), lambda t: "reboot" in t[0] and "landscape" in t[1])
