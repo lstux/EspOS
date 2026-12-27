@@ -78,6 +78,14 @@ void eos_ui_settings(void);
 /** The choice of the colours */
 void eos_ui_theme(void);
 
+/**
+ * Asks for a touch on each corner, to calibrate a resistive touch screen. Returns at once.
+ * Does nothing on another touch screen.
+ */
+void eos_ui_calibrate(void);
+/** Adds the "calibrate" command, and calibrates now if it was never done or the middle button is held down */
+esp_err_t eos_ui_calibrate_start(void);
+
 /** Loads the saved colours. Call before creating objects. */
 void eos_ui_theme_start(void);
 /** Gives the bars the colours of the theme */

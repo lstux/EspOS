@@ -6,7 +6,7 @@ A reusable base for ESP32 and ESP32-S3: a Unix-like shell over USB and on the sc
 
 ![The interface in the emulator](docs/ecran.png)
 
-**What has been tested.** The shell, files, SD card, web page, apps, interface and keyboard layout are tested in Espressif's ESP32 emulator (`tests/test_qemu.py`). The emulator has no radio: WiFi is replaced by a simulated network, and the M5Stack firmware stops there when WiFi starts. Its screen, buttons and faces don't exist in it either. On real hardware, an M5Stack Core (4 MB) and an Open Nextion ONX2432G028 have been tried, with WiFi, the web page, the SD card, apps and the face keyboard. Bluetooth has been seen to receive on the ONX, but pairing with a real device has not been tried. The ONX3248G035, the 16 MB M5Stack and the generic ESP32-S3 are only compiled.
+**What has been tested.** The shell, files, SD card, web page, apps, interface and keyboard layout are tested in Espressif's ESP32 emulator (`tests/test_qemu.py`). The emulator has no radio: WiFi is replaced by a simulated network, and the M5Stack firmware stops there when WiFi starts. Its screen, buttons and faces don't exist in it either. On real hardware, an M5Stack Core (4 MB) and an Open Nextion ONX2432G028 have been tried, with WiFi, the web page, the SD card, apps and the face keyboard. Bluetooth has been seen to receive on the ONX, but pairing with a real device has not been tried. The ONX3248G035, the LilyGO T-HMI, the 16 MB M5Stack and the generic ESP32-S3 are only compiled.
 
 ## Install from the browser
 
@@ -130,11 +130,15 @@ Alt + letter types the accents: a à, z â, e é, r è, t ê, u ù, i î, o ô, 
 
 **Calculator.** It cannot be told from a keyboard. `keys face calculator` turns on its special keys: AC goes back and +/- types "-". A long press on = sends Enter. `keys face auto` goes back to detection.
 
+## LilyGO T-HMI
+
+Its touch screen is resistive. At the first start, touch the centre of the four crosses, with the stylus. To do it again: `calibrate`, Settings, or hold OK while the board starts. `poweroff`, also in Settings, switches the board off on battery. On USB it sleeps until OK is pressed.
+
 ## Build
 
 With ESP-IDF 5.5 active (`. $IDF_PATH/export.sh`):
 
-    tools/build.sh os m5stack_core                       # or m5stack_core_4mb, esp32s3, onx3248g035, onx2432g028, qemu
+    tools/build.sh os m5stack_core                       # or m5stack_core_4mb, esp32s3, onx3248g035, onx2432g028, t_hmi, qemu
     tools/build.sh os m5stack_core -p PORT flash monitor
     tools/build.sh elf m5stack_core apps/hello           # module, run by the shell
     tools/build.sh standalone m5stack_core apps/hello    # full image

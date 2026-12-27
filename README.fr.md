@@ -6,7 +6,7 @@ Socle réutilisable pour ESP32 et ESP32-S3 : shell de type Unix sur USB et à l'
 
 ![L'interface dans l'émulateur](docs/ecran.png)
 
-**État des tests.** Shell, fichiers, SD, page web, apps, interface et disposition du clavier sont testés dans l'émulateur ESP32 d'Espressif (`tests/test_qemu.py`). L'émulateur n'a pas de radio : le WiFi y est remplacé par un réseau simulé, et le firmware de la M5Stack s'y arrête au démarrage du WiFi. L'écran, les boutons et les faces de la M5Stack n'y existent pas non plus. Le vrai WiFi et la M5Stack elle-même ne sont donc pas encore testés. Les versions ESP32-S3 et Open Nextion (ONX3248G035, ONX2432G028) sont seulement compilées ; leur interface tactile est testée avec `qemu_large`.
+**État des tests.** Shell, fichiers, SD, page web, apps, interface et disposition du clavier sont testés dans l'émulateur ESP32 d'Espressif (`tests/test_qemu.py`). L'émulateur n'a pas de radio : le WiFi y est remplacé par un réseau simulé, et le firmware de la M5Stack s'y arrête au démarrage du WiFi. L'écran, les boutons et les faces de la M5Stack n'y existent pas non plus. Le vrai WiFi et la M5Stack elle-même ne sont donc pas encore testés. Les versions ESP32-S3, Open Nextion (ONX3248G035, ONX2432G028) et LilyGO T-HMI sont seulement compilées ; leur interface tactile est testée avec `qemu_large`.
 
 ## Installer depuis le navigateur
 
@@ -130,11 +130,15 @@ Alt + lettre écrit les accents : a à, z â, e é, r è, t ê, u ù, i î, o ô
 
 **Calculatrice.** Elle ne se distingue pas d'un clavier. `keys face calculator` active ses touches spéciales : AC revient en arrière et +/- écrit « - ». Un appui long sur = envoie Entrée. `keys face auto` revient à la détection.
 
+## LilyGO T-HMI
+
+Son tactile est résistif. Au premier démarrage, toucher le centre des quatre croix, avec le stylet. Pour recommencer : `calibrate`, les Réglages, ou garder OK appuyé pendant le démarrage. `poweroff`, aussi dans les Réglages, éteint la carte sur batterie. Sur USB elle dort jusqu'à un appui sur OK.
+
 ## Compiler
 
 Avec ESP-IDF 5.5 activé (`. $IDF_PATH/export.sh`) :
 
-    tools/build.sh os m5stack_core                       # ou m5stack_core_4mb, esp32s3, onx3248g035, onx2432g028, qemu
+    tools/build.sh os m5stack_core                       # ou m5stack_core_4mb, esp32s3, onx3248g035, onx2432g028, t_hmi, qemu
     tools/build.sh os m5stack_core -p PORT flash monitor
     tools/build.sh elf m5stack_core apps/hello           # module, lancé par le shell
     tools/build.sh standalone m5stack_core apps/hello    # image complète

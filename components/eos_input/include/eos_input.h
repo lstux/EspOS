@@ -78,6 +78,18 @@ esp_err_t eos_input_start(void);
 void eos_buttons_navigate(bool navigate);
 /** Like eos_touch_read(), without the touches that an app gets or that started in one. */
 bool eos_touch_pointer(int *x, int *y);
+/** True on a resistive touch screen, whose readings have to be matched to the pixels */
+bool eos_touch_can_calibrate(void);
+/** True until eos_touch_calibrate() has been called once. It is saved. */
+bool eos_touch_needs_calibration(void);
+/** What the panel measures, before the calibration. @return false when nothing touches the screen */
+bool eos_touch_raw(int *x, int *y);
+/**
+ * Sets and saves the calibration.
+ * @param raw readings at the top left, top right, bottom left and bottom right, each @a margin pixels from both edges
+ * @return ESP_ERR_INVALID_RESPONSE when they don't make a rectangle
+ */
+esp_err_t eos_touch_calibrate(const int raw[4][2], int margin);
 /** Acts as if a finger went from one place to the other in that time. Blocks. */
 void eos_touch_simulate(int x1, int y1, int x2, int y2, int duration_ms);
 

@@ -470,5 +470,5 @@ esp_err_t eos_ui_start(void)
     eos_ui_home();
     lv_timer_create(every_second, 1000, NULL);
     eos_display_unlock();
-    return ESP_OK;
+    return eos_ui_calibrate_start();
 }
