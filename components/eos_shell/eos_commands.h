@@ -7,3 +7,6 @@ int cmd_gpio(int argc, char **argv);
 int cmd_hostname(int argc, char **argv);
 int cmd_ntp(int argc, char **argv);
 int cmd_timezone(int argc, char **argv);
+
+/* eos_commands_wget.c */
+int cmd_wget(int argc, char **argv);

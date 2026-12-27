@@ -58,6 +58,21 @@ static int stream_read(void *ctx, char *out, int size)
     }
 }
 
+static bool wants_stop(void)
+{
+    bool stop = false;
+    event_t event;
+    while (xQueueReceive(s_events, &event, 0) == pdTRUE) {
+        if (event.line) {
+            free(s_next_line);
+            s_next_line = event.line;
+        } else if (event.key == EOS_KEY_ESC || event.key == EOS_KEY_BACK) {
+            stop = true;
+        }
+    }
+    return stop;
+}
+
 /* ---- Line editor ---- */
 
 static void print(const char *text) { eos_term_write(text, strlen(text)); }
@@ -136,6 +151,7 @@ static void read_line(char *line)
 static void shell_task(void *arg)
 {
     static char line[LINE_SIZE];
+    eos_shell_on_stop(xTaskGetCurrentTaskHandle(), wants_stop);
     stdin = funopen(NULL, stream_read, NULL, NULL, NULL);
     stdout = funopen(NULL, NULL, stream_write, NULL, NULL);
     if (!stdin || !stdout) abort();

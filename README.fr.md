@@ -2,7 +2,7 @@
 
 *Cette documentation en français correspond à une compilation en français : `EOS_LANG=fr tools/build.sh os …` (voir [README.md](README.md), section « Languages »). Les versions publiées sur GitHub sont en anglais.*
 
-Socle réutilisable pour ESP32 et ESP32-S3 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.9.0.
+Socle réutilisable pour ESP32 et ESP32-S3 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.10.0.
 
 ![L'interface dans l'émulateur](docs/ecran.png)
 
@@ -67,6 +67,8 @@ Elle est aussi à l'adresse `http://espos.local/`, sauf si le nom a été chang�
 | `gpio 26 in`, `gpio 26 in up`, `gpio 26 in down` | entrée, sans tirage, ou tirée vers 3,3 V ou la masse |
 | `gpio 26 pwm 7.5 50` | PWM : rapport en %, puis fréquence en Hz (1000 par défaut) |
 | `gpio 26 off` | libère la broche ; un redémarrage les libère toutes |
+| `wget https://example.org/fichier.txt` | télécharge le fichier dans le dossier courant, en http ou https, certificat vérifié. Ctrl+C ou Échap arrête. Absent du firmware M5Stack 4 Mo |
+| `wget -O /data/bin/jeu.elf URL`, `wget -O - URL` | choisit le fichier, ou affiche le contenu |
 | `hostname salon` | change le nom : `http://salon.local/` |
 | `ntp SERVEUR`, `ntp off` | change le serveur de temps, ou arrête la synchronisation |
 | `timezone CET-1CEST,M3.5.0,M10.5.0/3` | change le fuseau horaire (celui de Paris par défaut) |
@@ -175,7 +177,7 @@ Voir `apps/hello/hello.c`. Le même source donne les deux formes :
 
 Entre `eos_gfx_begin` et `eos_gfx_end`, l'app a tout l'écran et toutes les touches. L'interface d'EspOS revient ensuite. Le dessin va directement à l'écran, sans copie en mémoire : pour éviter les clignotements, ne redessiner que ce qui change. Une app lancée d'un shell USB ou de la page web prend aussi l'écran.
 
-**Téléchargements et images JPEG.** `eos_http_get()` (`eos_http.h`) télécharge un fichier en HTTP ou en HTTPS, certificat vérifié, et peut appeler l'app pendant ce temps pour dessiner l'avancement. `eos_jpeg_decode()` (`eos_image.h`) transforme un JPEG « baseline » en pixels pour `eos_gfx_bitmap()`. Les téléchargements sont absents du firmware M5Stack 4 Mo, qui n'a pas la place, et le décodage JPEG n'existe que sur ESP32 et ESP32-S3. Exemple : `tests/download/download.c`.
+**Téléchargements et images JPEG.** `eos_http_get()` et, directement dans un fichier, `eos_http_download()` (`eos_http.h`) téléchargent en HTTP ou en HTTPS, certificat vérifié, et peuvent appeler l'app pendant ce temps pour dessiner l'avancement. `eos_jpeg_decode()` (`eos_image.h`) transforme un JPEG « baseline » en pixels pour `eos_gfx_bitmap()`. Les téléchargements sont absents du firmware M5Stack 4 Mo, qui n'a pas la place, et le décodage JPEG n'existe que sur ESP32 et ESP32-S3. Exemple : `tests/download/download.c`.
 
 Un module n'a accès qu'aux fonctions listées dans `eos_app_symbols.c` (et à une partie de la libc). S'il en manque une, le shell affiche son nom.
 
