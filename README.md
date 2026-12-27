@@ -6,7 +6,7 @@ A reusable base for ESP32 and ESP32-S3: a Unix-like shell over USB and on the sc
 
 ![The interface in the emulator](docs/ecran.png)
 
-**What has been tested.** The shell, files, SD card, web page, apps, interface and keyboard layout are tested in Espressif's ESP32 emulator (`tests/test_qemu.py`). The emulator has no radio: WiFi is replaced by a simulated network, and the M5Stack firmware stops there when WiFi starts. Its screen, buttons and faces don't exist in it either. On real hardware, an M5Stack Core (4 MB) and an Open Nextion ONX2432G028 have been tried, with WiFi, the web page, the SD card, apps and the face keyboard. Bluetooth has been seen to receive on the ONX, but pairing with a real device has not been tried. The ONX3248G035, the LilyGO T-HMI, the 16 MB M5Stack and the generic ESP32-S3 are only compiled.
+**What has been tested.** The shell, files, SD card, web page, apps, interface and keyboard layout are tested in Espressif's ESP32 emulator (`tests/test_qemu.py`). The emulator has no radio: WiFi is replaced by a simulated network, and the M5Stack firmware stops there when WiFi starts. Its screen, buttons and faces don't exist in it either. On real hardware, an M5Stack Core (4 MB) and an Open Nextion ONX2432G028 have been tried, with WiFi, the web page, the SD card, apps and the face keyboard. Bluetooth has been seen to receive on the ONX, but pairing with a real device has not been tried. The LilyGO T-HMI has been started, with its screen and its battery. The ONX3248G035, the 16 MB M5Stack and the generic ESP32-S3 are only compiled.
 
 ## Install from the browser
 
@@ -98,7 +98,7 @@ Without a keyboard, OK on a text field opens an AZERTY keyboard on the screen. `
 
 ![The touch interface at 480x320](docs/tactile.png)
 
-**Battery.** The percentage is estimated from the voltage on the Open Nextion boards. On the M5Stack it moves in steps of 25 %, and appears only if the charging chip answers (not all series do).
+**Battery.** The percentage is estimated from the voltage on the Open Nextion boards and the T-HMI. On USB power, the T-HMI can't measure its battery: a USB symbol replaces the level. On the M5Stack it moves in steps of 25 %, and appears only if the charging chip answers (not all series do).
 
 **Bluetooth.** EspOS connects to Bluetooth LE keyboards, mice and gamepads (not to classic Bluetooth devices). Settings, "Bluetooth", or `bt scan` then `bt connect 1`, with the device in pairing mode. Some keyboards ask to type the code that is shown. The device then reconnects by itself; four can be saved, and three connected at the same time.
 

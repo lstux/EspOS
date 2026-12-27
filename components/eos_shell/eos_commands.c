@@ -73,7 +73,12 @@ static int cmd_info(int argc, char **argv)
     printf("RAM       %u KB free, %u KB at the lowest\n", KB(i.ram_free), KB(i.ram_min_free));
     printf("App code  %u KB free, largest block %u KB\n", KB(i.exec_free), KB(i.exec_largest));
     eos_battery_t battery;
-    if (eos_battery(&battery)) printf("Battery   %d%%%s\n", battery.percent, battery.charging ? ", charging" : "");
+    if (eos_battery(&battery)) {
+        if (battery.percent < 0) printf("Battery   on USB power, level unknown");
+        else printf("Battery   %d%%%s", battery.percent, battery.charging ? ", charging" : "");
+        if (battery.mv) printf(", %d mV", battery.mv);
+        printf("\n");
+    }
     printf("MAC       %02x:%02x:%02x:%02x:%02x:%02x\n", i.mac[0], i.mac[1], i.mac[2], i.mac[3], i.mac[4], i.mac[5]);
     printf("Uptime    %u s\n", (unsigned)i.uptime_s);
     return 0;

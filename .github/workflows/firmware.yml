@@ -72,6 +72,8 @@ jobs:
               tests/test_hid.c components/eos_bt/eos_hid.c -o /tmp/test_hid && /tmp/test_hid
           cc -Wall -Wextra -fsanitize=address,undefined -I components/eos_input \
               tests/test_touch.c components/eos_input/eos_touch_calibration.c -o /tmp/test_touch && /tmp/test_touch
+          cc -Wall -Wextra -fsanitize=address,undefined -I components/eos_core \
+              tests/test_battery.c components/eos_core/eos_battery_curve.c -o /tmp/test_battery && /tmp/test_battery
           SLOW=2 python tests/test_qemu.py
 
   emulator_s3:

@@ -40,8 +40,10 @@ typedef struct {
 } eos_info_t;
 
 typedef struct {
-    int percent;                /* 0 to 100. Estimated from the voltage, or in steps of 25 on an M5Stack. */
-    bool charging;
+    /** 0 to 100. Estimated from the voltage, or in steps of 25 on an M5Stack. -1 while USB power hides the battery's own voltage. */
+    int percent;
+    bool charging;              /* false when the board can't tell */
+    int mv;                     /* what was measured, 0 when it isn't a voltage */
 } eos_battery_t;
 
 /** Measures the battery. Takes up to 20 ms. @return false when the board has none, or can't measure it */

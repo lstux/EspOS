@@ -1,16 +1,20 @@
 #include "eos.h"
+#include "eos_battery_curve.h"
 #include "eos_board.h"
 
 #include "driver/i2c_master.h"
 #include "esp_adc/adc_cali_scheme.h"
 #include "esp_adc/adc_oneshot.h"
+#include "sdkconfig.h"
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+#include "driver/usb_serial_jtag.h"
+#endif
 
 /* ---- Voltage, behind a divider ---- */
 
 #define SAMPLES 16
 #define MISSING_MV 2500         /* below, nothing is connected */
-#define EMPTY_MV 3300
-#define FULL_MV 4200
+#define EXTERNAL_MV 4300        /* above, it is not a lithium cell that is measured */
 
 #if ADC_CALI_SCHEME_CURVE_FITTING_SUPPORTED && !CONFIG_EOS_BOARD_QEMU     /* the emulator of the ESP32-S3 waits for ever on the converter */
 static bool start_adc(adc_oneshot_unit_handle_t *unit, adc_cali_handle_t *calibration, adc_channel_t *channel)
@@ -27,6 +31,15 @@ static bool start_adc(adc_oneshot_unit_handle_t *unit, adc_cali_handle_t *calibr
         && adc_cali_create_scheme_curve_fitting(&calibration_config, calibration) == ESP_OK;
 }
 
+/* A computer is seen through the USB port of the chip. A charger is only seen if it raises the voltage. */
+static bool on_usb_power(int mv)
+{
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+    if (usb_serial_jtag_is_connected()) return true;
+#endif
+    return mv > EXTERNAL_MV;
+}
+
 static bool read_adc(eos_battery_t *out)
 {
     static enum { NEW, READY, FAILED } state;
@@ -34,6 +47,7 @@ static bool read_adc(eos_battery_t *out)
     static adc_cali_handle_t calibration;
     static adc_channel_t channel;
     static int average;
+    static bool was_external;
     if (state == NEW) state = start_adc(&unit, &calibration, &channel) ? READY : FAILED;
     if (state == FAILED) return false;
 
@@ -45,10 +59,14 @@ static bool read_adc(eos_battery_t *out)
     }
     const eos_board_t *board = eos_board();
     const int mv = sum / SAMPLES * (board->battery.upper + board->battery.lower) / board->battery.lower;
+    /* A board with a charging signal keeps its estimate while it charges */
+    const bool external = !board->expander.present && on_usb_power(mv);
+    if (external != was_external) average = 0;      /* the two voltages have nothing in common */
+    was_external = external;
     average = average ? (average * 7 + mv) / 8 : mv;
     if (average < MISSING_MV) return false;
-    const int percent = (average - EMPTY_MV) * 100 / (FULL_MV - EMPTY_MV);
-    out->percent = percent < 0 ? 0 : percent > 100 ? 100 : percent;
+    out->mv = average;
+    out->percent = external ? -1 : eos_battery_percent(average);
     bool high = true;
     out->charging = board->expander.present && eos_board_expander_get(board->expander.charging, &high) == ESP_OK && !high;
     return true;
@@ -88,6 +106,7 @@ static bool read_ip5306(eos_battery_t *out)
         default: out->percent = 0; break;
     }
     out->charging = state & 0x08;
+    out->mv = 0;
     return true;
 }
 

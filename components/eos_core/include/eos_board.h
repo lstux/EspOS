@@ -24,7 +24,6 @@ typedef struct {
         eos_display_kind_t kind;
         int width, height;
         int cs, dc, reset, backlight;
-        bool bgr;                   /* EOS_DISPLAY_ST7789: the panel has red and blue the other way round */
         bool parallel;              /* on 8 data lines instead of the SPI bus */
         int wr, data[8];            /* only then */
     } display;

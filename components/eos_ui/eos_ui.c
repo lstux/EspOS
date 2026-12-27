@@ -101,13 +101,13 @@ static void refresh_battery(void)
     eos_battery_t battery;
     const bool present = eos_battery(&battery);
     lv_obj_set_hidden(s_battery, !present);
-    lv_obj_set_hidden(s_battery_text, !present || eos_ui_layout()->level == EOS_UI_SMALL);
+    lv_obj_set_hidden(s_battery_text, !present || battery.percent < 0 || eos_ui_layout()->level == EOS_UI_SMALL);
     if (!present) return;
     char text[16];
-    set_text(s_battery, battery.charging ? LV_SYMBOL_CHARGE : levels[(battery.percent + 12) / 25]);
+    set_text(s_battery, battery.percent < 0 ? LV_SYMBOL_USB : battery.charging ? LV_SYMBOL_CHARGE : levels[(battery.percent + 12) / 25]);
     snprintf(text, sizeof(text), "%d %%", battery.percent);
     set_text(s_battery_text, text);
-    const bool low = battery.percent < 15 && !battery.charging;
+    const bool low = battery.percent >= 0 && battery.percent < 15 && !battery.charging;
     lv_obj_set_style_text_color(s_battery, low ? lv_palette_main(LV_PALETTE_RED) : EOS_COLOR_TEXT, 0);
 }
 
