@@ -25,7 +25,7 @@ typedef volatile struct {
 
 static void write_pixels(const lv_area_t *area, const uint8_t *pixels)
 {
-    const int stride = eos_board()->display.width * 2;
+    const int stride = eos_screen_width() * 2;
     const int length = lv_area_get_width(area) * 2;
     for (int y = area->y1; y <= area->y2; y++, pixels += length) {
         memcpy(FRAME_BUFFER + y * stride + area->x1 * 2, pixels, length);
@@ -43,7 +43,7 @@ static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
 
 esp_err_t eos_panel_qemu_init(lv_display_t *display)
 {
-    const uint32_t size = eos_board()->display.width << 16 | eos_board()->display.height;
+    const uint32_t size = eos_screen_width() << 16 | eos_screen_height();
     SCREEN->size = size;
     SCREEN->bits_per_pixel = 16;
     SCREEN->update_from = 0;

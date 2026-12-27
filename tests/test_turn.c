@@ -11,10 +11,10 @@
 static uint16_t s_frame[W * H + 2];
 
 /* A pixel of the image must come out where a finger on it is read back at the same place */
-static void check(bool portrait, bool flipped)
+static void check(bool quarter, bool flipped)
 {
-    const eos_turn_t turn = { W, H, portrait, flipped };
-    const int stride = portrait ? H : W, lines = portrait ? W : H;
+    const eos_turn_t turn = { W, H, quarter, flipped };
+    const int stride = quarter ? H : W, lines = quarter ? W : H;
     for (int x = 0; x < W; x++) for (int y = 0; y < H; y++) for (int w = 1; x + w <= W; w++) for (int h = 1; y + h <= H; h++) {
         uint16_t pixels[W * H];
         for (int i = 0; i < w * h; i++) pixels[i] = 1 + (y + i / w) * W + x + i % w;
@@ -45,6 +45,9 @@ int main(void)
     const eos_turn_t portrait = { W, H, true, false };
     int x, y;
     assert(eos_turn_from_panel(&portrait, H - 1, 0, &x, &y) && x == 0 && y == 0);
+    /* A portrait image on a landscape panel, turned the other way: its top is at the left of the panel, its left at the bottom */
+    const eos_turn_t landscape = { W, H, true, true };
+    assert(eos_turn_from_panel(&landscape, 0, W - 1, &x, &y) && x == 0 && y == 0);
     printf("turn: ok\n");
     return 0;
 }

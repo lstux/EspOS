@@ -2,6 +2,7 @@
 #include "eos.h"
 #include "eos_turn.h"
 #include "sdkconfig.h"
+#include <string.h>
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
 #include "driver/rtc_io.h"
@@ -126,6 +127,31 @@ static const eos_board_t s_board = {
 
 const eos_board_t *eos_board(void) { return &s_board; }
 
+/* ---- Orientation ---- */
+
+#define ORIENTATION_KEY "orientation"
+
+static bool s_portrait;
+
+bool eos_screen_can_turn(void) { return s_board.display.kind != EOS_DISPLAY_NONE && s_board.touch != EOS_TOUCH_NONE; }
+bool eos_screen_portrait(void) { return s_portrait; }
+int eos_screen_width(void) { return s_portrait ? s_board.display.height : s_board.display.width; }
+int eos_screen_height(void) { return s_portrait ? s_board.display.width : s_board.display.height; }
+
+esp_err_t eos_screen_save_portrait(bool portrait)
+{
+    if (!eos_screen_can_turn()) return ESP_ERR_NOT_SUPPORTED;
+    return eos_config_set(ORIENTATION_KEY, portrait ? "portrait" : "landscape");
+}
+
+void eos_screen_load(void)
+{
+    char text[12];
+    s_portrait = eos_screen_can_turn() && eos_config_get(ORIENTATION_KEY, text, sizeof(text)) == ESP_OK && strcmp(text, "portrait") == 0;
+}
+
+/* ---- Power ---- */
+
 static void hold(int pin, bool high)
 {
     if (pin < 0) return;
@@ -247,21 +273,26 @@ esp_err_t eos_board_expander_get(int output, bool *high)
 #define KEY_FLIPPED "flipped"
 static eos_turn_t s_turn;
 
+/* In portrait on a landscape panel, the quarter turn goes the other way: that is the same as upside down */
+static bool turned_over(bool flipped) { return flipped != (s_portrait && !s_board.display.portrait); }
+
 const eos_turn_t *eos_turn_board(void)
 {
     if (!s_turn.width) {
         char text[4];
-        s_turn.portrait = s_board.display.portrait;
-        s_turn.flipped = eos_config_get(KEY_FLIPPED, text, sizeof(text)) == ESP_OK && text[0] == '1';
-        s_turn.height = s_board.display.height;
-        s_turn.width = s_board.display.width;
+        s_turn.quarter = s_board.display.portrait != s_portrait;
+        s_turn.flipped = turned_over(eos_config_get(KEY_FLIPPED, text, sizeof(text)) == ESP_OK && text[0] == '1');
+        s_turn.height = eos_screen_height();
+        s_turn.width = eos_screen_width();
     }
     return &s_turn;
 }
 
+bool eos_turn_flipped(void) { return turned_over(eos_turn_board()->flipped); }
+
 esp_err_t eos_turn_set_flipped(bool flipped)
 {
     eos_turn_board();
-    s_turn.flipped = flipped;
+    s_turn.flipped = turned_over(flipped);
     return eos_config_set(KEY_FLIPPED, flipped ? "1" : "0");
 }

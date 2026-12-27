@@ -5,12 +5,12 @@
 #include "esp_err.h"
 
 /**
- * How the landscape image sits on a panel that has its own frame of pixels in memory, and that cannot turn it itself.
+ * How the image sits on a panel that has its own frame of pixels in memory, and that cannot turn it itself.
  * The display uses it to write pixels, and the touch screen to read positions, so that both always agree.
  */
 typedef struct {
     int width, height;          /* of the image */
-    bool portrait;              /* the panel's lines are the image's columns */
+    bool quarter;               /* the panel's lines are the image's columns */
     bool flipped;               /* upside down, for a board mounted the other way round */
 } eos_turn_t;
 
@@ -23,6 +23,8 @@ bool eos_turn_from_panel(const eos_turn_t *turn, int panel_x, int panel_y, int *
 void eos_turn_copy(const eos_turn_t *turn, uint16_t *frame, int x, int y, int width, int height, const uint16_t *pixels,
                    size_t *first, size_t *count);
 
-/** The board's. The flip is a saved setting. */
+/** The board's, for the orientation it started with */
 const eos_turn_t *eos_turn_board(void);
+/** Upside down, as the user chose. Saved. */
+bool eos_turn_flipped(void);
 esp_err_t eos_turn_set_flipped(bool flipped);

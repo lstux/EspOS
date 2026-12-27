@@ -25,7 +25,7 @@ typedef struct {
     int sd_ldo;
     struct {
         eos_display_kind_t kind;
-        int width, height;
+        int width, height;          /* in landscape. What draws uses eos_screen_width() and eos_screen_height(). */
         int cs, dc, reset, backlight;
         bool parallel;              /* on 8 data lines instead of the SPI bus */
         int wr, data[8];            /* only then */
@@ -54,6 +54,20 @@ typedef struct {
 } eos_board_t;
 
 const eos_board_t *eos_board(void);
+
+/* ---- Orientation of the display: landscape, or portrait if the user chose it ---- */
+
+/** True on a touch screen. The buttons of the other boards are below the landscape image. */
+bool eos_screen_can_turn(void);
+/** True when the display is in portrait: a quarter turn, with the left side of the landscape image at the top */
+bool eos_screen_portrait(void);
+int eos_screen_width(void);
+int eos_screen_height(void);
+/** Saves the orientation for the next start. @return ESP_ERR_NOT_SUPPORTED on a display that stays in landscape */
+esp_err_t eos_screen_save_portrait(bool portrait);
+/** Reads the saved orientation. Called once by eos_init(), as nothing can turn while the board runs. */
+void eos_screen_load(void);
+
 /** Starts the SPI bus on first use. Keeps the chip selects of the SD card and the display inactive until their drivers take over. */
 esp_err_t eos_board_spi_start(void);
 /** Starts the I2C bus on first use. */

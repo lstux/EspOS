@@ -15,7 +15,7 @@
 #include "freertos/task.h"
 #include "lvgl.h"
 
-/* One part of the screen is drawn at a time, to save RAM. eos_board_spi_start() and eos_panel_lcd.c allow transfers of this size. */
+/* One part of the screen is drawn at a time, to save RAM: this many lines in landscape, and more of the shorter ones in portrait. eos_board_spi_start() and eos_panel_lcd.c allow transfers of this size. */
 #define BUFFER_LINES 24
 #define TASK_STACK 7168
 #define TASK_PRIORITY 4
@@ -110,7 +110,7 @@ esp_err_t eos_display_set_panel(int panel)
 
 static bool is_dsi(void) { return eos_board()->display.kind == EOS_DISPLAY_JD9165 || eos_board()->display.kind == EOS_DISPLAY_ST7701; }
 
-bool eos_display_flipped(void) { return is_dsi() && eos_turn_board()->flipped; }
+bool eos_display_flipped(void) { return is_dsi() && eos_turn_flipped(); }
 
 esp_err_t eos_display_set_flipped(bool flipped)
 {
@@ -137,7 +137,7 @@ esp_err_t eos_display_start(void)
 
     lv_init();
     lv_tick_set_cb(tick_ms);
-    lv_display_t *display = lv_display_create(board->display.width, board->display.height);
+    lv_display_t *display = lv_display_create(eos_screen_width(), eos_screen_height());
     if (!display) return ESP_ERR_NO_MEM;
     esp_err_t err = is_dsi() ? eos_panel_dsi_init(display)
                   : board->display.kind == EOS_DISPLAY_QEMU ? eos_panel_qemu_init(display) : eos_panel_lcd_init(display);

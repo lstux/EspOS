@@ -3,6 +3,7 @@
 #include "eos.h"
 #include "eos_board.h"
 #include "eos_display.h"
+#include "eos_gfx.h"
 #include "eos_net.h"
 #include "eos_term.h"
 #include "eos_wifi.h"
@@ -10,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -214,6 +216,9 @@ void eos_ui_wifi(void) { eos_ui_show(&s_wifi_screen); }
 
 /* ---- About the board ---- */
 
+#define ROW_PADDING 14
+#define ROW_VALUE_X 105
+
 static void add_row(lv_obj_t *list, const char *name, const char *format, ...)
 {
     char value[96];
@@ -230,11 +235,12 @@ static void add_row(lv_obj_t *list, const char *name, const char *format, ...)
     lv_obj_set_style_text_color(left, EOS_COLOR_MUTED, 0);
     lv_obj_t *right = lv_label_create(row);
     lv_label_set_text(right, value);
-    if (eos_ui_layout()->level == EOS_UI_SMALL) {
+    /* Under its name when there is no room for it on the right */
+    if (eos_ui_layout()->level == EOS_UI_SMALL || ROW_VALUE_X + eos_gfx_text_width(value, EOS_FONT_TEXT) > eos_ui_width() - 2 * ROW_PADDING) {
         lv_obj_set_flex_flow(row, LV_FLEX_FLOW_COLUMN);
         lv_obj_set_width(right, lv_pct(100));
     } else {
-        lv_obj_set_x(right, 105);
+        lv_obj_set_x(right, ROW_VALUE_X);
     }
 }
 
@@ -242,7 +248,7 @@ static void build_info(lv_obj_t *content)
 {
     static const char *const faces[] = TXT_FACE_NAMES;
     lv_obj_set_flex_flow(content, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_hor(content, 14, 0);
+    lv_obj_set_style_pad_hor(content, ROW_PADDING, 0);
     eos_info_t info;
     eos_info(&info);
     eos_wifi_status_t wifi;
@@ -317,6 +323,39 @@ static void open_bluetooth(lv_event_t *event) { eos_ui_bluetooth(); }
 
 static void open_theme(lv_event_t *event) { eos_ui_theme(); }
 
+static void turn_screen(lv_event_t *event)
+{
+    const bool portrait = lv_event_get_user_data(event) != NULL;
+    if (portrait == eos_screen_portrait()) eos_ui_settings();
+    else if (eos_screen_save_portrait(portrait) == ESP_OK) esp_restart();
+}
+
+static void resume_editor(lv_event_t *event) { eos_ui_edit(eos_ui_edit_unsaved()); }
+
+static void build_orientation(lv_obj_t *content)
+{
+    lv_obj_t *list = eos_ui_list(content);
+    const char *unsaved = eos_ui_edit_unsaved();
+    if (unsaved) {
+        lv_label_set_text_fmt(eos_ui_text(list, ""), TXT_ORIENTATION_UNSAVED, unsaved);
+        eos_ui_button(list, LV_SYMBOL_EDIT, TXT_KEEP_EDITING, NULL, resume_editor, NULL);
+        return;
+    }
+    eos_ui_text(list, TXT_ORIENTATION_HINT);
+    const bool portrait = eos_screen_portrait();
+    lv_obj_t *buttons[] = {
+        eos_ui_button(list, portrait ? "" : LV_SYMBOL_OK, TXT_LANDSCAPE, NULL, turn_screen, NULL),
+        eos_ui_button(list, portrait ? LV_SYMBOL_OK : "", TXT_PORTRAIT, NULL, turn_screen, (void *)1),
+    };
+    lv_group_focus_obj(buttons[portrait]);
+}
+
+static void open_orientation(lv_event_t *event)
+{
+    static const eos_screen_t screen = { .title = TXT_ORIENTATION, .build = build_orientation, .back = eos_ui_settings };
+    eos_ui_show(&screen);
+}
+
 static void calibrate(lv_event_t *event) { eos_ui_calibrate(); }
 
 static void power_off(lv_event_t *event)
@@ -336,6 +375,9 @@ static void build_settings(lv_obj_t *content)
     eos_ui_button(list, LV_SYMBOL_EYE_OPEN, TXT_BRIGHTNESS, text, change_brightness, NULL);
     eos_ui_theme_summary(text, sizeof(text));
     eos_ui_button(list, LV_SYMBOL_TINT, TXT_COLOURS, text, open_theme, NULL);
+    if (eos_screen_can_turn()) {
+        eos_ui_button(list, LV_SYMBOL_LOOP, TXT_ORIENTATION, eos_screen_portrait() ? TXT_PORTRAIT : TXT_LANDSCAPE, open_orientation, NULL);
+    }
     eos_net_settings_t net;
     eos_net_get(&net);
     snprintf(text, sizeof(text), "%s.local", net.hostname);

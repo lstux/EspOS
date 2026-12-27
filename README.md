@@ -98,6 +98,10 @@ Without a keyboard, OK on a text field opens an AZERTY keyboard on the screen. `
 
 ![The touch interface at 480x320](docs/tactile.png)
 
+**Portrait.** On the touch screens, Settings, "Orientation" chooses landscape or portrait, and so does `screen portrait` followed by `reboot`. The board restarts to turn the screen; with an unsaved text in the editor, Settings asks to save it first. The calibration of a resistive screen holds in both. In portrait, the left side of the landscape image is at the top. Apps that use `eos_gfx_width()` and `eos_gfx_height()` follow. The M5Stack stays in landscape, because its buttons would be on the side.
+
+![In portrait, at 240x320](docs/portrait.png)
+
 **Battery.** The percentage is estimated from the voltage on the Open Nextion boards and the T-HMI. On USB power, the T-HMI can't measure its battery: a USB symbol replaces the level. On the M5Stack it moves in steps of 25 %, and appears only if the charging chip answers (not all series do).
 
 **Bluetooth.** EspOS connects to Bluetooth LE keyboards, mice and gamepads (not to classic Bluetooth devices). Settings, "Bluetooth", or `bt scan` then `bt connect 1`, with the device in pairing mode. Some keyboards ask to type the code that is shown. The device then reconnects by itself; four can be saved, and three connected at the same time.
@@ -117,7 +121,7 @@ The interface adapts to the size of the screen, with three levels (`eos_ui_layou
 | Level | Screen | Home |
 |---|---|---|
 | small | short side under 200 pixels, like 160x160 | the four system icons |
-| standard | like 320x240 | plus the time, the date and a row of apps |
+| standard | like 320x240 | plus the time, the date and a row of apps, or several in portrait |
 | large | from 480x320 | plus the state of the network and the memory, and more apps |
 
 ![The home screen at the three sizes](docs/tailles.png)
@@ -153,7 +157,7 @@ Two touch screens, 7 inch (1024x600) and 4.3 inch (800x480). The ESP32-P4 has no
 | Command | Use |
 |---|---|
 | `screen panel 1`, then `reboot` | JC1060P470C: the board was sold with two panels. EspOS expects the one with "V2" on the label at the back. If the image is white or full of noise, type this over USB for the other one. `screen panel 2` goes back |
-| `screen flip` | turns the image and the touch upside down |
+| `screen flip` | turns the image and the touch upside down. `screen portrait` also works on both boards |
 | `info` | the "WiFi chip" line gives the version of ESP-Hosted in the ESP32-C6, or "no answer" |
 
 The BOOT button goes back to the home screen. Sound, camera, Ethernet, RS485 and the battery level are not used yet.

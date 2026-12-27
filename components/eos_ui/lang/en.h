@@ -122,6 +122,21 @@
 #ifndef TXT_COLOUR_SUMMARY_DARK
 #define TXT_COLOUR_SUMMARY_DARK "%s, dark background"
 #endif
+#ifndef TXT_ORIENTATION
+#define TXT_ORIENTATION "Orientation"
+#endif
+#ifndef TXT_LANDSCAPE
+#define TXT_LANDSCAPE "Landscape"
+#endif
+#ifndef TXT_PORTRAIT
+#define TXT_PORTRAIT "Portrait"
+#endif
+#ifndef TXT_ORIENTATION_HINT
+#define TXT_ORIENTATION_HINT "The board restarts to turn the screen."
+#endif
+#ifndef TXT_ORIENTATION_UNSAVED
+#define TXT_ORIENTATION_UNSAVED "The board restarts to turn the screen. Save or discard the changes to this file first:\n%s"
+#endif
 #ifndef TXT_CALIBRATE
 #define TXT_CALIBRATE "Calibrate the touch screen"
 #endif
@@ -188,7 +203,7 @@
 #define TXT_NO_TERMINAL_MEMORY "Not enough memory for the terminal.\n"
 #endif
 #ifndef TXT_TERMINAL_GREETING
-#define TXT_TERMINAL_GREETING "EspOS %s. Type help for the commands.\n"
+#define TXT_TERMINAL_GREETING "EspOS %s. Type help for commands.\n"
 #endif
 
 /* Bluetooth */

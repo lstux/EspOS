@@ -98,6 +98,10 @@ Sans clavier, OK sur un champ de texte ouvre un clavier AZERTY à l'écran. `scr
 
 ![L'interface tactile en 480x320](docs/tactile.png)
 
+**Portrait.** Sur les écrans tactiles, Réglages, « Orientation » choisit paysage ou portrait, tout comme `screen portrait` suivi de `reboot`. La carte redémarre pour tourner l'écran ; si un texte de l'éditeur n'est pas enregistré, les Réglages demandent de l'enregistrer d'abord. La calibration d'un écran résistif reste valable dans les deux sens. En portrait, le côté gauche de l'image en paysage se retrouve en haut. Les apps qui utilisent `eos_gfx_width()` et `eos_gfx_height()` suivent. La M5Stack reste en paysage, car ses boutons se retrouveraient sur le côté.
+
+![En portrait, en 240x320](docs/portrait.png)
+
 **Batterie.** Le pourcentage est estimé d'après la tension sur les Open Nextion et la T-HMI. Sur USB, la T-HMI ne peut pas mesurer sa batterie : un symbole USB remplace le niveau. Sur la M5Stack il avance par pas de 25 %, et n'apparaît que si la puce de charge répond (ce n'est pas le cas de toutes les séries).
 
 **Bluetooth.** EspOS se connecte aux claviers, souris et manettes Bluetooth LE (pas aux appareils en Bluetooth classique). Réglages, « Bluetooth », ou `bt scan` puis `bt connect 1`, avec l'appareil en mode appairage. Certains claviers demandent de taper le code affiché. L'appareil se reconnecte ensuite seul ; quatre peuvent être enregistrés, et trois connectés en même temps.
@@ -153,7 +157,7 @@ Deux écrans tactiles, 7 pouces (1024x600) et 4,3 pouces (800x480). L'ESP32-P4 n
 | Commande | Usage |
 |---|---|
 | `screen panel 1`, puis `reboot` | JC1060P470C : la carte a été vendue avec deux dalles. EspOS attend celle marquée « V2 » sur l'étiquette au dos. Si l'image est blanche ou pleine de parasites, taper ceci sur USB pour l'autre. `screen panel 2` revient en arrière |
-| `screen flip` | retourne l'image et le tactile |
+| `screen flip` | retourne l'image et le tactile. `screen portrait` marche aussi sur les deux cartes |
 | `info` | la ligne « WiFi chip » donne la version d'ESP-Hosted dans l'ESP32-C6, ou « no answer » |
 
 Le bouton BOOT ramène à l'accueil. Le son, la caméra, l'Ethernet, le RS485 et le niveau de batterie ne sont pas encore utilisés.
