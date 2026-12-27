@@ -486,6 +486,8 @@ def test_navigation(b):
     keys('"echo typed > /data/n.txt"', "enter")
     check("terminal after two apps", b.run("cat /data/n.txt"), "typed")
     keys("start", "next", "next", "next", "ok")         # Home > Settings
+    if b.screen().width >= 480:
+        keys("next")                                    # orientation: only with a touch screen
     keys("next", "next", "next", "next", "ok")          # name of the board
     keys("backspace " * 20, "salon", "enter")
     check("name set from the screen", b.run("hostname"), has("salon"))
