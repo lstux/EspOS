@@ -13,8 +13,9 @@ dl { display: grid; grid-template-columns: 9rem 1fr; margin: 0; }
 dt, dd { margin: 0; padding: .3rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 dt { opacity: .7; }
 label { display: block; margin: .8rem 0 .2rem; }
-input, select, button { font: inherit; padding: .5rem .7rem; border-radius: 6px; border: 1px solid var(--line); box-sizing: border-box; }
-input, select { width: 100%; }
+input, select, button, textarea { font: inherit; padding: .5rem .7rem; border-radius: 6px; border: 1px solid var(--line); box-sizing: border-box; }
+input, select, textarea { width: 100%; }
+textarea { display: block; height: 50vh; margin: .5rem 0; font: 14px/1.4 ui-monospace, monospace; tab-size: 4; resize: vertical; }
 input[type=range] { padding: 0; }
 button { cursor: pointer; }
 button.main { background: var(--accent); color: #fff; border: 0; margin-top: 1rem; }
@@ -56,10 +57,20 @@ pre { background: #8882; border-radius: 6px; padding: .6rem; margin: .5rem 0; ma
 <div class="bar" id="fileActions" hidden>
   <button id="upload">Upload files</button>
   <button id="mkdir">New folder</button>
+  <button id="newText">New text file</button>
   <input id="picker" type="file" multiple hidden>
 </div>
 <progress id="progress" max="1" value="0" hidden></progress>
 <p id="filesMessage" role="status"></p>
+<div id="editor" hidden>
+  <label for="text" id="editorName"></label>
+  <textarea id="text" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+  <div class="bar">
+    <button id="saveText">Save</button>
+    <button id="closeText">Close</button>
+    <span id="editorMessage" role="status"></span>
+  </div>
+</div>
 <h2>Apps</h2>
 <ul id="apps"></ul>
 <div id="run" hidden>
@@ -220,6 +231,7 @@ function row(entry) {
   if (!entry.dir) {
     li.append(make('span', entry.size < 1024 ? entry.size + ' ' + t('B') : size(entry.size), { className: 'soft' }));
     li.append(make('a', t('Download'), { href: '/api/file?path=' + encodeURIComponent(path), download: entry.name }));
+    if (entry.size <= EDIT_MAX) li.append(make('button', t('Edit'), { onclick: () => edit(path) }));
   }
   if (here === '/') return li;
   li.append(make('button', t('Rename'), { onclick: async () => {
@@ -279,6 +291,94 @@ $('picker').onchange = async () => {
   await open(here);
   showApps();
 };
+
+/* ---- Text editor ---- */
+const EDIT_MAX = 256 * 1024;
+let edited = null;      // { path, saved: what the file holds, or null for a new one, shown: the same in the text area, crlf }
+const sayEditor = text => { $('editorMessage').textContent = text; };
+const changed = () => edited && $('text').value !== edited.shown;
+const mayClose = () => !changed() || confirm(t('Discard the changes to {path}?', { path: edited.path }));
+
+/* The text of a file, or null when it holds something else. Throws like api(). */
+async function readText(path) {
+  const response = await fetch('/api/file?path=' + encodeURIComponent(path));
+  if (!response.ok) {
+    const error = new Error(response.status);
+    try { error.code = (await response.json()).error; } catch { /* no details */ }
+    throw error;
+  }
+  const bytes = await response.arrayBuffer();
+  try {
+    const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+    return text.includes('\0') ? null : text;
+  } catch { return null; }
+}
+function showEditor(path, saved) {
+  // A text area only has \n
+  edited = { path, saved, crlf: /^[^\n]*\r\n/.test(saved ?? '') };
+  $('text').value = saved ?? '';
+  edited.shown = $('text').value;
+  $('editorName').textContent = path;
+  $('editor').hidden = false;
+  sayEditor('');
+  $('text').focus();
+  $('text').setSelectionRange(0, 0);
+  $('editor').scrollIntoView({ block: 'nearest' });
+}
+async function edit(path) {
+  if (!mayClose()) return;
+  sayFiles('');
+  try {
+    const text = await readText(path);
+    if (text === null) sayFiles(t('{path} is not a text file (UTF-8).', { path }));
+    else showEditor(path, text);
+  } catch (e) { sayFiles(t('Cannot open {path}: {why}.', { path, why: why(e) })); }
+}
+$('newText').onclick = () => {
+  const name = prompt(t('File name'), 'notes.txt');
+  if (!name) return;
+  if (listing.some(e => e.name.toLowerCase() === name.toLowerCase())) sayFiles(t('{name}: {why}.', { name, why: t(problems.exists) }));
+  else if (name.includes('/')) sayFiles(t('{name}: {why}.', { name, why: t(problems.name) }));
+  else if (mayClose()) showEditor(join(name), null);
+};
+async function saveText() {
+  if (!edited || $('saveText').disabled) return;
+  const file = edited, shown = $('text').value;
+  const text = file.crlf ? shown.replace(/\n/g, '\r\n') : shown;
+  $('saveText').disabled = true;
+  sayEditor(t('Working…'));
+  try {
+    // Someone may have changed it since, from the shell or the screen of the board
+    let current = null;
+    try { current = { text: await readText(file.path) }; } catch (e) { if (e.code !== 'missing') throw e; }
+    if (current && (file.saved === null || current.text !== file.saved) && !confirm(t('{path} has changed on the board in the meantime. Replace it?', { path: file.path }))) {
+      sayEditor(t('Not saved.'));
+    } else {
+      await send(new Blob([text]), file.path, !!current);
+      file.saved = text;
+      file.shown = shown;
+      sayEditor(t('Saved.'));
+      await open(here);
+      showApps();
+    }
+  } catch (e) { sayEditor(t('Not saved.') + ' ' + t('{name}: {why}.', { name: file.path, why: why(e) })); }
+  $('saveText').disabled = false;
+}
+$('saveText').onclick = saveText;
+$('closeText').onclick = () => {
+  if (!mayClose()) return;
+  $('editor').hidden = true;
+  $('text').value = '';
+  edited = null;
+};
+$('text').oninput = () => sayEditor(changed() ? t('Not saved yet.') : '');
+$('text').onkeydown = event => {
+  if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 's') {
+    event.preventDefault();
+    saveText();
+  }
+};
+window.addEventListener('beforeunload', event => { if (changed()) event.preventDefault(); });
 
 /* ---- Apps ---- */
 let running = false;

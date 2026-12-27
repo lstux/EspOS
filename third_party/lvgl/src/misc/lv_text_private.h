@@ -248,7 +248,7 @@ static inline bool lv_text_is_a_word(uint32_t letter)
  */
 static inline bool lv_text_is_marker(uint32_t letter)
 {
-    if(letter < 0x20) return true;
+    if(letter < 0x20) return letter != '\t';     /*EspOS: a tab is as wide as two spaces, instead of nothing*/
 
     /*U+061C ARABIC LETTER MARK, see https://www.compart.com/en/unicode/block/U+0600*/
     if(letter == 0x061C) return true;
