@@ -73,6 +73,7 @@ static esp_err_t mount_sdmmc(const esp_vfs_fat_mount_config_t *config)
     sdmmc_host_t host = SDMMC_HOST_DEFAULT();
     sdmmc_slot_config_t slot = SDMMC_SLOT_CONFIG_DEFAULT();
     const eos_board_t *board = eos_board();
+    (void)board;                            /* the pins are fixed on some chips */
 #if SOC_SDMMC_IO_POWER_EXTERNAL
     if (board->sd_ldo) {
         static sd_pwr_ctrl_handle_t power;
