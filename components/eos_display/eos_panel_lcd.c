@@ -211,10 +211,6 @@ esp_err_t eos_panel_lcd_init(lv_display_t *display)
         ESP_RETURN_ON_ERROR(esp_lcd_panel_io_tx_param(s_io, steps[i].command, steps[i].size ? steps[i].data : NULL, steps[i].size), TAG, "setup");
         if (steps[i].delay_ms) vTaskDelay(pdMS_TO_TICKS(steps[i].delay_ms));
     }
-    if (board->display.bgr) {
-        const uint8_t madctl = LCD_CMD_MV_BIT | LCD_CMD_MX_BIT | LCD_CMD_BGR_BIT;
-        ESP_RETURN_ON_ERROR(esp_lcd_panel_io_tx_param(s_io, LCD_CMD_MADCTL, &madctl, 1), TAG, "setup");
-    }
     ESP_RETURN_ON_ERROR(esp_lcd_panel_io_tx_param(s_io, inverted ? LCD_CMD_INVON : LCD_CMD_INVOFF, NULL, 0), TAG, "setup");
     ESP_RETURN_ON_ERROR(esp_lcd_panel_io_tx_param(s_io, LCD_CMD_DISPON, NULL, 0), TAG, "setup");
 

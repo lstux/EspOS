@@ -31,7 +31,7 @@
       "id": "t_hmi", "name": "LilyGO T-HMI · 2.8 inch touch screen",
       "needs": "a LilyGO T-HMI board and a USB-C data cable.",
       "tip": "No port visible? Hold BOOT, press and release RST, then release BOOT. After the installation, press RST. At the first start, touch the four crosses with the stylus.",
-      "note": "This version is built, but has never been tried on the board."
+      "note": "Started on the board: the screen works. The rest has not been tried in detail."
     }
   ]
 }

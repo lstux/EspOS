@@ -49,7 +49,7 @@ static const eos_board_t s_board = {
     .spi_mosi = -1, .spi_miso = -1, .spi_sclk = -1,
     .sd = EOS_SD_SDMMC, .sd_cs = -1, .sd_clk = 12, .sd_cmd = 11, .sd_d0 = 13,
     .display = {
-        EOS_DISPLAY_ST7789, 320, 240, .cs = 6, .dc = 7, .reset = -1, .backlight = 38, .bgr = true,
+        EOS_DISPLAY_ST7789, 320, 240, .cs = 6, .dc = 7, .reset = -1, .backlight = 38,
         .parallel = true, .wr = 8, .data = { 48, 47, 39, 40, 41, 42, 45, 46 },
     },
     .buttons = { -1, 21, -1 },      /* OK */
