@@ -103,6 +103,8 @@ static const struct esp_elfsym s_symbols[] = {
     ESP_ELFSYM_EXPORT(memcmp),
     ESP_ELFSYM_EXPORT(strncmp),
     ESP_ELFSYM_EXPORT(strlcpy),
+    ESP_ELFSYM_EXPORT(strcpy),
+    ESP_ELFSYM_EXPORT(strcat),
     ESP_ELFSYM_EXPORT(strdup),
     ESP_ELFSYM_EXPORT(strstr),
     ESP_ELFSYM_EXPORT(strcasecmp),
