@@ -16,8 +16,8 @@ menu "EspOS"
             bool "Open Nextion ONX2432G028 (2.8 inch, 320x240)"
             depends on IDF_TARGET_ESP32S3
         config EOS_BOARD_QEMU
-            bool "ESP32 emulator (tests)"
-            depends on IDF_TARGET_ESP32
+            bool "ESP32 or ESP32-S3 emulator (tests)"
+            depends on IDF_TARGET_ESP32 || IDF_TARGET_ESP32S3
     endchoice
 
     config EOS_QEMU_WIDTH
@@ -28,6 +28,10 @@ menu "EspOS"
         int "Height of the emulated display"
         depends on EOS_BOARD_QEMU
         default 240
+    config EOS_QEMU_TOUCH
+        bool "The emulated display is a touch screen"
+        depends on EOS_BOARD_QEMU
+        default y if EOS_QEMU_WIDTH >= 480
 
     choice EOS_LANGUAGE
         prompt "Language of the screen interface and the web page"
@@ -47,5 +51,11 @@ menu "EspOS"
         default y if !EOS_BOARD_GENERIC
         help
             The board has a display: builds LVGL and the graphical interface.
+
+    config EOS_HTTP_CLIENT
+        bool "Downloads for apps (eos_http_get), with HTTPS"
+        default y
+        help
+            About 130 KB of firmware. Without it, eos_http_get() returns ESP_ERR_NOT_SUPPORTED.
 
 endmenu

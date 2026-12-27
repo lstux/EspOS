@@ -7,6 +7,8 @@ CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_MODE_OCT=y
 CONFIG_SPIRAM_SPEED_80M=y
+# A download takes about 40 KB: not from the internal memory, which WiFi and Bluetooth need
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
 # Bluetooth LE, for keyboards, mice and gamepads
 CONFIG_BT_ENABLED=y
 CONFIG_BT_NIMBLE_ENABLED=y

@@ -38,14 +38,25 @@ static const eos_board_t s_board = {
     .speaker = -1,
 };
 #elif CONFIG_EOS_BOARD_QEMU
+#if CONFIG_EOS_QEMU_TOUCH
+#define QEMU_TOUCH true
+#else
+#define QEMU_TOUCH false
+#endif
 static const eos_board_t s_board = {
-    .name = "ESP32 emulator",
     .spi_mosi = -1,
-    .sd = EOS_SD_SDMMC, .sd_cs = -1, .sd_clk = -1, .sd_cmd = -1, .sd_d0 = -1,
+#if CONFIG_IDF_TARGET_ESP32S3
+    .name = "ESP32-S3 emulator",
+    .sd = EOS_SD_NONE,          /* not simulated */
+#else
+    .name = "ESP32 emulator",
+    .sd = EOS_SD_SDMMC,
+#endif
+    .sd_cs = -1, .sd_clk = -1, .sd_cmd = -1, .sd_d0 = -1,
     .display = { EOS_DISPLAY_QEMU, CONFIG_EOS_QEMU_WIDTH, CONFIG_EOS_QEMU_HEIGHT, .cs = -1, .dc = -1, .reset = -1, .backlight = -1 },
     .buttons = { -1, -1, -1 },
     .i2c_sda = -1, .i2c_scl = -1, .face_irq = -1,
-    .touch = CONFIG_EOS_QEMU_WIDTH >= 480,      /* so that both ways to use the interface are tested */
+    .touch = QEMU_TOUCH,      /* so that both ways to use the interface are tested */
     .battery = { EOS_BATTERY_QEMU },
     .speaker = -1,
 };

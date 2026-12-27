@@ -12,7 +12,7 @@
 #define EMPTY_MV 3300
 #define FULL_MV 4200
 
-#if ADC_CALI_SCHEME_CURVE_FITTING_SUPPORTED
+#if ADC_CALI_SCHEME_CURVE_FITTING_SUPPORTED && !CONFIG_EOS_BOARD_QEMU     /* the emulator of the ESP32-S3 waits for ever on the converter */
 static bool start_adc(adc_oneshot_unit_handle_t *unit, adc_cali_handle_t *calibration, adc_channel_t *channel)
 {
     adc_unit_t id;

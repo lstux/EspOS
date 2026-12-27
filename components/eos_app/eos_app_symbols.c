@@ -2,6 +2,8 @@
 #include "eos_app_symbols.h"
 #include "eos_gfx.h"
 #include "eos_gpio.h"
+#include "eos_http.h"
+#include "eos_image.h"
 #include "eos_input.h"
 #include "eos_wifi.h"
 
@@ -10,6 +12,12 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
+#include <dirent.h>
+#include <stdlib.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
 #include "esp_random.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -80,6 +88,8 @@ static const struct esp_elfsym s_symbols[] = {
     ESP_ELFSYM_EXPORT(eos_gfx_text_width),
     ESP_ELFSYM_EXPORT(eos_gfx_text_height),
     ESP_ELFSYM_EXPORT(eos_gfx_bitmap),
+    ESP_ELFSYM_EXPORT(eos_jpeg_decode),
+    ESP_ELFSYM_EXPORT(eos_http_get),
     ESP_ELFSYM_EXPORT(eos_wifi_start),
     ESP_ELFSYM_EXPORT(eos_wifi_status),
     ESP_ELFSYM_EXPORT(esp_timer_get_time),
@@ -95,6 +105,12 @@ static const struct esp_elfsym s_symbols[] = {
     ESP_ELFSYM_EXPORT(strlcpy),
     ESP_ELFSYM_EXPORT(strdup),
     ESP_ELFSYM_EXPORT(strstr),
+    ESP_ELFSYM_EXPORT(strcasecmp),
+    ESP_ELFSYM_EXPORT(strncasecmp),
+    ESP_ELFSYM_EXPORT(atoi),
+    ESP_ELFSYM_EXPORT(qsort),
+    ESP_ELFSYM_EXPORT(time),
+    ESP_ELFSYM_EXPORT(localtime_r),
     ESP_ELFSYM_EXPORT(fopen),
     ESP_ELFSYM_EXPORT(fclose),
     ESP_ELFSYM_EXPORT(fread),
@@ -102,6 +118,15 @@ static const struct esp_elfsym s_symbols[] = {
     ESP_ELFSYM_EXPORT(fseek),
     ESP_ELFSYM_EXPORT(ftell),
     ESP_ELFSYM_EXPORT(fflush),
+    ESP_ELFSYM_EXPORT(ferror),
+    ESP_ELFSYM_EXPORT(stat),
+    ESP_ELFSYM_EXPORT(mkdir),
+    ESP_ELFSYM_EXPORT(rename),
+    ESP_ELFSYM_EXPORT(unlink),
+    ESP_ELFSYM_EXPORT(rmdir),
+    ESP_ELFSYM_EXPORT(opendir),
+    ESP_ELFSYM_EXPORT(readdir),
+    ESP_ELFSYM_EXPORT(closedir),
     ESP_ELFSYM_EXPORT(__divdi3),
     ESP_ELFSYM_EXPORT(__moddi3),
     ESP_ELFSYM_EXPORT(__udivdi3),
