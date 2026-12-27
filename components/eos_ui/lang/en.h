@@ -274,6 +274,68 @@
 #define TXT_BT_SEARCH_DEVICE "Search for a device"
 #endif
 
+/* Files and text editor */
+#ifndef TXT_FILES
+#define TXT_FILES "Files"
+#endif
+#ifndef TXT_NEW_FILE
+#define TXT_NEW_FILE "New text file"
+#endif
+#ifndef TXT_NEW_FILE_HINT
+#define TXT_NEW_FILE_HINT "Name of the file, for example notes.txt"
+#endif
+#ifndef TXT_NEW_FILE_RULES
+#define TXT_NEW_FILE_RULES "This name is too long, or contains a \"/\"."
+#endif
+#ifndef TXT_EMPTY_FOLDER
+#define TXT_EMPTY_FOLDER "Empty folder"
+#endif
+#ifndef TXT_PREVIOUS_FILES
+#define TXT_PREVIOUS_FILES "Previous files"
+#endif
+#ifndef TXT_NEXT_FILES
+#define TXT_NEXT_FILES "Next files"
+#endif
+#ifndef TXT_TOO_MANY_FILES
+#define TXT_TOO_MANY_FILES "Only the first %d are shown."
+#endif
+#ifndef TXT_NO_FILES_MEMORY
+#define TXT_NO_FILES_MEMORY "Not enough memory to list the files."
+#endif
+#ifndef TXT_SAVED
+#define TXT_SAVED "Saved"
+#endif
+#ifndef TXT_NOT_SAVED
+#define TXT_NOT_SAVED "Not saved: disk full, or file in use?"
+#endif
+#ifndef TXT_UNSAVED
+#define TXT_UNSAVED "Unsaved changes"
+#endif
+#ifndef TXT_SAVE_AND_CLOSE
+#define TXT_SAVE_AND_CLOSE "Save and close"
+#endif
+#ifndef TXT_DISCARD
+#define TXT_DISCARD "Discard the changes"
+#endif
+#ifndef TXT_KEEP_EDITING
+#define TXT_KEEP_EDITING "Keep editing"
+#endif
+#ifndef TXT_EDIT_TOO_LARGE
+#define TXT_EDIT_TOO_LARGE "This file is too large for the screen (%d KB at most). The web page can edit it."
+#endif
+#ifndef TXT_EDIT_NOT_TEXT
+#define TXT_EDIT_NOT_TEXT "This is not a text file (UTF-8)."
+#endif
+#ifndef TXT_EDIT_NO_MEMORY
+#define TXT_EDIT_NO_MEMORY "Not enough free memory to open this file."
+#endif
+#ifndef TXT_EDIT_UNREADABLE
+#define TXT_EDIT_UNREADABLE "This file cannot be read."
+#endif
+#ifndef TXT_EDIT_FULL
+#define TXT_EDIT_FULL "No room for more text"
+#endif
+
 /* Date of the home screen: DAY_NAMES from Sunday, MONTH_NAMES from January; TXT_DATE(out, size, day name, day of the month, month name) */
 #ifndef TXT_DAY_NAMES
 #define TXT_DAY_NAMES { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" }

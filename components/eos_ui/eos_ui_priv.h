@@ -48,6 +48,7 @@ bool eos_ui_touching(void);
 #define EOS_ICON_WIFI "\xEF\x87\xAB"
 #define EOS_ICON_SETTINGS "\xEF\x80\x93"
 #define EOS_ICON_BRIGHTNESS "\xEF\x86\x85"
+#define EOS_ICON_FILES "\xEF\x81\xBC"
 #define EOS_ICON_WEB "\xEF\x82\xAC"
 
 /* ---- Screens ---- */
@@ -62,6 +63,8 @@ typedef struct {
     /** Gets the keys instead of LVGL. @return false to leave the key to the interface. Can be NULL. */
     bool (*key)(eos_key_t key);
     void (*back)(void);
+    /** Called before the content goes away, whatever comes next. Can be NULL. */
+    void (*leave)(void);
 } eos_screen_t;
 
 /** Replaces the content of the display. LVGL callbacks can call it on their own screen. */
@@ -75,6 +78,16 @@ void eos_ui_terminal(void);
 void eos_ui_wifi(void);
 void eos_ui_bluetooth(void);
 void eos_ui_settings(void);
+/** The files, in the folder that was shown last */
+void eos_ui_files(void);
+/** Makes eos_ui_files() show the folder of the file @a path */
+void eos_ui_files_select(const char *path);
+/** Opens a file in the text editor. It is created when it is first saved. */
+void eos_ui_edit(const char *path);
+/** The open file, when it has changes that are not saved, or NULL */
+const char *eos_ui_edit_unsaved(void);
+/** Registers the command */
+void eos_ui_edit_start(void);
 /** The choice of the colours */
 void eos_ui_theme(void);
 
@@ -136,6 +149,8 @@ lv_obj_t *eos_ui_keyboard(lv_obj_t *parent, int bottom, lv_obj_t *field, void (*
 
 /** A one-line text field. When it has the focus, OK or a touch opens the on-screen keyboard. */
 lv_obj_t *eos_ui_text_field(lv_obj_t *parent, const char *placeholder, void (*submit)(const char *text));
+/** The same for a text area with several lines, which the caller made: gives it the focus and the keys. Its parent makes room for the keyboard. */
+void eos_ui_text_area(lv_obj_t *area);
 /** Handles a key for the text field that has the focus. @return false when there is none, or the key isn't for it */
 bool eos_ui_text_field_key(eos_key_t key);
 /** Closes the on-screen keyboard and stops sending keys to the text field, as its screen goes away. */

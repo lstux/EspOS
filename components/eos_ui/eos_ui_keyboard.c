@@ -6,29 +6,35 @@
 static lv_obj_t *s_field;
 static lv_obj_t *s_keyboard;
 static void (*s_submit)(const char *text);
+static bool s_lines;            /* the field has several lines: it is a text area of the caller */
+static bool s_keyboard_touched; /* a finger opened the keyboard, so nothing is selected on it */
 
 #define KEY(width) (LV_BUTTONMATRIX_CTRL_NO_REPEAT | (width))
 #define SPECIAL(width) (LV_BUTTONMATRIX_CTRL_NO_REPEAT | LV_BUTTONMATRIX_CTRL_CHECKED | (width))
 
-static const char *const s_lower[] = {
-    "a", "z", "e", "r", "t", "y", "u", "i", "o", "p", "\n",
-    "q", "s", "d", "f", "g", "h", "j", "k", "l", "m", "\n",
-    "ABC", "w", "x", "c", "v", "b", "n", LV_SYMBOL_BACKSPACE, "\n",
-    "1#", LV_SYMBOL_LEFT, " ", LV_SYMBOL_RIGHT, LV_SYMBOL_OK, "",
-};
-static const char *const s_upper[] = {
-    "A", "Z", "E", "R", "T", "Y", "U", "I", "O", "P", "\n",
-    "Q", "S", "D", "F", "G", "H", "J", "K", "L", "M", "\n",
-    "abc", "W", "X", "C", "V", "B", "N", LV_SYMBOL_BACKSPACE, "\n",
-    "1#", LV_SYMBOL_LEFT, " ", LV_SYMBOL_RIGHT, LV_SYMBOL_OK, "",
-};
-static const char *const s_symbols[] = {
-    "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "\n",
-    "+", "-", "*", "/", "=", "%", "&", "@", "#", "$", "\n",
-    "!", "?", ".", ",", ":", ";", "'", "\"", "_", LV_SYMBOL_BACKSPACE, "\n",
-    "(", ")", "[", "]", "{", "}", "<", ">", "\\", "|", "\n",
-    "abc", LV_SYMBOL_LEFT, " ", "~", "^", "`", LV_SYMBOL_RIGHT, LV_SYMBOL_OK, "",
-};
+#define LOWER(enter) {                                              \
+    "a", "z", "e", "r", "t", "y", "u", "i", "o", "p", "\n",         \
+    "q", "s", "d", "f", "g", "h", "j", "k", "l", "m", "\n",         \
+    "ABC", "w", "x", "c", "v", "b", "n", LV_SYMBOL_BACKSPACE, "\n", \
+    "1#", LV_SYMBOL_LEFT, " ", LV_SYMBOL_RIGHT, enter, "",          \
+}
+#define UPPER(enter) {                                              \
+    "A", "Z", "E", "R", "T", "Y", "U", "I", "O", "P", "\n",         \
+    "Q", "S", "D", "F", "G", "H", "J", "K", "L", "M", "\n",         \
+    "abc", "W", "X", "C", "V", "B", "N", LV_SYMBOL_BACKSPACE, "\n", \
+    "1#", LV_SYMBOL_LEFT, " ", LV_SYMBOL_RIGHT, enter, "",          \
+}
+#define SYMBOLS(enter) {                                                     \
+    "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "\n",                  \
+    "+", "-", "*", "/", "=", "%", "&", "@", "#", "$", "\n",                  \
+    "!", "?", ".", ",", ":", ";", "'", "\"", "_", LV_SYMBOL_BACKSPACE, "\n", \
+    "(", ")", "[", "]", "{", "}", "<", ">", "\\", "|", "\n",                 \
+    "abc", LV_SYMBOL_LEFT, " ", "~", "^", "`", LV_SYMBOL_RIGHT, enter, "",   \
+}
+/* With the last key for a text of one line, then of several */
+static const char *const s_lower[][38] = { LOWER(LV_SYMBOL_OK), LOWER(LV_SYMBOL_NEW_LINE) };
+static const char *const s_upper[][38] = { UPPER(LV_SYMBOL_OK), UPPER(LV_SYMBOL_NEW_LINE) };
+static const char *const s_symbols[][54] = { SYMBOLS(LV_SYMBOL_OK), SYMBOLS(LV_SYMBOL_NEW_LINE) };
 static const lv_buttonmatrix_ctrl_t s_letters_ctrl[] = {
     KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1),
     KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1), KEY(1),
@@ -83,9 +89,10 @@ lv_obj_t *eos_ui_keyboard(lv_obj_t *parent, int bottom, lv_obj_t *field, void (*
     lv_group_remove_obj(keyboard);          /* the physical keys go elsewhere */
     lv_obj_set_size(keyboard, lv_pct(100), eos_ui_layout()->keyboard_height);
     lv_obj_align(keyboard, LV_ALIGN_BOTTOM_MID, 0, -bottom);
-    lv_keyboard_set_map(keyboard, LV_KEYBOARD_MODE_TEXT_LOWER, s_lower, s_letters_ctrl);
-    lv_keyboard_set_map(keyboard, LV_KEYBOARD_MODE_TEXT_UPPER, s_upper, s_letters_ctrl);
-    lv_keyboard_set_map(keyboard, LV_KEYBOARD_MODE_SPECIAL, s_symbols, s_symbols_ctrl);
+    const int lines = field && !lv_textarea_get_one_line(field);
+    lv_keyboard_set_map(keyboard, LV_KEYBOARD_MODE_TEXT_LOWER, s_lower[lines], s_letters_ctrl);
+    lv_keyboard_set_map(keyboard, LV_KEYBOARD_MODE_TEXT_UPPER, s_upper[lines], s_letters_ctrl);
+    lv_keyboard_set_map(keyboard, LV_KEYBOARD_MODE_SPECIAL, s_symbols[lines], s_symbols_ctrl);
     if (field) {
         lv_keyboard_set_textarea(keyboard, field);
     } else {
@@ -103,20 +110,21 @@ lv_obj_t *eos_ui_keyboard(lv_obj_t *parent, int bottom, lv_obj_t *field, void (*
 static void open_keyboard(void)
 {
     s_keyboard = eos_ui_keyboard(lv_screen_active(), eos_ui_layout()->navigation_height, s_field, NULL);
-    if (!eos_ui_touching()) {
+    s_keyboard_touched = eos_ui_touching();
+    if (!s_keyboard_touched) {
         lv_buttonmatrix_set_selected_button(s_keyboard, 0);
         lv_obj_add_state(s_keyboard, LV_STATE_FOCUSED | LV_STATE_FOCUS_KEY);
     }
     lv_obj_add_event_cb(s_keyboard, keyboard_ready, LV_EVENT_READY, NULL);
 
-    /* Keeps the field in sight, just above the keyboard */
+    /* Keeps the field in sight, just above the keyboard. An area gets smaller, a line is scrolled. */
     lv_obj_t *list = lv_obj_get_parent(s_field);
     lv_obj_set_style_pad_bottom(list, eos_ui_layout()->keyboard_height, 0);
     lv_obj_update_layout(lv_screen_active());
     lv_area_t field, keyboard;
     lv_obj_get_coords(s_field, &field);
     lv_obj_get_coords(s_keyboard, &keyboard);
-    if (field.y2 + 3 > keyboard.y1) lv_obj_scroll_by(list, 0, keyboard.y1 - field.y2 - 3, LV_ANIM_OFF);
+    if (!s_lines && field.y2 + 3 > keyboard.y1) lv_obj_scroll_by(list, 0, keyboard.y1 - field.y2 - 3, LV_ANIM_OFF);
 
     eos_ui_navigation(false);       /* holding left or right moves along the keyboard */
 }
@@ -147,10 +155,40 @@ static bool on_keyboard(eos_key_t key)
     }
 }
 
+/* The position, in characters, of the start or the end of the line of the cursor */
+static uint32_t line_edge(bool end)
+{
+    const uint32_t cursor = lv_textarea_get_cursor_pos(s_field);
+    uint32_t position = 0, start = 0;
+    for (const char *c = lv_textarea_get_text(s_field);; c++) {
+        if ((*c & 0xC0) == 0x80) continue;      /* the rest of a UTF-8 character */
+        if (!*c || (position >= cursor && (!end || *c == '\n'))) return end ? position : start;
+        position++;
+        if (*c == '\n') start = position;
+    }
+}
+
+/* The keys that only make sense with several lines */
+static bool move_in_lines(eos_key_t key)
+{
+    const int page = lv_obj_get_content_height(s_field) / lv_font_get_line_height(lv_obj_get_style_text_font(s_field, 0)) - 1;
+    switch (key) {
+        case EOS_KEY_UP: case EOS_KEY_PREV: lv_textarea_cursor_up(s_field); return true;
+        case EOS_KEY_DOWN: case EOS_KEY_NEXT: lv_textarea_cursor_down(s_field); return true;
+        case EOS_KEY_PAGE_UP: for (int i = 0; i < page; i++) lv_textarea_cursor_up(s_field); return true;
+        case EOS_KEY_PAGE_DOWN: for (int i = 0; i < page; i++) lv_textarea_cursor_down(s_field); return true;
+        case EOS_KEY_ENTER: lv_textarea_add_text(s_field, "\n"); return true;
+        case EOS_KEY_TAB: lv_textarea_add_text(s_field, "\t"); return true;
+        default: return false;
+    }
+}
+
 bool eos_ui_text_field_key(eos_key_t key)
 {
     if (!s_field) return false;
-    if (s_keyboard && on_keyboard(key)) return true;
+    /* With a finger on the screen's keyboard, the arrows of another one move in the text */
+    const bool in_text = s_lines && s_keyboard_touched && key >= EOS_KEY_UP && key <= EOS_KEY_RIGHT;
+    if (s_keyboard && !in_text && on_keyboard(key)) return true;
     if (!lv_obj_has_state(s_field, LV_STATE_FOCUSED)) return false;
     if (eos_key_is_char(key)) {
         char text[3] = { key };
@@ -161,11 +199,14 @@ bool eos_ui_text_field_key(eos_key_t key)
         lv_textarea_add_text(s_field, text);
         return true;
     }
+    if (s_lines && move_in_lines(key)) return true;
     switch (key) {
         case EOS_KEY_BACKSPACE: lv_textarea_delete_char(s_field); return true;
         case EOS_KEY_DELETE: lv_textarea_delete_char_forward(s_field); return true;
         case EOS_KEY_LEFT: lv_textarea_cursor_left(s_field); return true;
         case EOS_KEY_RIGHT: lv_textarea_cursor_right(s_field); return true;
+        case EOS_KEY_HOME: lv_textarea_set_cursor_pos(s_field, line_edge(false)); return true;
+        case EOS_KEY_END: lv_textarea_set_cursor_pos(s_field, line_edge(true)); return true;
         case EOS_KEY_ENTER: submit(); return true;
         case EOS_KEY_OK: open_keyboard(); return true;
         default: return false;
@@ -182,6 +223,7 @@ lv_obj_t *eos_ui_text_field(lv_obj_t *parent, const char *placeholder, void (*ca
 {
     eos_ui_text_field_leave();
     s_submit = callback;
+    s_lines = false;
     s_field = lv_textarea_create(parent);
     lv_textarea_set_one_line(s_field, true);
     lv_textarea_set_placeholder_text(s_field, placeholder);
@@ -189,4 +231,15 @@ lv_obj_t *eos_ui_text_field(lv_obj_t *parent, const char *placeholder, void (*ca
     lv_obj_add_event_cb(s_field, field_touched, LV_EVENT_CLICKED, NULL);
     lv_group_focus_obj(s_field);
     return s_field;
+}
+
+void eos_ui_text_area(lv_obj_t *area)
+{
+    eos_ui_text_field_leave();
+    s_lines = true;
+    s_field = area;
+    lv_obj_remove_event_cb(area, field_touched);        /* from the last time */
+    lv_obj_add_event_cb(area, field_touched, LV_EVENT_CLICKED, NULL);
+    lv_group_add_obj(lv_group_get_default(), area);
+    lv_group_focus_obj(area);
 }

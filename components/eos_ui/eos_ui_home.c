@@ -153,6 +153,11 @@ static void visit_home_app(const char *path, bool standalone, void *grid)
     add_app(grid, path);
 }
 
+static void add_files_icon(lv_obj_t *grid)
+{
+    eos_ui_icon(grid, EOS_ICON_FILES, &eos_font_icons, EOS_COLOR_ICON, NULL, TXT_FILES, open_screen, eos_ui_files);
+}
+
 static void add_system_icons(lv_obj_t *grid)
 {
     static const struct { const char *icon, *name; void (*show)(void); } items[] = {
@@ -167,7 +172,7 @@ static void add_system_icons(lv_obj_t *grid)
     }
 }
 
-/* The clock, a line of apps, and the system's icons at the bottom */
+/* The clock, a line with the files and some apps, and the system's icons at the bottom */
 static void build_standard_home(lv_obj_t *content)
 {
     s_time = add_label(content, &eos_font_big);
@@ -176,7 +181,8 @@ static void build_standard_home(lv_obj_t *content)
     lv_obj_align(s_date, LV_ALIGN_TOP_MID, 0, 38);
     lv_obj_t *apps = eos_ui_icon_grid(content, eos_ui_width());
     lv_obj_align(apps, LV_ALIGN_BOTTOM_MID, 0, -eos_ui_icon_height() - 4);
-    s_icons_left = eos_ui_icon_columns(eos_ui_width());
+    add_files_icon(apps);
+    s_icons_left = eos_ui_icon_columns(eos_ui_width()) - 1;
     eos_apps_list(visit_home_app, apps);
     lv_obj_t *dock = eos_ui_icon_grid(content, eos_ui_width());
     lv_obj_align(dock, LV_ALIGN_BOTTOM_MID, 0, 0);
@@ -206,6 +212,7 @@ static void build_large_home(lv_obj_t *content)
     lv_obj_t *grid = eos_ui_icon_grid(content, width);
     lv_obj_set_pos(grid, wide ? side : 0, top + 8);
     add_system_icons(grid);
+    add_files_icon(grid);
     s_icons_left = LV_MAX(eos_ui_icon_columns(width) * ((height - 8) / (eos_ui_icon_height() + 2)) - (int)lv_obj_get_child_count(grid), 0);
     eos_apps_list(visit_home_app, grid);
 }
@@ -218,6 +225,7 @@ static void build_home(lv_obj_t *content)
             lv_obj_t *grid = eos_ui_icon_grid(content, eos_ui_width());
             lv_obj_set_height(grid, lv_pct(100));
             add_system_icons(grid);
+            add_files_icon(grid);
             break;
         }
         case EOS_UI_STANDARD: build_standard_home(content); break;
