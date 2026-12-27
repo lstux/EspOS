@@ -7,6 +7,7 @@ Needs qemu-system-xtensa, mkfs.fat and mtools, and these builds:
     tools/build.sh standalone qemu apps/hello           (also apps/snake)
 """
 import base64
+import codecs
 import json
 import os
 import re
@@ -45,6 +46,7 @@ class Board:
         self.log = ""
         self.pos = 0
         self.process = None
+        self.decoder = codecs.getincrementaldecoder("utf-8")("replace")     # a read can stop in the middle of a character
 
     def make_flash(self, build):
         subprocess.run([sys.executable, "-m", "esptool", "--chip", "esp32", "merge_bin", "--fill-flash-size", "16MB",
@@ -92,7 +94,7 @@ class Board:
         while True:
             chunk = self.process.stdout.read()
             if chunk:
-                self.log += chunk.decode("utf-8", "replace").replace("\r\n", "\n")
+                self.log += self.decoder.decode(chunk).replace("\r\n", "\n")
             match = re.compile(pattern, re.S).search(self.log, self.pos)
             if match:
                 before = self.log[self.pos:match.start()]
