@@ -6,11 +6,15 @@
 typedef enum { EOS_SD_NONE, EOS_SD_SPI, EOS_SD_SDMMC } eos_sd_kind_t;
 typedef enum { EOS_DISPLAY_NONE, EOS_DISPLAY_ILI9342, EOS_DISPLAY_ST7796, EOS_DISPLAY_ST7789, EOS_DISPLAY_QEMU } eos_display_kind_t;
 
+typedef enum { EOS_TOUCH_NONE, EOS_TOUCH_CST826, EOS_TOUCH_XPT2046, EOS_TOUCH_QEMU } eos_touch_kind_t;
+
 typedef enum { EOS_BATTERY_NONE, EOS_BATTERY_ADC, EOS_BATTERY_IP5306, EOS_BATTERY_QEMU } eos_battery_kind_t;
 
 /** What the services need to know about a board. A new board is one more entry in eos_board.c. */
 typedef struct {
     const char *name;
+    /** Held high from the start: they keep the board and its peripherals powered. 0 for none. */
+    int power[2];
     /** The SPI bus that the SD card and the display share */
     int spi_host, spi_mosi, spi_miso, spi_sclk;
     eos_sd_kind_t sd;
@@ -20,14 +24,18 @@ typedef struct {
         eos_display_kind_t kind;
         int width, height;
         int cs, dc, reset, backlight;
+        bool bgr;                   /* EOS_DISPLAY_ST7789: the panel has red and blue the other way round */
+        bool parallel;              /* on 8 data lines instead of the SPI bus */
+        int wr, data[8];            /* only then */
     } display;
     /** Front buttons, left to right, pressed when low. -1 when there are none. A board with one button has the middle one. */
     int buttons[3];
     int i2c_sda, i2c_scl;
     /** The pin that an M5Stack face pulls low when it has data. -1 when the board takes no face. */
     int face_irq;
-    /** CST826 touch panel on the I2C bus */
-    bool touch;
+    /** CST826: capacitive, on the I2C bus. XPT2046: resistive, on an SPI bus of its own. */
+    eos_touch_kind_t touch;
+    struct { int sclk, miso, mosi, cs, irq; } touch_spi;    /* EOS_TOUCH_XPT2046 */
     /** PCF8574 on the I2C bus, with the reset of the display and the charging signal (low while charging) on these outputs */
     struct { bool present; int display_reset, charging; } expander;
     struct {
@@ -48,5 +56,9 @@ esp_err_t eos_board_i2c(i2c_master_bus_handle_t *out);
 esp_err_t eos_board_expander_set(int output, bool high);
 /** Reads an output that was left high, which something on the board can pull low. */
 esp_err_t eos_board_expander_get(int output, bool *high);
-/** Holds the speaker input low. A pin handed over with the gpio command is released as usual. */
-void eos_board_silence_speaker(void);
+/** Call before anything else. Powers the board, and holds the speaker input low. */
+void eos_board_prepare(void);
+/** True when the board can switch itself off */
+bool eos_board_has_power_off(void);
+/** Switches the board off. On USB, which keeps it powered, it sleeps until its middle button is pressed. */
+void eos_board_power_off(void);

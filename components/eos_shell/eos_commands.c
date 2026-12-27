@@ -85,6 +85,14 @@ static int cmd_reboot(int argc, char **argv)
     esp_restart();
 }
 
+static int cmd_poweroff(int argc, char **argv)
+{
+    fflush(stdout);
+    eos_fs_sd_unmount();
+    eos_board_power_off();
+    return 0;
+}
+
 static int cmd_sd(int argc, char **argv)
 {
     esp_err_t err;
@@ -508,6 +516,11 @@ esp_err_t eos_commands_register(void)
     };
     for (size_t i = 0; i < sizeof(commands) / sizeof(commands[0]); i++) {
         esp_err_t err = esp_console_cmd_register(&commands[i]);
+        if (err != ESP_OK) return err;
+    }
+    if (eos_board_has_power_off()) {
+        const esp_console_cmd_t poweroff = { .command = "poweroff", .help = "Switch the board off", .func = cmd_poweroff };
+        esp_err_t err = esp_console_cmd_register(&poweroff);
         if (err != ESP_OK) return err;
     }
     return esp_console_register_help_command();

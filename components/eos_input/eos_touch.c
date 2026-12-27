@@ -1,8 +1,15 @@
-/* Touch screen: CST826 of the Open Nextion boards, or simulated touches in the emulator. */
+/*
+ * Touch screen: CST826 of the Open Nextion boards, XPT2046 of the T-HMI, or simulated touches in the emulator. There
+ * they go through a made-up resistive panel, to test the calibration.
+ */
 #include "eos_touch.h"
+#include "eos.h"
 #include "eos_board.h"
 #include "eos_input.h"
+#include "eos_touch_calibration.h"
+#include "eos_xpt2046.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include "driver/i2c_master.h"
 #include "esp_timer.h"
@@ -19,12 +26,65 @@ typedef struct { int16_t x, y; bool down; } touch_t;
 
 static i2c_master_dev_handle_t s_device;
 static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
-static touch_t s_touch, s_simulated;
+static touch_t s_touch, s_raw, s_simulated;
+static eos_touch_calibration_t s_calibration;
+static bool s_calibrated;       /* by the user */
 static bool s_for_app;          /* until the finger leaves the screen */
+
+/* ---- Calibration of the resistive panels ---- */
+
+#define CALIBRATION_KEY "touch_cal"
+
+bool eos_touch_can_calibrate(void) { return eos_board()->touch == EOS_TOUCH_XPT2046 || eos_board()->touch == EOS_TOUCH_QEMU; }
+bool eos_touch_needs_calibration(void) { return eos_board()->touch == EOS_TOUCH_XPT2046 && !s_calibrated; }
+
+static void load_calibration(void)
+{
+    char text[48];
+    int swap;
+    eos_touch_calibration_t c;
+    if (eos_config_get(CALIBRATION_KEY, text, sizeof(text)) == ESP_OK
+        && sscanf(text, "%d %d %d %d %d", &swap, &c.left, &c.right, &c.top, &c.bottom) == 5 && c.left != c.right && c.top != c.bottom) {
+        c.swap = swap;
+        s_calibration = c;
+        s_calibrated = true;
+        return;
+    }
+    /* A guess for the XPT2046, exact for the emulator */
+    if (eos_board()->touch == EOS_TOUCH_XPT2046) s_calibration = (eos_touch_calibration_t){ true, 280, 3860, 340, 3860 };
+    else s_calibration = (eos_touch_calibration_t){ true, 200, 200 + 8 * (eos_board()->display.width - 1), 4000, 4000 - 8 * (eos_board()->display.height - 1) };
+}
+
+esp_err_t eos_touch_calibrate(const int raw[4][2], int margin)
+{
+    eos_touch_calibration_t c;
+    if (!eos_touch_solve(raw, margin, eos_board()->display.width, eos_board()->display.height, &c)) return ESP_ERR_INVALID_RESPONSE;
+    portENTER_CRITICAL(&s_mux);
+    s_calibration = c;
+    portEXIT_CRITICAL(&s_mux);
+    s_calibrated = true;
+    char text[48];
+    snprintf(text, sizeof(text), "%d %d %d %d %d", c.swap, c.left, c.right, c.top, c.bottom);
+    return eos_config_set(CALIBRATION_KEY, text);
+}
+
+bool eos_touch_raw(int *x, int *y)
+{
+    portENTER_CRITICAL(&s_mux);
+    const touch_t raw = s_raw;
+    portEXIT_CRITICAL(&s_mux);
+    *x = raw.x;
+    *y = raw.y;
+    return raw.down;
+}
+
+/* ---- Panels ---- */
 
 esp_err_t eos_touch_init(void)
 {
-    if (!eos_board()->touch || eos_board()->i2c_sda < 0) return ESP_OK;
+    if (eos_touch_can_calibrate()) load_calibration();
+    if (eos_board()->touch == EOS_TOUCH_XPT2046) return eos_xpt2046_init();
+    if (eos_board()->touch != EOS_TOUCH_CST826) return ESP_OK;
     i2c_master_bus_handle_t bus;
     esp_err_t err = eos_board_i2c(&bus);
     if (err != ESP_OK) return err;
@@ -34,7 +94,7 @@ esp_err_t eos_touch_init(void)
     return i2c_master_bus_add_device(bus, &config, &s_device);
 }
 
-static touch_t read_panel(void)
+static touch_t read_cst826(void)
 {
     touch_t touch = { 0 };
     const uint8_t first = 0x02;     /* number of fingers, then X and Y of the first one on 12 bits each */
@@ -47,6 +107,27 @@ static touch_t read_panel(void)
     touch.y = board->display.height - 1 - ((data[1] & 0x0F) << 8 | data[2]);
     touch.down = touch.x < board->display.width && touch.y >= 0;
     return touch;
+}
+
+static touch_t read_resistive(void)
+{
+    touch_t raw = { 0 };
+    int x, y;
+    if (eos_board()->touch == EOS_TOUCH_XPT2046) {
+        raw.down = eos_xpt2046_read(&x, &y);
+        if (raw.down) raw = (touch_t){ x, y, true };
+    } else {
+        portENTER_CRITICAL(&s_mux);
+        if (s_simulated.down) raw = (touch_t){ 4000 - 8 * s_simulated.y, 200 + 8 * s_simulated.x, true };
+        portEXIT_CRITICAL(&s_mux);
+    }
+    portENTER_CRITICAL(&s_mux);
+    s_raw = raw;
+    const eos_touch_calibration_t calibration = s_calibration;
+    portEXIT_CRITICAL(&s_mux);
+    if (!raw.down) return raw;
+    eos_touch_convert(&calibration, raw.x, raw.y, eos_board()->display.width, eos_board()->display.height, &x, &y);
+    return (touch_t){ x, y, true };
 }
 
 static void send_to_app(eos_key_t key)
@@ -84,9 +165,9 @@ static void to_keys(const touch_t *touch)
 void eos_touch_poll(void)
 {
     if (!eos_board()->touch) return;
-    touch_t touch = read_panel();
+    touch_t touch = eos_touch_can_calibrate() ? read_resistive() : read_cst826();
     portENTER_CRITICAL(&s_mux);
-    if (!touch.down) touch = s_simulated;
+    if (!touch.down && eos_board()->touch != EOS_TOUCH_QEMU) touch = s_simulated;
     const bool pressed = touch.down && !s_touch.down;
     if (pressed) s_for_app = eos_key_grabbed();
     s_touch = touch;

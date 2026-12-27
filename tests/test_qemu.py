@@ -556,6 +556,25 @@ def test_touch(b):
     s = b.screen()
     check("home again, nothing highlighted", home == [s(x, y) for y in range(28, 140, 3) for x in range(240, 480, 3)], True)
 
+    b.run("calibrate")
+    pause(1)
+    corners = [(20, 20), (459, 20), (20, 299), (459, 299)]
+    s = b.screen()
+    check("calibration: the first cross", (s(20, 20), s(459, 20)), ((255, 255, 255), (0, 0, 0)))
+    for _ in corners:
+        touch(240, 160, 500, wait=0.2)                  # misses them all: it asks again
+    s = b.screen()
+    check("calibration: a miss starts again", s(20, 20), (255, 255, 255))
+    for x, y in corners:
+        touch(479 - x, y, 500, wait=0.2)                # as if the panel was mounted the other way round
+    pause(1)
+    touch(479 - 240, 304)                               # home
+    s = b.screen()
+    check("calibration: back to the interface", home == [s(x, y) for y in range(28, 140, 3) for x in range(240, 480, 3)], True)
+    touch(479 - 330, 60)                                # an icon on the right
+    s = b.screen()
+    check("calibration: the touches follow it", home != [s(x, y) for y in range(28, 140, 3) for x in range(240, 480, 3)], True)
+
 
 def test_editor(b):
     """The files and the text editor of the screen, on whatever size of display"""
