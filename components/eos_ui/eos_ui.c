@@ -38,7 +38,7 @@ const eos_ui_layout_t *eos_ui_layout(void)
 {
     static const eos_ui_layout_t layouts[] = {
         { EOS_UI_SMALL, 16, 18, 18, 84, 32, 72 },
-        { EOS_UI_STANDARD, 20, 26, 24, 120, 40, 76 },
+        { EOS_UI_STANDARD, 20, 26, 24, 120, 40, 74 },
         { EOS_UI_LARGE, 26, 34, 32, 150, 52, 88 },
     };
     const int shorter = LV_MIN(eos_ui_width(), eos_ui_height()), longer = LV_MAX(eos_ui_width(), eos_ui_height());
@@ -433,13 +433,19 @@ static void start_mouse(void)
 static int cmd_screen(int argc, char **argv)
 {
     if (argc == 1) {
-        printf("Brightness %d%%\n", eos_display_brightness());
+        printf("Brightness %d%%, %s\n", eos_display_brightness(), eos_screen_portrait() ? "portrait" : "landscape");
         return 0;
+    }
+    if (argc == 2 && (strcmp(argv[1], "portrait") == 0 || strcmp(argv[1], "landscape") == 0)) {
+        const esp_err_t err = eos_screen_save_portrait(argv[1][0] == 'p');
+        if (err == ESP_OK) printf("Saved. Restart the board to apply it: reboot\n");
+        else printf("screen: %s\n", err == ESP_ERR_NOT_SUPPORTED ? "this display stays in landscape" : esp_err_to_name(err));
+        return err != ESP_OK;
     }
     char *end;
     const long percent = strtol(argv[1], &end, 10);
     if (argc == 2 && end != argv[1] && !*end && eos_display_set_brightness(percent) == ESP_OK) return 0;
-    printf("usage: screen [brightness: 0 to 100]\n");
+    printf("usage: screen [brightness: 0 to 100 | portrait | landscape]\n");
     return 2;
 }
 
@@ -449,7 +455,7 @@ esp_err_t eos_ui_start(void)
     if (err != ESP_OK) return err;
     err = eos_term_init();
     if (err != ESP_OK) return err;
-    const esp_console_cmd_t command = { .command = "screen", .help = "Show or set the brightness", .hint = "[0-100]", .func = cmd_screen };
+    const esp_console_cmd_t command = { .command = "screen", .help = "Show or set the brightness, or the orientation", .hint = "[0-100|portrait|landscape]", .func = cmd_screen };
     esp_console_cmd_register(&command);
 
     eos_display_lock();

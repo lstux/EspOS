@@ -21,8 +21,8 @@ static bool allowed(void) { return s_owner && s_owner == xTaskGetCurrentTaskHand
 
 static uint16_t to_panel(eos_color_t color) { return eos_panel_swapped ? __builtin_bswap16(color) : color; }
 
-int eos_gfx_width(void) { return eos_board()->display.width; }
-int eos_gfx_height(void) { return eos_board()->display.height; }
+int eos_gfx_width(void) { return eos_screen_width(); }
+int eos_gfx_height(void) { return eos_screen_height(); }
 
 esp_err_t eos_gfx_begin(void)
 {

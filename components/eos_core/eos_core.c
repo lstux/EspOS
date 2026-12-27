@@ -24,6 +24,7 @@ esp_err_t eos_init(void)
         if (err == ESP_OK) err = nvs_flash_init();
     }
     if (err != ESP_OK) return err;
+    eos_screen_load();
 
     err = eos_fs_init();
     if (err != ESP_OK) return err;

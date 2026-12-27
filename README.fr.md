@@ -2,7 +2,7 @@
 
 *Cette documentation en français correspond à une compilation en français : `EOS_LANG=fr tools/build.sh os …` (voir [README.md](README.md), section « Languages »). Les versions publiées sur GitHub sont en anglais.*
 
-Socle réutilisable pour ESP32 et ESP32-S3 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.10.0.
+Socle réutilisable pour ESP32 et ESP32-S3 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.11.0.
 
 ![L'interface dans l'émulateur](docs/ecran.png)
 
@@ -97,6 +97,10 @@ Sans clavier, OK sur un champ de texte ouvre un clavier AZERTY à l'écran. `scr
 **Écran tactile** (Open Nextion). Les symboles ◁ ○ ▢ sont les boutons, et toucher la barre d'état ouvre les réglages rapides. Toucher un champ de texte ouvre le clavier. Dans le terminal, glisser fait défiler le texte et un toucher montre ou cache le clavier, dont les flèches rappellent les commandes précédentes. Dans les apps, un toucher vaut OK, un glissement vaut une flèche et un appui long vaut retour ; une app peut aussi lire la position avec `eos_touch_read()`. Le bouton BOOT ramène à l'accueil, ou ouvre les apps récentes en appui long. `touch` affiche les positions touchées.
 
 ![L'interface tactile en 480x320](docs/tactile.png)
+
+**Portrait.** Sur les écrans tactiles, Réglages, « Orientation » choisit paysage ou portrait, tout comme `screen portrait` suivi de `reboot`. La carte redémarre pour tourner l'écran ; si un texte de l'éditeur n'est pas enregistré, les Réglages demandent de l'enregistrer d'abord. La calibration d'un écran résistif reste valable dans les deux sens. En portrait, le côté gauche de l'image en paysage se retrouve en haut. Les apps qui utilisent `eos_gfx_width()` et `eos_gfx_height()` suivent. La M5Stack reste en paysage, car ses boutons se retrouveraient sur le côté.
+
+![En portrait, en 240x320](docs/portrait.png)
 
 **Batterie.** Le pourcentage est estimé d'après la tension sur les Open Nextion et la T-HMI. Sur USB, la T-HMI ne peut pas mesurer sa batterie : un symbole USB remplace le niveau. Sur la M5Stack il avance par pas de 25 %, et n'apparaît que si la puce de charge répond (ce n'est pas le cas de toutes les séries).
 

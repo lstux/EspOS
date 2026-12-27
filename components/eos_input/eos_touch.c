@@ -11,6 +11,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "driver/i2c_master.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -30,6 +31,21 @@ static touch_t s_touch, s_raw, s_simulated;
 static eos_touch_calibration_t s_calibration;
 static bool s_calibrated;       /* by the user */
 static bool s_for_app;          /* until the finger leaves the screen */
+
+/* ---- Orientation ---- */
+
+/* The panels and their calibration are in the pixels of the landscape image, whose left side is at the top in portrait */
+static touch_t from_landscape(touch_t touch)
+{
+    if (!eos_screen_portrait()) return touch;
+    return (touch_t){ eos_board()->display.height - 1 - touch.y, touch.x, touch.down };
+}
+
+static touch_t to_landscape(touch_t touch)
+{
+    if (!eos_screen_portrait()) return touch;
+    return (touch_t){ touch.y, eos_board()->display.height - 1 - touch.x, touch.down };
+}
 
 /* ---- Calibration of the resistive panels ---- */
 
@@ -57,8 +73,12 @@ static void load_calibration(void)
 
 esp_err_t eos_touch_calibrate(const int raw[4][2], int margin)
 {
+    /* The corners in the order of the landscape image, so that the calibration holds in both orientations */
+    static const uint8_t turned[4] = { 1, 3, 0, 2 };
+    int corners[4][2];
+    for (int i = 0; i < 4; i++) memcpy(corners[i], raw[eos_screen_portrait() ? turned[i] : i], sizeof(corners[i]));
     eos_touch_calibration_t c;
-    if (!eos_touch_solve(raw, margin, eos_board()->display.width, eos_board()->display.height, &c)) return ESP_ERR_INVALID_RESPONSE;
+    if (!eos_touch_solve(corners, margin, eos_board()->display.width, eos_board()->display.height, &c)) return ESP_ERR_INVALID_RESPONSE;
     portENTER_CRITICAL(&s_mux);
     s_calibration = c;
     portEXIT_CRITICAL(&s_mux);
@@ -101,12 +121,12 @@ static touch_t read_cst826(void)
     uint8_t data[5];
     if (!s_device || i2c_master_transmit_receive(s_device, &first, 1, data, sizeof(data), TIMEOUT_MS) != ESP_OK) return touch;
     if ((data[0] & 0x0F) == 0) return touch;
-    /* The panel counts in portrait, and the display is turned to landscape */
+    /* The panel counts in portrait */
     const eos_board_t *board = eos_board();
     touch.x = (data[3] & 0x0F) << 8 | data[4];
     touch.y = board->display.height - 1 - ((data[1] & 0x0F) << 8 | data[2]);
     touch.down = touch.x < board->display.width && touch.y >= 0;
-    return touch;
+    return from_landscape(touch);
 }
 
 static touch_t read_resistive(void)
@@ -118,8 +138,9 @@ static touch_t read_resistive(void)
         if (raw.down) raw = (touch_t){ x, y, true };
     } else {
         portENTER_CRITICAL(&s_mux);
-        if (s_simulated.down) raw = (touch_t){ 4000 - 8 * s_simulated.y, 200 + 8 * s_simulated.x, true };
+        const touch_t finger = to_landscape(s_simulated);
         portEXIT_CRITICAL(&s_mux);
+        if (finger.down) raw = (touch_t){ 4000 - 8 * finger.y, 200 + 8 * finger.x, true };
     }
     portENTER_CRITICAL(&s_mux);
     s_raw = raw;
@@ -127,7 +148,7 @@ static touch_t read_resistive(void)
     portEXIT_CRITICAL(&s_mux);
     if (!raw.down) return raw;
     eos_touch_convert(&calibration, raw.x, raw.y, eos_board()->display.width, eos_board()->display.height, &x, &y);
-    return (touch_t){ x, y, true };
+    return from_landscape((touch_t){ x, y, true });
 }
 
 static void send_to_app(eos_key_t key)

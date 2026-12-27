@@ -397,7 +397,7 @@ def free_ram(b):
 def test_elf(b):
     check("list", b.run("app list"), has("module      /sd/bin/hello.elf", "standalone  /sd/bin/hello.bin"))
     check("run by name, with arguments", b.run('hello one "two three"'),
-          has("Hello from hello, on ESP32 emulator with EspOS 0.10.0", "argument 1: one", "argument 2: two three"))
+          has("Hello from hello, on ESP32 emulator with EspOS 0.11.0", "argument 1: one", "argument 2: two three"))
     check("run by path, into a file", (b.run("app run /sd/bin/hello.elf > /data/out"), b.run("cat /data/out")), lambda t: "Hello from" in t[1])
     b.run("rm /data/out")
     check("a file that isn't an app", b.run("junk"), has("cannot be loaded"))
@@ -413,6 +413,7 @@ def test_screen(b):
         b.run("keys send " + " ".join(args))
         pause(wait)
 
+    check("a display with buttons stays in landscape", b.run("screen portrait"), has("stays in landscape"))
     check("keys status", b.run("keys"), has("Face    none", "Layout  qwerty"))
     keys("ok", wait=1.5)        # Home > Terminal
     keys('"echo typed > /data/s.txt"', "enter")
@@ -520,7 +521,8 @@ def test_touch(b):
     check("quick settings from the status bar", home != [s(x, y) for y in range(28, 140, 3) for x in range(240, 480, 3)], True)
     touch(240, 304)
     touch(244, 146)                                     # Settings
-    touch(240, 274)                                     # name of the board
+    b.run("keys send next next next next next ok")      # name of the board, further down
+    pause(1.5)
     touch(240, 100)                                     # the field: opens the keyboard
     touch(26, 159, wait=0.3)                            # a
     touch(48, 231, wait=0.3)                            # ABC
@@ -574,6 +576,64 @@ def test_touch(b):
     touch(479 - 330, 60)                                # an icon on the right
     s = b.screen()
     check("calibration: the touches follow it", home != [s(x, y) for y in range(28, 140, 3) for x in range(240, 480, 3)], True)
+
+
+def test_portrait(b):
+    """With the 480x320 display, once test_touch() has left it calibrated as if the panel was the other way round"""
+    def touch(*args, wait=1):
+        b.run("touch " + " ".join(map(str, args)))
+        pause(wait)
+
+    def look():
+        s = b.screen()
+        return s.width, [s(x, y) for y in range(28, 60, 3) for x in range(0, s.width, 3)]
+
+    def restart():
+        """Not with reboot: the emulated ESP32 crashes at its second start"""
+        b.stop()
+        b.start()
+        b.boot()
+        pause(2)
+
+    touch(240, 304)                                     # home, with nothing highlighted
+    landscape = look()
+    check("portrait: chosen", (b.run("screen portrait"), b.run("screen")), lambda t: "reboot" in t[0] and "landscape" in t[1])
+    restart()
+    home = look()
+    check("portrait: the display is turned", (home[0], b.run("screen")), lambda t: t[0] == 320 and "portrait" in t[1])
+    touch(56, 479 - 330)                                # Settings
+    settings = look()
+    check("portrait: the calibration made in landscape holds", settings != home, True)
+    touch(160, 479 - 464)                               # home
+    check("portrait: back to the home screen", look() == home, True)
+
+    b.run("calibrate")
+    pause(1)
+    s = b.screen()
+    check("portrait: the first cross", (s(20, 20), s(299, 20)), ((255, 255, 255), (0, 0, 0)))
+    for x, y in ((20, 20), (299, 20), (20, 459), (299, 459)):
+        touch(x, y, 500, wait=0.2)                      # the right way round this time
+    pause(1)
+    touch(56, 330)
+    check("portrait: calibrated", look() == settings, True)
+    touch(160, 464)
+    touch(56, 246)                                      # Terminal
+    touch(26, 318, wait=0.3)                            # a
+    touch(26, 318, wait=0.3)
+    b.run("keys send backspace backspace")
+    b.run('keys send "echo "')
+    touch(26, 318, wait=0.3)
+    b.run('keys send " > /data/p.txt" enter')
+    pause(1)
+    check("portrait: the keyboard follows the finger", b.run("cat /data/p.txt"), "a")
+    b.run("rm /data/p.txt")
+
+    check("landscape: chosen", b.run("screen landscape"), has("reboot"))
+    restart()
+    touch(240, 304)
+    check("landscape: as before", look() == landscape, True)
+    touch(330, 60)                                      # an icon on the right
+    check("landscape: the calibration made in portrait holds", look() != landscape, True)
 
 
 def test_editor(b):
@@ -799,6 +859,7 @@ def main():
                     test_editor(other)
                     if size == "large":
                         test_touch(other)
+                        test_portrait(other)
                 finally:
                     other.stop()
 

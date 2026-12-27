@@ -221,6 +221,47 @@ def test_wget(b):
     b.run("rm -r /data/w /data/text")
 
 
+def test_orientation(b):
+    """Chosen with a finger in the settings: the board restarts"""
+    def touch(x, y):
+        b.run(f"touch {x} {y}")
+        time.sleep(1.5)
+
+    def choose():
+        b.run("keys send start next next next ok")      # Home > Settings
+        time.sleep(1.5)
+        b.run("keys send next next next next ok")       # Orientation
+        time.sleep(1.5)
+
+    b.run("echo one > /data/o.txt")
+    b.run("edit /data/o.txt")
+    time.sleep(1.5)
+    b.run("keys send x")
+    choose()
+    b.run("keys send ok")                               # not before the text is saved: back to the editor
+    time.sleep(1.5)
+    b.run("keys send back")
+    time.sleep(1.5)
+    b.run("keys send ok")
+    time.sleep(1.5)
+    check("orientation: an unsaved text stops it", b.run("cat /data/o.txt"), "xone")
+    b.run("rm /data/o.txt")
+
+    check("orientation: landscape at first", b.screen().width, 320)
+    choose()
+    touch(160, 90)                                      # the one in use
+    choose()
+    b.send("touch 160 130")                             # Portrait
+    b.boot()
+    time.sleep(2)
+    check("orientation: portrait", (b.run("screen"), b.screen().width), lambda t: "portrait" in t[0] and t[1] == 240)
+    choose()
+    b.send("touch 120 117")                             # Landscape
+    b.boot()
+    time.sleep(2)
+    check("orientation: landscape again", (b.run("screen"), b.screen().width), lambda t: "landscape" in t[0] and t[1] == 320)
+
+
 def main():
     with tempfile.TemporaryDirectory() as workdir:
         b = S3Board(workdir)
@@ -233,6 +274,7 @@ def main():
             b.upload(BUILD / "onx2432g028/elf-download/download.app.elf", "/data/bin/download.elf")
             test_downloads(b)
             test_wget(b)
+            test_orientation(b)
         finally:
             b.stop()
             Path("/tmp/s3.log").write_text(b.log)

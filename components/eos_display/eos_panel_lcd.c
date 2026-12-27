@@ -195,8 +195,9 @@ esp_err_t eos_panel_lcd_init(lv_display_t *display)
 
     const step_t *steps;
     size_t count;
+    uint8_t portrait = 0;       /* MADCTL there. The sequences set it for landscape. */
     switch (board->display.kind) {
-        case EOS_DISPLAY_ST7796: steps = s_st7796; count = sizeof(s_st7796) / sizeof(step_t); break;
+        case EOS_DISPLAY_ST7796: steps = s_st7796; count = sizeof(s_st7796) / sizeof(step_t); portrait = LCD_CMD_MX_BIT | LCD_CMD_BGR_BIT; break;
         case EOS_DISPLAY_ST7789: steps = s_st7789; count = sizeof(s_st7789) / sizeof(step_t); break;
         default: steps = s_ili9342; count = sizeof(s_ili9342) / sizeof(step_t); break;
     }
@@ -211,6 +212,7 @@ esp_err_t eos_panel_lcd_init(lv_display_t *display)
         ESP_RETURN_ON_ERROR(esp_lcd_panel_io_tx_param(s_io, steps[i].command, steps[i].size ? steps[i].data : NULL, steps[i].size), TAG, "setup");
         if (steps[i].delay_ms) vTaskDelay(pdMS_TO_TICKS(steps[i].delay_ms));
     }
+    if (eos_screen_portrait()) ESP_RETURN_ON_ERROR(esp_lcd_panel_io_tx_param(s_io, LCD_CMD_MADCTL, &portrait, 1), TAG, "setup");
     ESP_RETURN_ON_ERROR(esp_lcd_panel_io_tx_param(s_io, inverted ? LCD_CMD_INVON : LCD_CMD_INVOFF, NULL, 0), TAG, "setup");
     ESP_RETURN_ON_ERROR(esp_lcd_panel_io_tx_param(s_io, LCD_CMD_DISPON, NULL, 0), TAG, "setup");
 
