@@ -46,7 +46,8 @@ class Board:
         self.log = ""
         self.pos = 0
         self.process = None
-        self.decoder = codecs.getincrementaldecoder("utf-8")("replace")     # a read can stop in the middle of a character
+        self.decoder = codecs.getincrementaldecoder("utf-8")("replace")
+        self.held = ""
 
     def make_flash(self, build):
         subprocess.run([sys.executable, "-m", "esptool", "--chip", "esp32", "merge_bin", "--fill-flash-size", "16MB",
@@ -89,12 +90,18 @@ class Board:
             self.process.kill()
             self.process.wait()
 
+    def receive(self, chunk):
+        """A read can stop in the middle of a character, or of the end of a line: the rest comes with the next one."""
+        text = self.held + self.decoder.decode(chunk)
+        self.held = "\r" if text.endswith("\r") else ""
+        self.log += text.removesuffix("\r").replace("\r\n", "\n")
+
     def expect(self, pattern, timeout=20):
         end = time.time() + timeout
         while True:
             chunk = self.process.stdout.read()
             if chunk:
-                self.log += self.decoder.decode(chunk).replace("\r\n", "\n")
+                self.receive(chunk)
             match = re.compile(pattern, re.S).search(self.log, self.pos)
             if match:
                 before = self.log[self.pos:match.start()]
