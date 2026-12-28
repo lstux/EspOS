@@ -137,6 +137,72 @@
 #ifndef TXT_ORIENTATION_UNSAVED
 #define TXT_ORIENTATION_UNSAVED "The board restarts to turn the screen. Save or discard the changes to this file first:\n%s"
 #endif
+#ifndef TXT_GPIO_SUMMARY
+#define TXT_GPIO_SUMMARY "Inputs, outputs and PWM"
+#endif
+#ifndef TXT_GPIO_HINT
+#define TXT_GPIO_HINT "The free pins. A restart releases them all."
+#endif
+#ifndef TXT_GPIO_BUSY
+#define TXT_GPIO_BUSY "Used by the board"
+#endif
+#ifndef TXT_GPIO_FREE
+#define TXT_GPIO_FREE "Free"
+#endif
+#ifndef TXT_GPIO_FREE_INPUT_ONLY
+#define TXT_GPIO_FREE_INPUT_ONLY "Free, input only"
+#endif
+#ifndef TXT_GPIO_INPUT
+#define TXT_GPIO_INPUT "Input"
+#endif
+#ifndef TXT_GPIO_PULL_UP
+#define TXT_GPIO_PULL_UP "Pull-up input"
+#endif
+#ifndef TXT_GPIO_PULL_DOWN
+#define TXT_GPIO_PULL_DOWN "Pull-down input"
+#endif
+#ifndef TXT_GPIO_OUTPUT
+#define TXT_GPIO_OUTPUT "Output"
+#endif
+#ifndef TXT_GPIO_OUTPUT_HIGH
+#define TXT_GPIO_OUTPUT_HIGH "Output, high"
+#endif
+#ifndef TXT_GPIO_OUTPUT_LOW
+#define TXT_GPIO_OUTPUT_LOW "Output, low"
+#endif
+#ifndef TXT_GPIO_RELEASE
+#define TXT_GPIO_RELEASE "Release"
+#endif
+#ifndef TXT_GPIO_HIGH
+#define TXT_GPIO_HIGH "high"
+#endif
+#ifndef TXT_GPIO_LOW
+#define TXT_GPIO_LOW "low"
+#endif
+#ifndef TXT_GPIO_LEVEL
+#define TXT_GPIO_LEVEL "%s: %s"
+#endif
+#ifndef TXT_GPIO_PWM_STATE
+#define TXT_GPIO_PWM_STATE "PWM %g %% at %u Hz"
+#endif
+#ifndef TXT_GPIO_DUTY
+#define TXT_GPIO_DUTY "Duty"
+#endif
+#ifndef TXT_GPIO_FREQUENCY
+#define TXT_GPIO_FREQUENCY "Frequency"
+#endif
+#ifndef TXT_GPIO_DUTY_HINT
+#define TXT_GPIO_DUTY_HINT "From 0 to 100 %"
+#endif
+#ifndef TXT_GPIO_FREQUENCY_HINT
+#define TXT_GPIO_FREQUENCY_HINT "From 10 to 40000 Hz"
+#endif
+#ifndef TXT_GPIO_TOO_MANY_PWM
+#define TXT_GPIO_TOO_MANY_PWM "Too many PWM pins or frequencies. Release one."
+#endif
+#ifndef TXT_GPIO_BAD_PWM
+#define TXT_GPIO_BAD_PWM "Not possible: the duty goes from 0 to 100 %, the frequency from 10 to 40000 Hz."
+#endif
 #ifndef TXT_CALIBRATE
 #define TXT_CALIBRATE "Calibrate the touch screen"
 #endif

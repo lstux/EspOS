@@ -321,6 +321,8 @@ static void open_wifi(lv_event_t *event) { eos_ui_wifi(); }
 
 static void open_bluetooth(lv_event_t *event) { eos_ui_bluetooth(); }
 
+static void open_gpio(lv_event_t *event) { eos_ui_gpio(); }
+
 static void open_theme(lv_event_t *event) { eos_ui_theme(); }
 
 static void turn_screen(lv_event_t *event)
@@ -382,6 +384,7 @@ static void build_settings(lv_obj_t *content)
     eos_net_get(&net);
     snprintf(text, sizeof(text), "%s.local", net.hostname);
     eos_ui_button(list, LV_SYMBOL_EDIT, TXT_NAME_TITLE, text, show_name, NULL);
+    eos_ui_button(list, LV_SYMBOL_CHARGE, "GPIO", TXT_GPIO_SUMMARY, open_gpio, NULL);
     eos_ui_button(list, LV_SYMBOL_LIST, TXT_ABOUT_TITLE, TXT_ABOUT_HINT, show_info, NULL);
     if (eos_touch_can_calibrate()) eos_ui_button(list, LV_SYMBOL_GPS, TXT_CALIBRATE, NULL, calibrate, NULL);
     if (eos_board_has_power_off()) eos_ui_button(list, LV_SYMBOL_POWER, TXT_POWER_OFF, NULL, power_off, NULL);

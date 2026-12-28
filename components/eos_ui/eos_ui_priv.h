@@ -78,6 +78,9 @@ void eos_ui_terminal(void);
 void eos_ui_wifi(void);
 void eos_ui_bluetooth(void);
 void eos_ui_settings(void);
+/** The free pins, then the one that was opened last */
+void eos_ui_gpio(void);
+void eos_ui_gpio_pin(void);
 /** The files, in the folder that was shown last */
 void eos_ui_files(void);
 /** Makes eos_ui_files() show the folder of the file @a path */

@@ -1,6 +1,6 @@
 # EspOS
 
-A reusable base for ESP32, ESP32-S3 and ESP32-P4: a Unix-like shell over USB and on the screen, WiFi, a web page, a graphical interface, Bluetooth LE keyboards, mice and gamepads, and apps run from the flash or the SD card. Version 0.12.0.
+A reusable base for ESP32, ESP32-S3 and ESP32-P4: a Unix-like shell over USB and on the screen, WiFi, a web page, a graphical interface, Bluetooth LE keyboards, mice and gamepads, and apps run from the flash or the SD card. Version 0.13.0.
 
 *Français : [README.fr.md](README.fr.md). The interface is in English; see [Languages](#languages).*
 
@@ -75,6 +75,10 @@ It is also at `http://espos.local/`, unless the name has been changed. The time 
 | `hostname lounge` | changes the name: `http://lounge.local/` |
 | `ntp SERVER`, `ntp off` | changes the time server, or stops the synchronisation |
 | `timezone CET-1CEST,M3.5.0,M10.5.0/3` | changes the time zone (Paris by default) |
+
+The screen does the same: Settings, "GPIO" lists the free pins with their state, and opens one to make it an input, an output or a PWM. For PWM, the duty starts at 0 % and moves by steps of 10 %, or can be typed, like the frequency.
+
+![The pins on the screen](docs/gpio.png)
 
 Apps have the same functions: `components/eos_gpio/include/eos_gpio.h`.
 

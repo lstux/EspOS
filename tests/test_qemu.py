@@ -341,6 +341,50 @@ def test_gpio(b):
     check("gpio: all free again", [p["pin"] for p in json.loads(b.http("/api/gpio")[1]) if p["mode"] != "free"], [])
 
 
+def test_gpio_screen(b):
+    """The first free pin, from the settings, with keys only"""
+    def keys(*args, wait=1):
+        b.run("keys send " + " ".join(args))
+        pause(wait)
+
+    pin = int(b.run("gpio").splitlines()[1].split()[0])
+    state = lambda: b.run(f"gpio {pin}").split(None, 1)[1]
+    keys("start", "next", "next", "next", "ok")         # Home > Settings
+    if b.screen().width >= 480:
+        keys("next")                                    # orientation: only with a touch screen
+    keys("next", "next", "next", "next", "next", "ok")  # GPIO: the first pin is selected
+    keys("ok")
+    check("gpio screen: nothing changes before a choice", state(), "free")
+    keys("ok")
+    check("gpio screen: high", state(), "output: high")
+    keys("next", "ok")
+    check("gpio screen: low", state(), "output: low")
+    keys("next", "ok")
+    check("gpio screen: PWM starts at 0 %", state(), "pwm 0 % at 1000 Hz")
+    keys("ok", "ok", "next", "ok")
+    check("gpio screen: duty by steps", state(), "pwm 10 % at 1000 Hz")
+    keys("next", "ok")
+    keys("backspace backspace", "7,5", "enter")
+    check("gpio screen: duty typed", state(), "pwm 7.5 % at 1000 Hz")
+    keys("next", "next", "next", "ok")
+    keys("backspace " * 4, "9", "enter")
+    check("gpio screen: a bad frequency is refused", state(), "pwm 7.5 % at 1000 Hz")
+    keys("backspace", "50", "enter")
+    check("gpio screen: frequency typed", state(), "pwm 7.5 % at 50 Hz")
+    keys("back")
+    keys("next", "next", "ok")                          # after PWM, that is selected
+    check("gpio screen: input with a pull-up", state(), has("input, pull-up"))      # the emulator has no resistors
+    before = b.screen()
+    b.run(f"gpio {pin} in down")
+    pause(1.5)
+    after = b.screen()
+    picture = lambda s: [s(x, y) for y in range(46, 80) for x in range(8, s.width, 2)]
+    check("gpio screen: shows a change made elsewhere", picture(before) != picture(after), True)
+    keys("next", "next", "ok")
+    check("gpio screen: released", state(), "free")
+    keys("start")
+
+
 def mdns_announces(b, name, timeout=15):
     """Looks for "<name>.local is at 10.0.2.15" in what the board sent since the last call."""
     end = time.time() + timeout
@@ -409,7 +453,7 @@ def free_ram(b):
 def test_elf(b):
     check("list", b.run("app list"), has("module      /sd/bin/hello.elf", "standalone  /sd/bin/hello.bin"))
     check("run by name, with arguments", b.run('hello one "two three"'),
-          has("Hello from hello, on ESP32 emulator with EspOS 0.12.0", "argument 1: one", "argument 2: two three"))
+          has("Hello from hello, on ESP32 emulator with EspOS 0.13.0", "argument 1: one", "argument 2: two three"))
     check("run by path, into a file", (b.run("app run /sd/bin/hello.elf > /data/out"), b.run("cat /data/out")), lambda t: "Hello from" in t[1])
     b.run("rm /data/out")
     check("a file that isn't an app", b.run("junk"), has("cannot be loaded"))
@@ -847,6 +891,7 @@ def part_system(b, workdir):
     test_editor(b)
     test_editor_files(b)
     test_drawing(b)
+    test_gpio_screen(b)
 
 
 def part_web(b, workdir):
@@ -884,6 +929,7 @@ def part_displays(b, workdir):
             other.boot()
             test_navigation(other)
             test_editor(other)
+            test_gpio_screen(other)
             if size == "large":
                 test_touch(other)
                 test_portrait(other)
