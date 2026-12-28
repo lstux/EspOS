@@ -2,7 +2,7 @@
 
 *Cette documentation en français correspond à une compilation en français : `EOS_LANG=fr tools/build.sh os …` (voir [README.md](README.md), section « Languages »). Les versions publiées sur GitHub sont en anglais.*
 
-Socle réutilisable pour ESP32, ESP32-S3 et ESP32-P4 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.12.0.
+Socle réutilisable pour ESP32, ESP32-S3 et ESP32-P4 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.13.0.
 
 ![L'interface dans l'émulateur](docs/ecran.png)
 
@@ -75,6 +75,8 @@ Elle est aussi à l'adresse `http://espos.local/`, sauf si le nom a été chang�
 | `hostname salon` | change le nom : `http://salon.local/` |
 | `ntp SERVEUR`, `ntp off` | change le serveur de temps, ou arrête la synchronisation |
 | `timezone CET-1CEST,M3.5.0,M10.5.0/3` | change le fuseau horaire (celui de Paris par défaut) |
+
+L'écran fait la même chose : Réglages, « GPIO » liste les broches libres avec leur état, et en ouvre une pour en faire une entrée, une sortie ou un PWM. En PWM, le rapport cyclique part de 0 % et avance par pas de 10 %, ou se tape au clavier, comme la fréquence.
 
 Les apps ont les mêmes fonctions : `components/eos_gpio/include/eos_gpio.h`.
 
