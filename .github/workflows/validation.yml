@@ -1,0 +1,47 @@
+name: Validation
+
+# À chaque push : une carte par puce ("quick" dans site/devices.json) et tous les tests.
+# Le firmware obtenu devient une version de test sur la page de flash (pages.yml).
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  pull_request:
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+    inputs:
+      boards:
+        description: "Cartes : quick, all, ou des noms séparés par des espaces (ex. t_hmi onx3248g035)"
+        default: quick
+
+permissions:
+  contents: read
+
+# Un nouveau push sur une PR annule la validation du précédent
+concurrency:
+  group: validation-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  boards:
+    runs-on: ubuntu-latest
+    outputs:
+      boards: ${{ steps.boards.outputs.boards }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: boards
+        env:
+          BOARDS: ${{ inputs.boards || 'quick' }}
+        run: |
+          boards=$(tools/boards.py $BOARDS)
+          echo "boards=$boards" | tee -a "$GITHUB_OUTPUT"
+
+  firmware:
+    needs: boards
+    uses: ./.github/workflows/firmware.yml
+    with:
+      boards: ${{ needs.boards.outputs.boards }}

@@ -1,0 +1,44 @@
+name: Page de flash
+
+# Un déploiement remplace tout le site. Il est donc toujours reconstruit en entier : la version stable
+# depuis la dernière release, les versions de test depuis les dernières validations réussies de main
+# et des PR ouvertes. Ainsi, publier une version n'efface jamais les autres.
+on:
+  workflow_call:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Validation]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency: pages
+
+jobs:
+  deploy:
+    if: ${{ github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: site
+        name: Assemble la page de flash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/build_site.py --github "$GITHUB_REPOSITORY"
+      - if: ${{ steps.site.outputs.ready == 'true' }}
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - if: ${{ steps.site.outputs.ready == 'true' }}
+        id: deployment
+        uses: actions/deploy-pages@v5

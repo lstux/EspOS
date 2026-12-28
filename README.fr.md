@@ -10,9 +10,12 @@ Socle réutilisable pour ESP32, ESP32-S3 et ESP32-P4 : shell de type Unix sur US
 
 ## Installer depuis le navigateur
 
-Sur un ordinateur avec Chrome ou Edge : <https://lstux.github.io/EspOS/>. La page installe la dernière version de `main`, garde les réglages lors d'une mise à jour, et contient un terminal série pour taper les commandes.
+Sur un ordinateur avec Chrome ou Edge : <https://lstux.github.io/EspOS/>. La page installe la version stable ou une version de test, garde les réglages lors d'une mise à jour, et contient un terminal série pour taper les commandes.
 
-GitHub compile chaque proposition de changement et la teste dans l'émulateur (`.github/workflows/firmware.yml`). Les fichiers d'une compilation se téléchargent en bas de sa page, dans l'onglet Actions.
+GitHub travaille en deux temps, visibles dans l'onglet Actions :
+
+- **Validation**, à chaque push sur `main` ou sur une PR : lance tous les tests et compile une carte par puce (`"quick"` dans `site/devices.json`). Si tout passe, le firmware rejoint la page de flash comme version de test, au nom de la PR ou de `main`. Pour essayer une autre carte, la lancer à la main (« Run workflow ») sur la branche, avec le nom des cartes, par exemple `t_hmi onx3248g035`, ou `all`.
+- **Publication**, lancée à la main sur `main` : compile toutes les cartes, lance les tests et crée une [release](https://github.com/lstux/EspOS/releases), qui devient la version stable de la page de flash.
 
 ## Installer sur une M5Stack Core avec esptool
 
@@ -171,7 +174,7 @@ Avec ESP-IDF 5.5 activé (`. $IDF_PATH/export.sh`) :
     tools/build.sh elf m5stack_core apps/hello           # module, lancé par le shell
     tools/build.sh standalone m5stack_core apps/hello    # image complète
 
-Les résultats sont dans `build/<carte>/`. Une nouvelle carte se décrit dans `configs/` et `components/eos_core/eos_board.c`. Pour la publier, l'ajouter aussi dans `.github/workflows/firmware.yml` et `site/devices.json`.
+Les résultats sont dans `build/<carte>/`. Une nouvelle carte se décrit dans `configs/` et `components/eos_core/eos_board.c`. Pour la publier, l'ajouter aussi dans `site/devices.json`.
 
 Tests dans l'émulateur (il faut `qemu-system-xtensa` d'Espressif et `mtools`) : compiler `os` pour `qemu`, `qemu_small` et `qemu_large`, `standalone` (`apps/hello`, `apps/snake`) pour `qemu`, `elf` de `apps/hello`, `apps/keys`, `apps/snake` et `tests/drawing` pour `m5stack_core`, puis lancer `python tests/test_qemu.py`.
 

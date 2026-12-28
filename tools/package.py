@@ -6,6 +6,7 @@
 Run it after `tools/build.sh` has built os, elf (apps/hello, apps/keys and apps/snake) and standalone (apps/hello) for the board. It writes:
   - manifest.json and the parts it lists, for the web flasher. The parts stay separate so that
     an update keeps the settings and /data;
+  - device.json, the text of the web flasher about the board, from site/devices.json;
   - espos-<board>.bin, the full image to flash at address 0;
   - sd.zip, to unpack at the root of an SD card.
 """
@@ -48,6 +49,10 @@ def main():
         "builds": [{"chipFamily": FAMILIES[chip], "parts": parts}],
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+
+    devices = json.loads((ROOT / "site/devices.json").read_text())["devices"]
+    device = next((d for d in devices if d["id"] == board), {"id": board, "name": board, "needs": f"a {board} board."})
+    (out / "device.json").write_text(json.dumps(device, indent=2) + "\n")
 
     subprocess.run([sys.executable, "-m", "esptool", "--chip", chip, "merge_bin",
                     "-o", str(out / f"espos-{board}.bin"), "@flash_args"], cwd=build / "os", check=True)

@@ -10,9 +10,12 @@ A reusable base for ESP32, ESP32-S3 and ESP32-P4: a Unix-like shell over USB and
 
 ## Install from the browser
 
-On a computer with Chrome or Edge: <https://lstux.github.io/EspOS/>. The page installs the latest version of `main`, keeps the settings on an update, and has a serial terminal to type commands.
+On a computer with Chrome or Edge: <https://lstux.github.io/EspOS/>. The page installs the stable version or a test version, keeps the settings on an update, and has a serial terminal to type commands.
 
-GitHub builds every proposed change and tests it in the emulator (`.github/workflows/firmware.yml`). The files of a build can be downloaded at the bottom of its page, in the Actions tab.
+GitHub works in two steps, both in the Actions tab:
+
+- **Validation**, on every push to `main` or to a pull request: runs all the tests, and builds one board per chip (`"quick"` in `site/devices.json`). If everything passes, the firmware joins the flash page as a test version, under the name of the pull request or of `main`. To try another board, run it by hand ("Run workflow") on the branch, with the names of the boards, for example `t_hmi onx3248g035`, or `all`.
+- **Publication**, run by hand on `main`: builds all the boards, runs the tests, and creates a [release](https://github.com/lstux/EspOS/releases), which becomes the stable version of the flash page.
 
 ## Install on an M5Stack Core with esptool
 
@@ -171,7 +174,7 @@ With ESP-IDF 5.5 active (`. $IDF_PATH/export.sh`):
     tools/build.sh elf m5stack_core apps/hello           # module, run by the shell
     tools/build.sh standalone m5stack_core apps/hello    # full image
 
-The results are in `build/<board>/`. A new board is described in `configs/` and `components/eos_core/eos_board.c`. To publish it, also add it to `.github/workflows/firmware.yml` and `site/devices.json`.
+The results are in `build/<board>/`. A new board is described in `configs/` and `components/eos_core/eos_board.c`. To publish it, also add it to `site/devices.json`.
 
 Tests in the emulator (needs Espressif's `qemu-system-xtensa` and `mtools`): build `os` for `qemu`, `qemu_small` and `qemu_large`, `standalone` (`apps/hello`, `apps/snake`) for `qemu`, `elf` of `apps/hello`, `apps/keys`, `apps/snake` and `tests/drawing` for `m5stack_core`, then run `python tests/test_qemu.py`.
 

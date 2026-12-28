@@ -5,6 +5,9 @@ Needs qemu-system-xtensa, mkfs.fat and mtools, and these builds:
     tools/build.sh os qemu                              (also qemu_small and qemu_large)
     tools/build.sh elf m5stack_core apps/hello          (also apps/keys, apps/snake and tests/drawing)
     tools/build.sh standalone qemu apps/hello           (also apps/snake)
+
+Without argument, runs everything in turn. `test_qemu.py parallel` runs the parts below at the same time,
+and `test_qemu.py <part>` only one of them: system, web or displays.
 """
 import base64
 import codecs
@@ -824,97 +827,142 @@ def test_standalone(b):
     b.boot()
 
 
-def main():
+def first_boot(b):
+    b.make_flash(BUILD / "qemu/os")
+    b.make_sd()
+    b.start()
+    match, _ = b.expect(r"password '([a-z2-9]{12})'", 40)
+    b.boot()
+    return match[1]
+
+
+def part_system(b, workdir):
+    password = first_boot(b)
+    check("the first password works on the web", b.http("/", password=password)[0], 200)
+    check("passwd refuses a short password", b.run("passwd short"), has("usage"))
+    b.run(f"passwd {PASSWORD}")
+    test_files(b)
+    test_screen(b)
+    test_navigation(b)
+    test_editor(b)
+    test_editor_files(b)
+    test_drawing(b)
+
+
+def part_web(b, workdir):
+    first_boot(b)
+    b.run(f"passwd {PASSWORD}")
+    test_bluetooth(b)
+    test_web(b)
+    test_web_files(b)
+    test_web_apps(b)
+    test_gpio(b)
+    test_network_name_and_time(b)
+    test_elf(b)
+    test_standalone(b)
+    print(b.run("info"))
+    b.run("theme light blue")
+    b.stop()
+    b.start(sd=False)
+    b.boot()
+    check("boots without an SD card", b.run("ls /"), lambda t: "sd" not in t)
+    check("the settings survive a restart", (b.run("passwd"), b.run("wifi status"), b.run("theme")),
+          lambda t: PASSWORD in t[0] and "Maison" in t[1] and "light #4C8DF5" in t[2])
+    check("Bluetooth devices too", b.run("bt"), has("keyboard  not connected  Clavier de test", "gamepad"))
+    check("the name and the time settings too", (b.run("hostname"), b.run("ntp"), mdns_announces(b, "salon-2")), lambda t: "salon-2" in t[0] and t[1:] == ("off", True))
+
+
+def part_displays(b, workdir):
+    b.make_sd()
+    for size in ("small", "large"):
+        print(f"-- {size} display")
+        other = Board(workdir)
+        other.flash = Path(workdir) / "other.bin"
+        other.make_flash(BUILD / f"qemu_{size}/os")
+        other.start()
+        try:
+            other.boot()
+            test_navigation(other)
+            test_editor(other)
+            if size == "large":
+                test_touch(other)
+                test_portrait(other)
+        finally:
+            other.stop()
+
+    if (BUILD / "qemu/os-fr").exists():     # EOS_LANG=fr tools/build.sh os qemu: not built by the CI
+        print("-- French")
+        french = Board(workdir)
+        french.flash = Path(workdir) / "french.bin"
+        french.make_flash(BUILD / "qemu/os-fr")
+        french.start()
+        try:
+            french.expect(r"password '([a-z2-9]{12})'", 40)
+            french.boot()
+            french.run(f"passwd {PASSWORD}")
+            check("the web page has its French dictionary", french.http("/"),
+                  lambda r: r[0] == 200 and '"@lang": "fr"' in r[1] and "Chercher les réseaux" in r[1] and "/*EOS_LANG*/" not in r[1])
+            test_navigation(french)
+        finally:
+            french.stop()
+
+    standalone = Board(workdir)
+    standalone.flash = Path(workdir) / "alone.bin"
+    standalone.make_flash(BUILD / "qemu/standalone-hello")
+    standalone.start(sd=False)
+    try:
+        standalone.expect(r"Hello from hello, .*finished with code 0", 40)
+        check("standalone image flashed on its own", True, True)
+    finally:
+        standalone.stop()
+    standalone.make_flash(BUILD / "qemu/standalone-snake")
+    standalone.start(sd=False)
+    try:
+        time.sleep(8)
+        s = standalone.screen()
+        check("standalone app that draws", [s(0, 0), s(2, 100)], [(16, 20, 16), (57, 77, 74)])
+    finally:
+        standalone.stop()
+
+
+PARTS = {"system": part_system, "web": part_web, "displays": part_displays}
+
+
+def run_part(name):
+    print(f"-- {name}")
     with tempfile.TemporaryDirectory() as workdir:
         b = Board(workdir)
-        b.make_flash(BUILD / "qemu/os")
-        b.make_sd()
         try:
-            b.start()
-            match, _ = b.expect(r"password '([a-z2-9]{12})'", 40)
-            b.boot()
-            check("the first password works on the web", b.http("/", password=match[1])[0], 200)
-            check("passwd refuses a short password", b.run("passwd short"), has("usage"))
-            b.run(f"passwd {PASSWORD}")
-            test_files(b)
-            test_screen(b)
-            test_navigation(b)
-            test_editor(b)
-            test_editor_files(b)
-            test_bluetooth(b)
-            test_drawing(b)
-            test_web(b)
-            test_web_files(b)
-            test_web_apps(b)
-            test_gpio(b)
-            test_network_name_and_time(b)
-            test_elf(b)
-            test_standalone(b)
-            print(b.run("info"))
-            b.run("theme light blue")
-            b.stop()
-            b.start(sd=False)
-            b.boot()
-            check("boots without an SD card", b.run("ls /"), lambda t: "sd" not in t)
-            check("the settings survive a restart", (b.run("passwd"), b.run("wifi status"), b.run("theme")),
-                  lambda t: PASSWORD in t[0] and "Maison" in t[1] and "light #4C8DF5" in t[2])
-            check("Bluetooth devices too", b.run("bt"), has("keyboard  not connected  Clavier de test", "gamepad"))
-            check("the name and the time settings too", (b.run("hostname"), b.run("ntp"), mdns_announces(b, "salon-2")), lambda t: "salon-2" in t[0] and t[1:] == ("off", True))
-
-            for size in ("small", "large"):
-                print(f"-- {size} display")
-                other = Board(workdir)
-                other.flash = Path(workdir) / "other.bin"
-                other.make_flash(BUILD / f"qemu_{size}/os")
-                other.start()
-                try:
-                    other.boot()
-                    test_navigation(other)
-                    test_editor(other)
-                    if size == "large":
-                        test_touch(other)
-                        test_portrait(other)
-                finally:
-                    other.stop()
-
-            if (BUILD / "qemu/os-fr").exists():     # EOS_LANG=fr tools/build.sh os qemu: not built by the CI
-                print("-- French")
-                french = Board(workdir)
-                french.flash = Path(workdir) / "french.bin"
-                french.make_flash(BUILD / "qemu/os-fr")
-                french.start()
-                try:
-                    french.expect(r"password '([a-z2-9]{12})'", 40)
-                    french.boot()
-                    french.run(f"passwd {PASSWORD}")
-                    check("the web page has its French dictionary", french.http("/"),
-                          lambda r: r[0] == 200 and '"@lang": "fr"' in r[1] and "Chercher les réseaux" in r[1] and "/*EOS_LANG*/" not in r[1])
-                    test_navigation(french)
-                finally:
-                    french.stop()
-
-            standalone = Board(workdir)
-            standalone.flash = Path(workdir) / "alone.bin"
-            standalone.make_flash(BUILD / "qemu/standalone-hello")
-            standalone.start(sd=False)
-            try:
-                standalone.expect(r"Hello from hello, .*finished with code 0", 40)
-                check("standalone image flashed on its own", True, True)
-            finally:
-                standalone.stop()
-            standalone.make_flash(BUILD / "qemu/standalone-snake")
-            standalone.start(sd=False)
-            try:
-                time.sleep(8)
-                s = standalone.screen()
-                check("standalone app that draws", [s(0, 0), s(2, 100)], [(16, 20, 16), (57, 77, 74)])
-            finally:
-                standalone.stop()
+            PARTS[name](b, workdir)
         except AssertionError as e:
             print(f"FAIL  {e}")
             check.failed += 1
         finally:
             b.stop()
+
+
+def run_parallel():
+    """Each part in its own process. Their output comes part by part, to stay readable."""
+    with tempfile.TemporaryDirectory() as logs:
+        running = {}
+        for name in PARTS:
+            with open(Path(logs) / name, "wb") as log:
+                running[name] = subprocess.Popen([sys.executable, __file__, name], stdout=log, stderr=subprocess.STDOUT)
+        failed = [name for name, process in running.items() if process.wait()]
+        for name in PARTS:
+            print((Path(logs) / name).read_text(errors="replace"))
+    print(f"Failed: {', '.join(failed)}" if failed else "All parts passed")
+    return 1 if failed else 0
+
+
+def main():
+    names = sys.argv[1:] or list(PARTS)
+    if names == ["parallel"]:
+        return run_parallel()
+    if unknown := set(names) - set(PARTS):
+        sys.exit(f"Unknown part: {', '.join(unknown)}")
+    for name in names:
+        run_part(name)
     print(f"\n{check.failed} failed" if check.failed else "\nAll passed")
     return 1 if check.failed else 0
 
