@@ -6,6 +6,7 @@
 /** A panel driver sets the colour format and the flush callback of @a display. */
 esp_err_t eos_panel_lcd_init(lv_display_t *display);
 esp_err_t eos_panel_qemu_init(lv_display_t *display);
+esp_err_t eos_panel_dsi_init(lv_display_t *display);
 
 /**
  * Shows pixels right away, without LVGL. Hold the display lock. The pixels are in the panel's own

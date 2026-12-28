@@ -18,6 +18,12 @@ menu "EspOS"
         config EOS_BOARD_T_HMI
             bool "LilyGO T-HMI (2.8 inch, 320x240)"
             depends on IDF_TARGET_ESP32S3
+        config EOS_BOARD_JC1060P470
+            bool "Guition JC1060P470C (7 inch, 1024x600)"
+            depends on IDF_TARGET_ESP32P4
+        config EOS_BOARD_JC4880P443
+            bool "Guition JC4880P443C (4.3 inch, 800x480)"
+            depends on IDF_TARGET_ESP32P4
         config EOS_BOARD_QEMU
             bool "ESP32 or ESP32-S3 emulator (tests)"
             depends on IDF_TARGET_ESP32 || IDF_TARGET_ESP32S3

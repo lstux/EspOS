@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS "eos_core.c" "eos_config.c" "eos_fs.c" "eos_path.c" "eos_board.c" "eos_battery.c" "eos_battery_curve.c" "eos_standalone.c"
+    SRCS "eos_core.c" "eos_config.c" "eos_fs.c" "eos_path.c" "eos_board.c" "eos_battery.c" "eos_battery_curve.c" "eos_turn.c" "eos_standalone.c"
     INCLUDE_DIRS "include"
     REQUIRES esp_common esp_driver_i2c
     PRIV_REQUIRES nvs_flash esp_adc littlefs fatfs vfs sdmmc esp_driver_sdspi esp_driver_sdmmc

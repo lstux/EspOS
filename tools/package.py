@@ -18,7 +18,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FAMILIES = {"esp32": "ESP32", "esp32s3": "ESP32-S3"}
+FAMILIES = {"esp32": "ESP32", "esp32s3": "ESP32-S3", "esp32p4": "ESP32-P4"}
 
 
 def main():

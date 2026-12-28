@@ -1,5 +1,6 @@
 #include "eos_board.h"
 #include "eos.h"
+#include "eos_turn.h"
 #include "sdkconfig.h"
 #include <string.h>
 #include "driver/gpio.h"
@@ -10,6 +11,7 @@
 #include "esp_sleep.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "soc/soc_caps.h"
 
 #if CONFIG_EOS_BOARD_M5STACK_CORE
 /* https://docs.m5stack.com/en/core/Basic */
@@ -60,6 +62,33 @@ static const eos_board_t s_board = {
     .touch_spi = { .sclk = 1, .miso = 4, .mosi = 3, .cs = 2, .irq = 9 },
     .battery = { EOS_BATTERY_ADC, .adc_pin = 5, .upper = 1, .lower = 1 },
     .speaker = -1,
+};
+#elif CONFIG_EOS_BOARD_JC1060P470 || CONFIG_EOS_BOARD_JC4880P443
+/*
+ * Guition, two boards around the same ESP32-P4 module, with an ESP32-C6 for the radio (its pins are in the settings of
+ * esp_hosted). From the documents of the manufacturer (https://github.com/wegi1/ESP32P4-JC1060P470C-I_W_Y), ESPHome's
+ * mipi_dsi component, https://github.com/pupmeister/JC1060P470C-I-W-Y and https://github.com/ultramcu/guition-jc4880p4-bsp.
+ */
+#define PIN(n) (1ULL << (n))
+static const eos_board_t s_board = {
+    .spi_mosi = -1, .spi_miso = -1, .spi_sclk = -1,
+    .sd = EOS_SD_SDMMC, .sd_cs = -1, .sd_clk = 43, .sd_cmd = 44, .sd_d0 = 39, .sd_ldo = 4,
+#if CONFIG_EOS_BOARD_JC1060P470
+    .name = "Guition JC1060P470C",
+    .display = { EOS_DISPLAY_JD9165, 1024, 600, .cs = -1, .dc = -1, .reset = 0, .backlight = 23 },
+    .touch_reset = 22, .touch_irq = 21,
+#else
+    .name = "Guition JC4880P443C",
+    .display = { EOS_DISPLAY_ST7701, 800, 480, .cs = -1, .dc = -1, .reset = 5, .backlight = 23, .portrait = true },
+    .touch_reset = 3, .touch_irq = -1,
+#endif
+    .buttons = { -1, 35, -1 },      /* BOOT */
+    .i2c_sda = 7, .i2c_scl = 8, .face_irq = -1,
+    .touch = EOS_TOUCH_GT911,
+    .speaker = 11,                  /* switches the amplifier on */
+    .other_pins = PIN(40) | PIN(41) | PIN(42)                                               /* SD card */
+                | PIN(14) | PIN(15) | PIN(16) | PIN(17) | PIN(18) | PIN(19) | PIN(54)       /* ESP32-C6 */
+                | PIN(9) | PIN(10) | PIN(12) | PIN(13) | PIN(48),                           /* sound */
 };
 #elif CONFIG_EOS_BOARD_QEMU
 #if CONFIG_EOS_QEMU_TOUCH
@@ -146,8 +175,10 @@ void eos_board_power_off(void)
     for (int i = 0; i < 2; i++) hold(s_board.power[i], false);
     vTaskDelay(pdMS_TO_TICKS(200));
     /* Still here: the power comes from USB */
+#if SOC_PM_SUPPORT_EXT0_WAKEUP
     rtc_gpio_pullup_en(s_board.buttons[1]);
     esp_sleep_enable_ext0_wakeup(s_board.buttons[1], 0);
+#endif
     esp_deep_sleep_start();
 }
 
@@ -235,4 +266,33 @@ esp_err_t eos_board_expander_get(int output, bool *high)
     if (err == ESP_OK) err = i2c_master_receive(device, &levels, 1, TIMEOUT_MS);
     if (err == ESP_OK) *high = levels >> output & 1;
     return err;
+}
+
+/* ---- Position of the image, see eos_turn.h ---- */
+
+#define KEY_FLIPPED "flipped"
+static eos_turn_t s_turn;
+
+/* In portrait on a landscape panel, the quarter turn goes the other way: that is the same as upside down */
+static bool turned_over(bool flipped) { return flipped != (s_portrait && !s_board.display.portrait); }
+
+const eos_turn_t *eos_turn_board(void)
+{
+    if (!s_turn.width) {
+        char text[4];
+        s_turn.quarter = s_board.display.portrait != s_portrait;
+        s_turn.flipped = turned_over(eos_config_get(KEY_FLIPPED, text, sizeof(text)) == ESP_OK && text[0] == '1');
+        s_turn.height = eos_screen_height();
+        s_turn.width = eos_screen_width();
+    }
+    return &s_turn;
+}
+
+bool eos_turn_flipped(void) { return turned_over(eos_turn_board()->flipped); }
+
+esp_err_t eos_turn_set_flipped(bool flipped)
+{
+    eos_turn_board();
+    s_turn.flipped = turned_over(flipped);
+    return eos_config_set(KEY_FLIPPED, flipped ? "1" : "0");
 }

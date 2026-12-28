@@ -12,10 +12,21 @@
 #elif CONFIG_IDF_TARGET_ESP32S3
 #include "esp32s3/rom/tjpgd.h"
 #define HAS_DECODER 1
+#elif CONFIG_LV_USE_TJPGD
+/* A later version of the same decoder, that comes with LVGL. It gives blue first. */
+#include "src/libs/tjpgd/tjpgd.h"
+#define HAS_DECODER 1
+#define BLUE_FIRST 1
+typedef uint8_t BYTE;
 #endif
 
 #if HAS_DECODER
-#define WORK_SIZE 3100          /* what TJpgDec asks for */
+/* What TJpgDec asks for */
+#if BLUE_FIRST
+#define WORK_SIZE 3500
+#else
+#define WORK_SIZE 3100
+#endif
 #define MAX_SCALE 3
 
 typedef struct {
@@ -25,7 +36,14 @@ typedef struct {
     int width, height;
 } image_t;
 
-static UINT read_input(JDEC *decoder, BYTE *out, UINT count)
+#if BLUE_FIRST
+typedef size_t input_size_t;
+typedef int output_result_t;
+#else
+typedef UINT input_size_t, output_result_t;
+#endif
+
+static input_size_t read_input(JDEC *decoder, BYTE *out, input_size_t count)
 {
     image_t *image = decoder->device;
     const size_t left = image->size - image->position;
@@ -35,13 +53,19 @@ static UINT read_input(JDEC *decoder, BYTE *out, UINT count)
     return count;
 }
 
-static UINT write_block(JDEC *decoder, void *block, JRECT *area)
+static output_result_t write_block(JDEC *decoder, void *block, JRECT *area)
 {
     image_t *image = decoder->device;
     const uint8_t *rgb = block;
     for (int y = area->top; y <= area->bottom; y++) {
         for (int x = area->left; x <= area->right; x++, rgb += 3) {
-            if (x < image->width && y < image->height) image->pixels[y * image->width + x] = EOS_RGB(rgb[0], rgb[1], rgb[2]);
+            if (x < image->width && y < image->height) {
+#if BLUE_FIRST
+                image->pixels[y * image->width + x] = EOS_RGB(rgb[2], rgb[1], rgb[0]);
+#else
+                image->pixels[y * image->width + x] = EOS_RGB(rgb[0], rgb[1], rgb[2]);
+#endif
+            }
         }
     }
     return 1;

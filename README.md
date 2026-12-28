@@ -1,12 +1,12 @@
 # EspOS
 
-A reusable base for ESP32 and ESP32-S3: a Unix-like shell over USB and on the screen, WiFi, a web page, a graphical interface, Bluetooth LE keyboards, mice and gamepads, and apps run from the flash or the SD card. Version 0.11.0.
+A reusable base for ESP32, ESP32-S3 and ESP32-P4: a Unix-like shell over USB and on the screen, WiFi, a web page, a graphical interface, Bluetooth LE keyboards, mice and gamepads, and apps run from the flash or the SD card. Version 0.12.0.
 
 *Français : [README.fr.md](README.fr.md). The interface is in English; see [Languages](#languages).*
 
 ![The interface in the emulator](docs/ecran.png)
 
-**What has been tested.** The shell, files, SD card, web page, apps, interface and keyboard layout are tested in Espressif's ESP32 emulator (`tests/test_qemu.py`). The emulator has no radio: WiFi is replaced by a simulated network, and the M5Stack firmware stops there when WiFi starts. Its screen, buttons and faces don't exist in it either. On real hardware, an M5Stack Core (4 MB) and an Open Nextion ONX2432G028 have been tried, with WiFi, the web page, the SD card, apps and the face keyboard. Bluetooth has been seen to receive on the ONX, but pairing with a real device has not been tried. The LilyGO T-HMI has been started, with its screen and its battery. The ONX3248G035, the 16 MB M5Stack and the generic ESP32-S3 are only compiled.
+**What has been tested.** The shell, files, SD card, web page, apps, interface and keyboard layout are tested in Espressif's ESP32 emulator (`tests/test_qemu.py`). The emulator has no radio: WiFi is replaced by a simulated network, and the M5Stack firmware stops there when WiFi starts. Its screen, buttons and faces don't exist in it either. On real hardware, an M5Stack Core (4 MB) and an Open Nextion ONX2432G028 have been tried, with WiFi, the web page, the SD card, apps and the face keyboard. Bluetooth has been seen to receive on the ONX, but pairing with a real device has not been tried. The LilyGO T-HMI has been started, with its screen and its battery. The ONX3248G035, the 16 MB M5Stack and the generic ESP32-S3 are only compiled. So are the two ESP32-P4 boards (Guition JC1060P470C and JC4880P443C), which no emulator covers: only the interface at their sizes has been seen, on the ESP32 one.
 
 ## Install from the browser
 
@@ -144,11 +144,29 @@ Alt + letter types the accents: a à, z â, e é, r è, t ê, u ù, i î, o ô, 
 
 Its touch screen is resistive. At the first start, touch the centre of the four crosses, with the stylus. To do it again: `calibrate`, Settings, or hold OK while the board starts. `poweroff`, also in Settings, switches the board off on battery. On USB it sleeps until OK is pressed.
 
+## Guition JC1060P470C and JC4880P443C (ESP32-P4)
+
+Two touch screens, 7 inch (1024x600) and 4.3 inch (800x480). The ESP32-P4 has no radio: an ESP32-C6 next to it does the WiFi and the Bluetooth, with the ESP-Hosted firmware that it comes with.
+
+**Two firmwares per board.** The ESP32-P4 changed with its revision 3.0, and a firmware for one kind does not start on the other. Read the revision first:
+
+    esptool --port PORT chip-id
+
+"revision v1.3", or anything below 3.0: `jc1060p470` or `jc4880p443`. "revision v3.0" and later: `jc1060p470_rev3` or `jc4880p443_rev3`.
+
+| Command | Use |
+|---|---|
+| `screen panel 1`, then `reboot` | JC1060P470C: the board was sold with two panels. EspOS expects the one with "V2" on the label at the back. If the image is white or full of noise, type this over USB for the other one. `screen panel 2` goes back |
+| `screen flip` | turns the image and the touch upside down. `screen portrait` also works on both boards |
+| `info` | the "WiFi chip" line gives the version of ESP-Hosted in the ESP32-C6, or "no answer" |
+
+The BOOT button goes back to the home screen. Sound, camera, Ethernet, RS485 and the battery level are not used yet.
+
 ## Build
 
 With ESP-IDF 5.5 active (`. $IDF_PATH/export.sh`):
 
-    tools/build.sh os m5stack_core                       # or m5stack_core_4mb, esp32s3, onx3248g035, onx2432g028, t_hmi, qemu
+    tools/build.sh os m5stack_core                       # or m5stack_core_4mb, esp32s3, onx3248g035, onx2432g028, t_hmi, jc1060p470, jc4880p443, qemu
     tools/build.sh os m5stack_core -p PORT flash monitor
     tools/build.sh elf m5stack_core apps/hello           # module, run by the shell
     tools/build.sh standalone m5stack_core apps/hello    # full image
@@ -195,7 +213,7 @@ See `apps/hello/hello.c`. The same source gives both forms:
 
 Between `eos_gfx_begin` and `eos_gfx_end`, the app has the whole screen and all the keys. The EspOS interface comes back afterwards. Drawing goes straight to the screen, with no copy in memory: to avoid flicker, redraw only what changes. An app run from a USB shell or from the web page also takes the screen.
 
-**Downloads and JPEG images.** `eos_http_get()` and, straight into a file, `eos_http_download()` (`eos_http.h`) download over HTTP or HTTPS, with the certificate checked, and can call the app meanwhile to draw the progress. `eos_jpeg_decode()` (`eos_image.h`) turns a baseline JPEG into pixels for `eos_gfx_bitmap()`. Downloads are left out of the 4 MB M5Stack firmware, which has no room for them, and JPEG decoding exists on ESP32 and ESP32-S3 only. Example: `tests/download/download.c`.
+**Downloads and JPEG images.** `eos_http_get()` and, straight into a file, `eos_http_download()` (`eos_http.h`) download over HTTP or HTTPS, with the certificate checked, and can call the app meanwhile to draw the progress. `eos_jpeg_decode()` (`eos_image.h`) turns a baseline JPEG into pixels for `eos_gfx_bitmap()`. Downloads are left out of the 4 MB M5Stack firmware, which has no room for them. Example: `tests/download/download.c`.
 
 A module can only reach the functions listed in `eos_app_symbols.c` (and part of the libc). If one is missing, the shell shows its name.
 
@@ -203,4 +221,4 @@ A module is not isolated: if it crashes, the board restarts.
 
 ## Licences
 
-Third-party code is included, with its licences: commands from BreezyBox (MIT, `components/eos_shell/breezybox`), and `mdns`, `elf_loader`, `cmake_utilities`, `littlefs` and `lvgl` (MIT) in `third_party`. The start-up sequence of the display comes from M5GFX (FreeBSD). The fonts are Montserrat and Font Awesome (OFL), and DejaVu Sans Mono (`components/eos_display/fonts`). EspOS itself is under GPL v3 (`LICENSE`).
+Third-party code is included, with its licences: commands from BreezyBox (MIT, `components/eos_shell/breezybox`), and `mdns`, `elf_loader`, `cmake_utilities`, `littlefs` and `lvgl` (MIT) in `third_party`, with `esp_hosted` and `esp_wifi_remote` (Apache 2.0) for the ESP32-P4. The JPEG decoder of LVGL has been changed, to reduce images. The start-up sequence of the M5Stack display comes from M5GFX (FreeBSD), those of the Guition boards from ESPHome. The fonts are Montserrat and Font Awesome (OFL), and DejaVu Sans Mono (`components/eos_display/fonts`). EspOS itself is under GPL v3 (`LICENSE`).

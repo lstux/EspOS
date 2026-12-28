@@ -7,6 +7,7 @@ Needs qemu-system-xtensa, mkfs.fat and mtools, and these builds:
     tools/build.sh standalone qemu apps/hello           (also apps/snake)
 """
 import base64
+import codecs
 import json
 import os
 import re
@@ -45,6 +46,7 @@ class Board:
         self.log = ""
         self.pos = 0
         self.process = None
+        self.decoder = codecs.getincrementaldecoder("utf-8")("replace")     # a read can stop in the middle of a character
 
     def make_flash(self, build):
         subprocess.run([sys.executable, "-m", "esptool", "--chip", "esp32", "merge_bin", "--fill-flash-size", "16MB",
@@ -92,7 +94,7 @@ class Board:
         while True:
             chunk = self.process.stdout.read()
             if chunk:
-                self.log += chunk.decode("utf-8", "replace").replace("\r\n", "\n")
+                self.log += self.decoder.decode(chunk).replace("\r\n", "\n")
             match = re.compile(pattern, re.S).search(self.log, self.pos)
             if match:
                 before = self.log[self.pos:match.start()]
@@ -397,7 +399,7 @@ def free_ram(b):
 def test_elf(b):
     check("list", b.run("app list"), has("module      /sd/bin/hello.elf", "standalone  /sd/bin/hello.bin"))
     check("run by name, with arguments", b.run('hello one "two three"'),
-          has("Hello from hello, on ESP32 emulator with EspOS 0.11.0", "argument 1: one", "argument 2: two three"))
+          has("Hello from hello, on ESP32 emulator with EspOS 0.12.0", "argument 1: one", "argument 2: two three"))
     check("run by path, into a file", (b.run("app run /sd/bin/hello.elf > /data/out"), b.run("cat /data/out")), lambda t: "Hello from" in t[1])
     b.run("rm /data/out")
     check("a file that isn't an app", b.run("junk"), has("cannot be loaded"))
@@ -597,6 +599,9 @@ def test_portrait(b):
         b.boot()
         pause(2)
 
+    # With Internet access, the clock would replace the name on the home screen at any moment
+    b.run("ntp off")
+    restart()
     touch(240, 304)                                     # home, with nothing highlighted
     landscape = look()
     check("portrait: chosen", (b.run("screen portrait"), b.run("screen")), lambda t: "reboot" in t[0] and "landscape" in t[1])

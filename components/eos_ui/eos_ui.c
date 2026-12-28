@@ -434,6 +434,8 @@ static int cmd_screen(int argc, char **argv)
 {
     if (argc == 1) {
         printf("Brightness %d%%, %s\n", eos_display_brightness(), eos_screen_portrait() ? "portrait" : "landscape");
+        if (eos_display_panel()) printf("Panel      %d\n", eos_display_panel());
+        if (eos_display_flipped()) printf("Upside down\n");
         return 0;
     }
     if (argc == 2 && (strcmp(argv[1], "portrait") == 0 || strcmp(argv[1], "landscape") == 0)) {
@@ -442,10 +444,23 @@ static int cmd_screen(int argc, char **argv)
         else printf("screen: %s\n", err == ESP_ERR_NOT_SUPPORTED ? "this display stays in landscape" : esp_err_to_name(err));
         return err != ESP_OK;
     }
+    if (argc == 2 && strcmp(argv[1], "flip") == 0) {
+        if (eos_display_set_flipped(!eos_display_flipped()) == ESP_OK) return 0;
+        printf("screen: this display cannot be turned\n");
+        return 1;
+    }
+    if (argc == 3 && strcmp(argv[1], "panel") == 0 && eos_display_panel()) {
+        if (eos_display_set_panel(atoi(argv[2])) == ESP_OK) {
+            printf("Type 'reboot' to use it.\n");
+            return 0;
+        }
+    }
     char *end;
     const long percent = strtol(argv[1], &end, 10);
     if (argc == 2 && end != argv[1] && !*end && eos_display_set_brightness(percent) == ESP_OK) return 0;
-    printf("usage: screen [brightness: 0 to 100 | portrait | landscape]\n");
+    printf("usage: screen [brightness: 0 to 100 | portrait | landscape]\n"
+           "       screen flip          turns the image upside down (MIPI displays)\n");
+    if (eos_display_panel()) printf("       screen panel 1|2     which panel the board has, when the image is wrong\n");
     return 2;
 }
 
@@ -455,7 +470,7 @@ esp_err_t eos_ui_start(void)
     if (err != ESP_OK) return err;
     err = eos_term_init();
     if (err != ESP_OK) return err;
-    const esp_console_cmd_t command = { .command = "screen", .help = "Show or set the brightness, or the orientation", .hint = "[0-100|portrait|landscape]", .func = cmd_screen };
+    const esp_console_cmd_t command = { .command = "screen", .help = "Show or set the brightness, or turn the image", .hint = "[0-100|portrait|landscape|flip]", .func = cmd_screen };
     esp_console_cmd_register(&command);
 
     eos_display_lock();

@@ -71,6 +71,8 @@ static int cmd_info(int argc, char **argv)
     printf("Chip      %s rev %u.%u, %u cores\n", i.chip, i.chip_revision / 100, i.chip_revision % 100, i.cores);
     printf("Flash     %u MB\n", (unsigned)(i.flash_size / (1024 * 1024)));
     printf("RAM       %u KB free, %u KB at the lowest\n", KB(i.ram_free), KB(i.ram_min_free));
+    char radio[32];
+    if (eos_wifi_chip(radio, sizeof(radio))) printf("WiFi chip %s\n", radio);
     printf("App code  %u KB free, largest block %u KB\n", KB(i.exec_free), KB(i.exec_largest));
     eos_battery_t battery;
     if (eos_battery(&battery)) {

@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        board: [m5stack_core, m5stack_core_4mb, esp32s3, onx3248g035, onx2432g028, t_hmi]
+        board: [m5stack_core, m5stack_core_4mb, esp32s3, onx3248g035, onx2432g028, t_hmi, jc1060p470, jc1060p470_rev3, jc4880p443, jc4880p443_rev3]
     steps:
       - uses: actions/checkout@v7
       - name: Compile EspOS et l'app d'exemple
@@ -74,6 +74,11 @@ jobs:
               tests/test_touch.c components/eos_input/eos_touch_calibration.c -o /tmp/test_touch && /tmp/test_touch
           cc -Wall -Wextra -fsanitize=address,undefined -I components/eos_core \
               tests/test_battery.c components/eos_core/eos_battery_curve.c -o /tmp/test_battery && /tmp/test_battery
+          cc -Wall -Wextra -fsanitize=address,undefined -I components/eos_core/include -I tests/host \
+              tests/test_turn.c components/eos_core/eos_turn.c -o /tmp/test_turn && /tmp/test_turn
+          cc -Wall -Wextra -fsanitize=address,undefined -DCONFIG_LV_USE_TJPGD=1 -DLV_USE_TJPGD=1 -DLV_CONF_SKIP \
+              -I components/eos_display/include -I tests/host -I third_party/lvgl \
+              tests/test_jpeg.c components/eos_display/eos_image.c third_party/lvgl/src/libs/tjpgd/tjpgd.c -o /tmp/test_jpeg && /tmp/test_jpeg
           SLOW=2 python tests/test_qemu.py
 
   emulator_s3:

@@ -41,6 +41,8 @@ typedef struct {
  * Safe to call more than once.
  */
 esp_err_t eos_wifi_start(void);
+/** On a board where another chip has the radio: the version of its firmware, or "no answer". @return false on the others. */
+bool eos_wifi_chip(char *out, size_t size);
 void eos_wifi_status(eos_wifi_status_t *out);
 /** @param[in,out] count the size of @a out, then the number of networks, strongest first */
 esp_err_t eos_wifi_scan(eos_wifi_network_t *out, uint16_t *count);

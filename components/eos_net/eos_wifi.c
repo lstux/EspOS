@@ -13,6 +13,9 @@
 #include "esp_netif.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
+#if CONFIG_ESP_HOSTED
+#include "esp_hosted.h"
+#endif
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 
@@ -154,7 +157,11 @@ esp_err_t eos_wifi_start(void)
     if (!s_lock) return ESP_ERR_NO_MEM;
 
     uint8_t mac[6];
+#if CONFIG_ESP_WIFI_REMOTE_ENABLED
+    esp_efuse_mac_get_default(mac);         /* the radio is in another chip */
+#else
     esp_read_mac(mac, ESP_MAC_WIFI_STA);
+#endif
     snprintf(s_ap_ssid, sizeof(s_ap_ssid), "EspOS-%02X%02X", mac[4], mac[5]);
 
     esp_err_t err = start_radio();
@@ -171,6 +178,18 @@ esp_err_t eos_wifi_start(void)
     }
     unlock();
     return err;
+}
+
+bool eos_wifi_chip(char *out, size_t size)
+{
+#if CONFIG_ESP_HOSTED
+    esp_hosted_coprocessor_fwver_t version = { 0 };
+    if (s_state == EOS_WIFI_OFF || esp_hosted_get_coprocessor_fwversion(&version) != ESP_OK) strlcpy(out, "no answer", size);
+    else snprintf(out, size, "ESP-Hosted %u.%u.%u", (unsigned)version.major1, (unsigned)version.minor1, (unsigned)version.patch1);
+    return true;
+#else
+    return false;
+#endif
 }
 
 void eos_wifi_status(eos_wifi_status_t *out)

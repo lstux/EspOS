@@ -11,3 +11,10 @@ void eos_display_unlock(void);
 /** 0 to 100 %. Saved. */
 esp_err_t eos_display_set_brightness(int percent);
 int eos_display_brightness(void);
+/** Some boards were sold with two different panels, that nothing tells apart. 1 or 2, or 0 when there is no choice. */
+int eos_display_panel(void);
+/** Saved. Takes effect at the next start. */
+esp_err_t eos_display_set_panel(int panel);
+/** Turns the image upside down, for a board mounted the other way round. Saved. ESP_ERR_NOT_SUPPORTED on the SPI displays. */
+esp_err_t eos_display_set_flipped(bool flipped);
+bool eos_display_flipped(void);

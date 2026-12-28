@@ -889,6 +889,21 @@ JRESULT jd_mcu_output(
             }
         }
     }
+    else {      /* EspOS: 1/8 scaling, that LVGL left out. The first pixel of each block has its mean value */
+        pix = (uint8_t *)jd->workbuf;
+        pc = jd->mcubuf + mx * my;
+        cb = pc[0] - 128;
+        cr = pc[64] - 128;
+        for(iy = 0; iy < my; iy += 8) {
+            py = jd->mcubuf + (iy ? 64 * (mx / 8) : 0);
+            for(ix = 0; ix < mx; ix += 8, py += 64) {
+                yy = *py;
+                *pix++ = /*B*/ BYTECLIP(yy + ((int)(1.772 * CVACC) * cb) / CVACC);
+                *pix++ = /*G*/ BYTECLIP(yy - ((int)(0.344 * CVACC) * cb + (int)(0.714 * CVACC) * cr) / CVACC);
+                *pix++ = /*R*/ BYTECLIP(yy + ((int)(1.402 * CVACC) * cr) / CVACC);
+            }
+        }
+    }
 
     /* Squeeze up pixel table if a part of MCU is to be truncated */
     mx >>= jd->scale;

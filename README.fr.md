@@ -2,11 +2,11 @@
 
 *Cette documentation en français correspond à une compilation en français : `EOS_LANG=fr tools/build.sh os …` (voir [README.md](README.md), section « Languages »). Les versions publiées sur GitHub sont en anglais.*
 
-Socle réutilisable pour ESP32 et ESP32-S3 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.11.0.
+Socle réutilisable pour ESP32, ESP32-S3 et ESP32-P4 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.12.0.
 
 ![L'interface dans l'émulateur](docs/ecran.png)
 
-**État des tests.** Shell, fichiers, SD, page web, apps, interface et disposition du clavier sont testés dans l'émulateur ESP32 d'Espressif (`tests/test_qemu.py`). L'émulateur n'a pas de radio : le WiFi y est remplacé par un réseau simulé, et le firmware de la M5Stack s'y arrête au démarrage du WiFi. L'écran, les boutons et les faces de la M5Stack n'y existent pas non plus. Le vrai WiFi et la M5Stack elle-même ne sont donc pas encore testés. Les versions ESP32-S3, Open Nextion (ONX3248G035, ONX2432G028) et LilyGO T-HMI sont seulement compilées ; leur interface tactile est testée avec `qemu_large`.
+**État des tests.** Shell, fichiers, SD, page web, apps, interface et disposition du clavier sont testés dans l'émulateur ESP32 d'Espressif (`tests/test_qemu.py`). L'émulateur n'a pas de radio : le WiFi y est remplacé par un réseau simulé, et le firmware de la M5Stack s'y arrête au démarrage du WiFi. L'écran, les boutons et les faces de la M5Stack n'y existent pas non plus. Le vrai WiFi et la M5Stack elle-même ne sont donc pas encore testés. Les versions ESP32-S3, Open Nextion (ONX3248G035, ONX2432G028) et LilyGO T-HMI sont seulement compilées ; leur interface tactile est testée avec `qemu_large`. Les deux cartes ESP32-P4 (Guition JC1060P470C et JC4880P443C) sont aussi seulement compilées, et aucun émulateur ne les couvre : seule l'interface à leurs tailles a été vue, sur celui de l'ESP32.
 
 ## Installer depuis le navigateur
 
@@ -144,11 +144,29 @@ Alt + lettre écrit les accents : a à, z â, e é, r è, t ê, u ù, i î, o ô
 
 Son tactile est résistif. Au premier démarrage, toucher le centre des quatre croix, avec le stylet. Pour recommencer : `calibrate`, les Réglages, ou garder OK appuyé pendant le démarrage. `poweroff`, aussi dans les Réglages, éteint la carte sur batterie. Sur USB elle dort jusqu'à un appui sur OK.
 
+## Guition JC1060P470C et JC4880P443C (ESP32-P4)
+
+Deux écrans tactiles, 7 pouces (1024x600) et 4,3 pouces (800x480). L'ESP32-P4 n'a pas de radio : un ESP32-C6 à côté fait le WiFi et le Bluetooth, avec le firmware ESP-Hosted livré dedans.
+
+**Deux firmwares par carte.** L'ESP32-P4 a changé avec sa révision 3.0, et un firmware prévu pour l'une ne démarre pas sur l'autre. Lire d'abord la révision :
+
+    esptool --port PORT chip-id
+
+« revision v1.3 », ou toute révision avant 3.0 : `jc1060p470` ou `jc4880p443`. « revision v3.0 » et après : `jc1060p470_rev3` ou `jc4880p443_rev3`.
+
+| Commande | Usage |
+|---|---|
+| `screen panel 1`, puis `reboot` | JC1060P470C : la carte a été vendue avec deux dalles. EspOS attend celle marquée « V2 » sur l'étiquette au dos. Si l'image est blanche ou pleine de parasites, taper ceci sur USB pour l'autre. `screen panel 2` revient en arrière |
+| `screen flip` | retourne l'image et le tactile. `screen portrait` marche aussi sur les deux cartes |
+| `info` | la ligne « WiFi chip » donne la version d'ESP-Hosted dans l'ESP32-C6, ou « no answer » |
+
+Le bouton BOOT ramène à l'accueil. Le son, la caméra, l'Ethernet, le RS485 et le niveau de batterie ne sont pas encore utilisés.
+
 ## Compiler
 
 Avec ESP-IDF 5.5 activé (`. $IDF_PATH/export.sh`) :
 
-    tools/build.sh os m5stack_core                       # ou m5stack_core_4mb, esp32s3, onx3248g035, onx2432g028, t_hmi, qemu
+    tools/build.sh os m5stack_core                       # ou m5stack_core_4mb, esp32s3, onx3248g035, onx2432g028, t_hmi, jc1060p470, jc4880p443, qemu
     tools/build.sh os m5stack_core -p PORT flash monitor
     tools/build.sh elf m5stack_core apps/hello           # module, lancé par le shell
     tools/build.sh standalone m5stack_core apps/hello    # image complète
@@ -181,7 +199,7 @@ Voir `apps/hello/hello.c`. Le même source donne les deux formes :
 
 Entre `eos_gfx_begin` et `eos_gfx_end`, l'app a tout l'écran et toutes les touches. L'interface d'EspOS revient ensuite. Le dessin va directement à l'écran, sans copie en mémoire : pour éviter les clignotements, ne redessiner que ce qui change. Une app lancée d'un shell USB ou de la page web prend aussi l'écran.
 
-**Téléchargements et images JPEG.** `eos_http_get()` et, directement dans un fichier, `eos_http_download()` (`eos_http.h`) téléchargent en HTTP ou en HTTPS, certificat vérifié, et peuvent appeler l'app pendant ce temps pour dessiner l'avancement. `eos_jpeg_decode()` (`eos_image.h`) transforme un JPEG « baseline » en pixels pour `eos_gfx_bitmap()`. Les téléchargements sont absents du firmware M5Stack 4 Mo, qui n'a pas la place, et le décodage JPEG n'existe que sur ESP32 et ESP32-S3. Exemple : `tests/download/download.c`.
+**Téléchargements et images JPEG.** `eos_http_get()` et, directement dans un fichier, `eos_http_download()` (`eos_http.h`) téléchargent en HTTP ou en HTTPS, certificat vérifié, et peuvent appeler l'app pendant ce temps pour dessiner l'avancement. `eos_jpeg_decode()` (`eos_image.h`) transforme un JPEG « baseline » en pixels pour `eos_gfx_bitmap()`. Les téléchargements sont absents du firmware M5Stack 4 Mo, qui n'a pas la place. Exemple : `tests/download/download.c`.
 
 Un module n'a accès qu'aux fonctions listées dans `eos_app_symbols.c` (et à une partie de la libc). S'il en manque une, le shell affiche son nom.
 
@@ -189,4 +207,4 @@ Un module n'est pas isolé : s'il plante, la carte redémarre.
 
 ## Licences
 
-Code tiers inclus, avec ses licences : commandes de BreezyBox (MIT, `components/eos_shell/breezybox`), et `mdns`, `elf_loader`, `cmake_utilities`, `littlefs` et `lvgl` (MIT) dans `third_party`. La séquence de démarrage de l'écran vient de M5GFX (FreeBSD). Les polices sont Montserrat et Font Awesome (OFL), et DejaVu Sans Mono (`components/eos_display/fonts`). EspOS lui-même est sous GPL v3 (`LICENSE`).
+Code tiers inclus, avec ses licences : commandes de BreezyBox (MIT, `components/eos_shell/breezybox`), et `mdns`, `elf_loader`, `cmake_utilities`, `littlefs` et `lvgl` (MIT) dans `third_party`, avec `esp_hosted` et `esp_wifi_remote` (Apache 2.0) pour l'ESP32-P4. Le décodeur JPEG de LVGL a été modifié, pour réduire les images. La séquence de démarrage de l'écran de la M5Stack vient de M5GFX (FreeBSD), celles des cartes Guition d'ESPHome. Les polices sont Montserrat et Font Awesome (OFL), et DejaVu Sans Mono (`components/eos_display/fonts`). EspOS lui-même est sous GPL v3 (`LICENSE`).

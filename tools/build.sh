@@ -32,14 +32,16 @@ case $kind in
 esac
 
 lang=${EOS_LANG:-en}
-defaults="$root/configs/common.defaults;$config"
+target=$(sed -n 's/^CONFIG_IDF_TARGET="\(.*\)"/\1/p' "$config")
+defaults="$root/configs/common.defaults"
+[ -f "$root/configs/common_$target.defaults" ] && defaults="$defaults;$root/configs/common_$target.defaults"
+defaults="$defaults;$config"
 if [ "$lang" != en ]; then
     [ -f "$root/configs/lang_$lang.defaults" ] || { echo "Unknown language: $lang. Known: en $(cd "$root/configs" && ls lang_* | sed 's/lang_//;s/\.defaults//' | tr '\n' ' ')"; exit 2; }
     defaults="$defaults;$root/configs/lang_$lang.defaults"
     build=$build-$lang
 fi
 
-target=$(sed -n 's/^CONFIG_IDF_TARGET="\(.*\)"/\1/p' "$config")
 goal=("$@")
 if [ ${#goal[@]} -eq 0 ]; then
     if [ "$kind" = elf ]; then goal=(elf); else goal=(build); fi
