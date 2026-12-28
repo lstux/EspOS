@@ -1,0 +1,73 @@
+name: Publication
+
+# À lancer à la main (onglet Actions > Publication > Run workflow), sur main :
+# compile toutes les cartes, teste, crée une release et en fait la version stable de la page de flash.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: publication
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  boards:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    outputs:
+      boards: ${{ steps.boards.outputs.boards }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: boards
+        run: |
+          boards=$(tools/boards.py all)
+          echo "boards=$boards" | tee -a "$GITHUB_OUTPUT"
+
+  firmware:
+    needs: boards
+    uses: ./.github/workflows/firmware.yml
+    with:
+      boards: ${{ needs.boards.outputs.boards }}
+
+  release:
+    needs: firmware
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: espos-*
+          path: dist
+          merge-multiple: true
+      - name: Crée la release
+        run: |
+          (cd dist && for board in */; do zip -qr "espos-${board%/}.zip" "$board"; done)
+          version=$(sed -n 's/#define EOS_VERSION "\(.*\)"/\1/p' components/eos_core/include/eos.h)
+          tag=v$version
+          # La même version déjà publiée depuis un autre commit : on ajoute le commit au nom
+          if published=$(git ls-remote --exit-code origin "refs/tags/$tag" | cut -f1) && [ "$published" != "$GITHUB_SHA" ]; then
+              tag=$tag-${GITHUB_SHA::7}
+          fi
+          if gh release view "$tag" > /dev/null 2>&1; then
+              gh release upload "$tag" dist/*.zip --clobber
+          else
+              gh release create "$tag" dist/*.zip --target "$GITHUB_SHA" --title "EspOS ${tag#v}" --generate-notes --latest
+          fi
+
+  pages:
+    needs: release
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml

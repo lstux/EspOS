@@ -1,34 +1,43 @@
-name: Firmware et page de flash
+name: Firmware
 
+# Compile les cartes demandées et lance les tests. Appelé par validation.yml et publication.yml.
 on:
-  push:
-    branches: [main]
-    paths-ignore: ["**.md"]
-  pull_request:
-    paths-ignore: ["**.md"]
-  workflow_dispatch:
+  workflow_call:
+    inputs:
+      boards:
+        description: Cartes à compiler, comme liste JSON
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 env:
   IDF_COMPONENT_MANAGER: "0"   # tout est dans third_party
+  # Ce qui n'a pas changé depuis la dernière compilation n'est pas recompilé
+  IDF_CCACHE_ENABLE: "1"
+  CCACHE_DIR: /tmp/ccache
+  CCACHE_MAXSIZE: 300M
 
 defaults:
   run:
     shell: bash
 
 jobs:
-  # Pour ajouter une carte : son nom ici, et une entrée dans site/devices.json.
   build:
     runs-on: ubuntu-latest
     container: espressif/idf:v5.5.7
     strategy:
       fail-fast: false
       matrix:
-        board: [m5stack_core, m5stack_core_4mb, esp32s3, onx3248g035, onx2432g028, t_hmi, jc1060p470, jc1060p470_rev3, jc4880p443, jc4880p443_rev3]
+        board: ${{ fromJSON(inputs.boards) }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: /tmp/ccache
+          key: ccache-${{ matrix.board }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-${{ matrix.board }}-
       - name: Compile EspOS et l'app d'exemple
         run: |
           . "$IDF_PATH/export.sh" > /dev/null
@@ -38,9 +47,12 @@ jobs:
           tools/build.sh elf ${{ matrix.board }} apps/snake
           tools/build.sh standalone ${{ matrix.board }} apps/hello
       - name: Prépare les fichiers à flasher
+        env:
+          # Dans une PR, GITHUB_SHA est une fusion provisoire : on affiche le commit de la branche
+          REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           . "$IDF_PATH/export.sh" > /dev/null
-          python tools/package.py ${{ matrix.board }} "${GITHUB_SHA::7}"
+          python tools/package.py ${{ matrix.board }} "${REVISION::7}"
       - uses: actions/upload-artifact@v7
         with:
           name: espos-${{ matrix.board }}
@@ -51,6 +63,11 @@ jobs:
     container: espressif/idf:v5.5.7
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: /tmp/ccache
+          key: ccache-emulator-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-emulator-
       - name: Outils pour l'image de carte SD
         run: apt-get update -qq && apt-get install -y -qq mtools dosfstools
       - name: Compile pour l'émulateur
@@ -65,6 +82,7 @@ jobs:
           tools/build.sh elf m5stack_core tests/drawing
           tools/build.sh standalone qemu apps/hello
           tools/build.sh standalone qemu apps/snake
+          ccache --show-stats
       - name: Tests dans l'émulateur ESP32
         run: |
           . "$IDF_PATH/export.sh" > /dev/null
@@ -79,13 +97,18 @@ jobs:
           cc -Wall -Wextra -fsanitize=address,undefined -DCONFIG_LV_USE_TJPGD=1 -DLV_USE_TJPGD=1 -DLV_CONF_SKIP \
               -I components/eos_display/include -I tests/host -I third_party/lvgl \
               tests/test_jpeg.c components/eos_display/eos_image.c third_party/lvgl/src/libs/tjpgd/tjpgd.c -o /tmp/test_jpeg && /tmp/test_jpeg
-          SLOW=2 python tests/test_qemu.py
+          SLOW=2 python tests/test_qemu.py parallel
 
   emulator_s3:
     runs-on: ubuntu-latest
     container: espressif/idf:v5.5.7
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: /tmp/ccache
+          key: ccache-emulator_s3-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-emulator_s3-
       - name: Compile pour l'émulateur ESP32-S3
         run: |
           . "$IDF_PATH/export.sh" > /dev/null
@@ -97,36 +120,3 @@ jobs:
           . "$IDF_PATH/export.sh" > /dev/null
           pip install -q pillow
           python tests/test_s3.py
-
-  site:
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: espos-*
-          path: dist
-          merge-multiple: true
-      - name: Assemble la page de flash
-        run: tools/build_site.sh
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: _site
-
-  # Publie seulement depuis main, et seulement si les tests passent.
-  deploy:
-    if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
-    needs: [emulator, emulator_s3, site]
-    runs-on: ubuntu-latest
-    concurrency: pages
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/configure-pages@v6
-      - id: deployment
-        uses: actions/deploy-pages@v5

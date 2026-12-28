@@ -25,6 +25,8 @@ input{font-family:ui-monospace,monospace}
   <p>On a computer, with Chrome or Edge.</p>
   <section class="panel">
     <h2>1. Install</h2>
+    <p><label>Version<select id="version-choice"></select></label></p>
+    <p id="test" class="muted" hidden>Test version, to try a change before it is published: <a id="change">what it holds</a>. Only the boards already built are listed.</p>
     <p><label>Board<select id="device"><option value="">Choose…</option></select></label></p>
     <div id="info" hidden>
       <p><strong>You need:</strong> <span id="needs"></span></p>
@@ -68,30 +70,53 @@ input{font-family:ui-monospace,monospace}
   const show = (s, on) => { $(s).hidden = !on; };
 
   const install = $("esp-web-install-button");
+  const choice = $("#version-choice");
   const select = $("#device");
-  const { devices } = await (await fetch("./devices.json")).json();
-  for (const d of devices) select.add(new Option(d.name, d.id));
-  select.onchange = async () => {
-    const device = devices.find((d) => d.id === select.value);
+  // ?version=pr-9&board=t_hmi opens the page on a version and a board
+  const asked = new URLSearchParams(location.search);
+  let versions = [];
+  try { ({ versions } = await (await fetch("./versions.json", { cache: "no-store" })).json()); } catch { show("#missing", true); }
+  for (const v of versions) choice.add(new Option(v.name, v.id));
+  const version = () => versions.find((v) => v.id === choice.value);
+
+  const chooseBoard = async () => {
+    const device = version()?.devices.find((d) => d.id === select.value);
     for (const s of ["#info", "#missing", "#files", "esp-web-install-button"]) show(s, false);
     if (!device) return;
+    const base = `./${version().id}/${device.id}`;
     $("#needs").textContent = device.needs;
     for (const key of ["note", "tip"]) { $(`#${key}`).textContent = device[key] || ""; show(`#${key}`, !!device[key]); }
     show("#info", true);
+    const current = () => base === `./${choice.value}/${select.value}`;
     try {
-      const response = await fetch(`./${device.id}/manifest.json`, { cache: "no-store" });
+      const response = await fetch(`${base}/manifest.json`, { cache: "no-store" });
       if (!response.ok) throw new Error(response.status);
       const manifest = await response.json();
       await import("./esp-web-tools/install-button.js");
-      if (select.value !== device.id) return;
-      install.setAttribute("manifest", `./${device.id}/manifest.json`);
+      if (!current()) return;
+      install.setAttribute("manifest", `${base}/manifest.json`);
       $("#version").textContent = manifest.version;
-      $("#image").href = `./${device.id}/espos-${device.id}.bin`;
-      $("#sd").href = `./${device.id}/sd.zip`;
+      $("#image").href = `${base}/espos-${device.id}.bin`;
+      $("#sd").href = `${base}/sd.zip`;
       show("#files", true);
       show("esp-web-install-button", true);
-    } catch { if (select.value === device.id) show("#missing", true); }
+    } catch { if (current()) show("#missing", true); }
   };
+  const chooseVersion = (board) => {
+    const v = version();
+    if (!v) return;
+    show("#test", !!v.test);
+    show("#change", !!v.url);
+    if (v.url) $("#change").href = v.url;
+    select.length = 1;
+    for (const d of v.devices) select.add(new Option(d.name, d.id));
+    select.value = v.devices.some((d) => d.id === board) ? board : "";
+    chooseBoard();
+  };
+  select.onchange = chooseBoard;
+  choice.onchange = () => chooseVersion(select.value);
+  if (versions.some((v) => v.id === asked.get("version"))) choice.value = asked.get("version");
+  chooseVersion(asked.get("board"));
 
   const log = $("#log");
   let port, reader, text = "";
