@@ -43,6 +43,11 @@
 #define TXT_DARK_BACKGROUND "Fond sombre"
 #define TXT_COLOUR_SUMMARY_LIGHT "%s, fond clair"
 #define TXT_COLOUR_SUMMARY_DARK "%s, fond sombre"
+#define TXT_ORIENTATION "Orientation"
+#define TXT_LANDSCAPE "Paysage"
+#define TXT_PORTRAIT "Portrait"
+#define TXT_ORIENTATION_HINT "La carte redémarre pour tourner l'écran."
+#define TXT_ORIENTATION_UNSAVED "La carte redémarre pour tourner l'écran. Enregistre ou abandonne d'abord les changements de ce fichier :\n%s"
 #define TXT_CALIBRATE "Calibrer le tactile"
 #define TXT_TOUCH_CROSSES "Touche le centre de chaque croix"
 #define TXT_TOUCH_CROSSES_AGAIN "Raté. Touche à nouveau chaque croix."
@@ -66,7 +71,7 @@
 #define TXT_CONNECTING "Connexion..."
 #define TXT_OFFLINE "Hors ligne"
 #define TXT_NO_TERMINAL_MEMORY "Pas assez de mémoire pour le terminal.\n"
-#define TXT_TERMINAL_GREETING "EspOS %s. Tape help pour les commandes.\n"
+#define TXT_TERMINAL_GREETING "EspOS %s. Commandes : tape help.\n"
 
 /* Bluetooth */
 #define TXT_BT_ONE_CONNECTED "%d appareil connecté"

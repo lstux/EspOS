@@ -172,13 +172,32 @@ static void add_system_icons(lv_obj_t *grid)
     }
 }
 
-/* The clock, a line with the files and some apps, and the system's icons at the bottom */
+/* The system's icons, then as many apps as there is room for */
+static void add_all_icons(lv_obj_t *content, int x, int y, int width)
+{
+    const int height = lv_obj_get_style_height(content, 0) - y;
+    lv_obj_t *grid = eos_ui_icon_grid(content, width);
+    lv_obj_set_pos(grid, x, y);
+    add_system_icons(grid);
+    add_files_icon(grid);
+    s_icons_left = LV_MAX(eos_ui_icon_columns(width) * (height / (eos_ui_icon_height() + 2)) - (int)lv_obj_get_child_count(grid), 0);
+    eos_apps_list(visit_home_app, grid);
+}
+
+/*
+ * The clock, a line with the files and some apps, and the system's icons at the bottom. In portrait, these don't fit
+ * in one line: all the icons follow each other.
+ */
 static void build_standard_home(lv_obj_t *content)
 {
     s_time = add_label(content, &eos_font_big);
     lv_obj_align(s_time, LV_ALIGN_TOP_MID, 0, 4);
     s_date = add_label(content, &eos_font_text);
     lv_obj_align(s_date, LV_ALIGN_TOP_MID, 0, 38);
+    if (eos_ui_width() < eos_ui_height()) {
+        add_all_icons(content, 0, 66, eos_ui_width());
+        return;
+    }
     lv_obj_t *apps = eos_ui_icon_grid(content, eos_ui_width());
     lv_obj_align(apps, LV_ALIGN_BOTTOM_MID, 0, -eos_ui_icon_height() - 4);
     add_files_icon(apps);
@@ -207,14 +226,7 @@ static void build_large_home(lv_obj_t *content)
     lv_obj_set_style_bg_color(s_card, EOS_COLOR_SURFACE, 0);
     lv_obj_set_style_bg_opa(s_card, LV_OPA_70, 0);
 
-    const int width = wide ? eos_ui_width() - side : eos_ui_width();
-    const int height = lv_obj_get_style_height(content, 0) - top;
-    lv_obj_t *grid = eos_ui_icon_grid(content, width);
-    lv_obj_set_pos(grid, wide ? side : 0, top + 8);
-    add_system_icons(grid);
-    add_files_icon(grid);
-    s_icons_left = LV_MAX(eos_ui_icon_columns(width) * ((height - 8) / (eos_ui_icon_height() + 2)) - (int)lv_obj_get_child_count(grid), 0);
-    eos_apps_list(visit_home_app, grid);
+    add_all_icons(content, wide ? side : 0, top + 8, wide ? eos_ui_width() - side : eos_ui_width());
 }
 
 static void build_home(lv_obj_t *content)

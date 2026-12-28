@@ -14,7 +14,7 @@
 #define CELL 12
 #define TOP 24
 #define MAX_COLUMNS 40
-#define MAX_ROWS 30
+#define MAX_ROWS 37          /* a 320x480 display in portrait */
 #define FIRST_STEP_MS 220
 #define LAST_STEP_MS 80
 

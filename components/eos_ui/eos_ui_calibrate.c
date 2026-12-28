@@ -5,6 +5,7 @@
 #include "eos_gfx.h"
 
 #include <stdio.h>
+#include <string.h>
 #include "driver/gpio.h"
 #include "esp_console.h"
 #include "freertos/FreeRTOS.h"
@@ -23,10 +24,22 @@ static void draw_cross(int x, int y, eos_color_t color)
     eos_gfx_circle(x, y, 5, color);
 }
 
+/* In the middle, on as many lines as it takes */
 static void draw_message(const char *text)
 {
+    const int line_height = eos_gfx_text_height(EOS_FONT_TEXT);
+    int y = eos_gfx_height() / 2 - line_height;
     eos_gfx_fill(0, 0, eos_gfx_width(), eos_gfx_height(), EOS_BLACK);
-    eos_gfx_text((eos_gfx_width() - eos_gfx_text_width(text, EOS_FONT_TEXT)) / 2, eos_gfx_height() / 2 - 8, text, EOS_FONT_TEXT, EOS_WHITE, EOS_BLACK);
+    while (*text) {
+        char line[96];
+        strlcpy(line, text, sizeof(line));
+        char *space;
+        while (eos_gfx_text_width(line, EOS_FONT_TEXT) > eos_gfx_width() - 8 && (space = strrchr(line, ' '))) *space = '\0';
+        eos_gfx_text((eos_gfx_width() - eos_gfx_text_width(line, EOS_FONT_TEXT)) / 2, y, line, EOS_FONT_TEXT, EOS_WHITE, EOS_BLACK);
+        y += line_height;
+        text += strlen(line);
+        while (*text == ' ') text++;
+    }
 }
 
 /* @return false when it takes too long */

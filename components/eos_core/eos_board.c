@@ -1,5 +1,7 @@
 #include "eos_board.h"
+#include "eos.h"
 #include "sdkconfig.h"
+#include <string.h>
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
 #include "driver/rtc_io.h"
@@ -95,6 +97,31 @@ static const eos_board_t s_board = {
 #endif
 
 const eos_board_t *eos_board(void) { return &s_board; }
+
+/* ---- Orientation ---- */
+
+#define ORIENTATION_KEY "orientation"
+
+static bool s_portrait;
+
+bool eos_screen_can_turn(void) { return s_board.display.kind != EOS_DISPLAY_NONE && s_board.touch != EOS_TOUCH_NONE; }
+bool eos_screen_portrait(void) { return s_portrait; }
+int eos_screen_width(void) { return s_portrait ? s_board.display.height : s_board.display.width; }
+int eos_screen_height(void) { return s_portrait ? s_board.display.width : s_board.display.height; }
+
+esp_err_t eos_screen_save_portrait(bool portrait)
+{
+    if (!eos_screen_can_turn()) return ESP_ERR_NOT_SUPPORTED;
+    return eos_config_set(ORIENTATION_KEY, portrait ? "portrait" : "landscape");
+}
+
+void eos_screen_load(void)
+{
+    char text[12];
+    s_portrait = eos_screen_can_turn() && eos_config_get(ORIENTATION_KEY, text, sizeof(text)) == ESP_OK && strcmp(text, "portrait") == 0;
+}
+
+/* ---- Power ---- */
 
 static void hold(int pin, bool high)
 {

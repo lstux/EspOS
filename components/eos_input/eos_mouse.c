@@ -16,7 +16,7 @@ static int limit(int value, int size) { return value < 0 ? 0 : value >= size ? s
 
 void eos_mouse_report(int dx, int dy, int wheel, uint8_t buttons)
 {
-    const int width = eos_board()->display.width, height = eos_board()->display.height;
+    const int width = eos_screen_width(), height = eos_screen_height();
     const bool in_app = eos_key_grabbed();
     portENTER_CRITICAL(&s_mux);
     if (s_x < 0) {
