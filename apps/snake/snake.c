@@ -11,7 +11,7 @@
 #include "esp_random.h"
 #include "esp_timer.h"
 
-#define CELL 12
+#define CELL s_cell
 #define TOP 24
 #define MAX_COLUMNS 40
 #define MAX_ROWS 37          /* a 320x480 display in portrait */
@@ -26,6 +26,8 @@
 
 enum { UP, RIGHT, DOWN, LEFT };
 typedef struct { int8_t x, y; } cell_t;
+
+static int s_cell;              /* pixels: larger on large displays */
 
 static cell_t s_body[MAX_COLUMNS * MAX_ROWS];     /* a ring: s_tail is the oldest cell */
 static bool s_used[MAX_ROWS][MAX_COLUMNS];
@@ -173,6 +175,8 @@ static int snake_main(int argc, char **argv)
         printf("This app needs a display.\n");
         return 1;
     }
+    const int shorter = eos_gfx_width() < eos_gfx_height() ? eos_gfx_width() : eos_gfx_height();
+    s_cell = shorter < 300 ? 12 : shorter / 25;
     s_columns = (eos_gfx_width() - 8) / CELL;
     s_rows = (eos_gfx_height() - TOP - 4) / CELL;
     if (s_columns > MAX_COLUMNS) s_columns = MAX_COLUMNS;

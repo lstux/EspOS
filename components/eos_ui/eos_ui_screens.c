@@ -3,7 +3,6 @@
 #include "eos.h"
 #include "eos_board.h"
 #include "eos_display.h"
-#include "eos_gfx.h"
 #include "eos_net.h"
 #include "eos_term.h"
 #include "eos_wifi.h"
@@ -38,10 +37,10 @@ static void terminal_touched(lv_event_t *event)
         lv_indev_get_vect(lv_indev_active(), &step);
         moved += step.y;
         total += LV_ABS(step.y);
-        const int lines = moved / EOS_TERM_LINE_HEIGHT;
+        const int lines = moved / eos_term_line_height();
         if (lines) eos_term_scroll(lines);
-        moved -= lines * EOS_TERM_LINE_HEIGHT;
-    } else if (total < EOS_TERM_LINE_HEIGHT) {
+        moved -= lines * eos_term_line_height();
+    } else if (total < eos_term_line_height()) {
         lv_obj_set_hidden(s_keys, !lv_obj_is_hidden(s_keys));
         fit_terminal(terminal);
     }
@@ -144,7 +143,7 @@ static void build_password(lv_obj_t *content)
 static void choose_network(lv_event_t *event)
 {
     static const eos_screen_t screen = {
-        .title = TXT_WIFI, .build = build_password, .back = eos_ui_wifi,
+        .title = TXT_WIFI, .pane = EOS_PANE_WIFI, .build = build_password, .back = eos_ui_wifi,
     };
     const eos_wifi_network_t *network = &s_networks[(intptr_t)lv_event_get_user_data(event)];
     strlcpy(s_chosen, network->ssid, sizeof(s_chosen));
@@ -209,15 +208,15 @@ static void build_wifi(lv_obj_t *content)
 }
 
 static const eos_screen_t s_wifi_screen = {
-    .title = TXT_WIFI, .build = build_wifi, .refresh = refresh_wifi, .back = eos_ui_home,
+    .title = TXT_WIFI, .pane = EOS_PANE_WIFI, .build = build_wifi, .refresh = refresh_wifi, .back = eos_ui_home,
 };
 
 void eos_ui_wifi(void) { eos_ui_show(&s_wifi_screen); }
 
 /* ---- About the board ---- */
 
-#define ROW_PADDING 14
-#define ROW_VALUE_X 105
+#define ROW_PADDING eos_ui_px(14)
+#define ROW_VALUE_X eos_ui_px(105)
 
 static void add_row(lv_obj_t *list, const char *name, const char *format, ...)
 {
@@ -229,14 +228,16 @@ static void add_row(lv_obj_t *list, const char *name, const char *format, ...)
     lv_obj_t *row = lv_obj_create(list);
     lv_obj_remove_style_all(row);
     lv_obj_set_size(row, lv_pct(100), LV_SIZE_CONTENT);
-    lv_obj_set_style_pad_ver(row, 3, 0);
+    lv_obj_set_style_pad_ver(row, eos_ui_px(3), 0);
     lv_obj_t *left = lv_label_create(row);
     lv_label_set_text(left, name);
     lv_obj_set_style_text_color(left, EOS_COLOR_MUTED, 0);
     lv_obj_t *right = lv_label_create(row);
     lv_label_set_text(right, value);
     /* Under its name when there is no room for it on the right */
-    if (eos_ui_layout()->level == EOS_UI_SMALL || ROW_VALUE_X + eos_gfx_text_width(value, EOS_FONT_TEXT) > eos_ui_width() - 2 * ROW_PADDING) {
+    lv_point_t size;
+    lv_text_get_size(&size, value, eos_ui_layout()->text, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    if (eos_ui_layout()->level == EOS_UI_SMALL || ROW_VALUE_X + size.x > eos_ui_content_width() - 2 * ROW_PADDING) {
         lv_obj_set_flex_flow(row, LV_FLEX_FLOW_COLUMN);
         lv_obj_set_width(right, lv_pct(100));
     } else {
@@ -279,7 +280,7 @@ static void build_info(lv_obj_t *content)
 
 static void show_info(lv_event_t *event)
 {
-    static const eos_screen_t screen = { .title = TXT_ABOUT_TITLE, .build = build_info, .back = eos_ui_settings };
+    static const eos_screen_t screen = { .title = TXT_ABOUT_TITLE, .pane = EOS_PANE_ABOUT, .build = build_info, .back = eos_ui_leave_settings };
     eos_ui_show(&screen);
 }
 
@@ -289,8 +290,9 @@ static lv_obj_t *s_name_message;
 
 static void save_name(const char *name)
 {
-    if (eos_net_set_hostname(name) == ESP_OK) eos_ui_settings();
-    else lv_label_set_text(s_name_message, TXT_NAME_RULES);
+    if (eos_net_set_hostname(name) != ESP_OK) lv_label_set_text(s_name_message, TXT_NAME_RULES);
+    else if (eos_ui_two_panes()) eos_ui_show(eos_ui_current());         /* with the new name in the list */
+    else eos_ui_settings();
 }
 
 static void build_name(lv_obj_t *content)
@@ -306,7 +308,7 @@ static void build_name(lv_obj_t *content)
 
 static void show_name(lv_event_t *event)
 {
-    static const eos_screen_t screen = { .title = TXT_NAME_TITLE, .build = build_name, .back = eos_ui_settings };
+    static const eos_screen_t screen = { .title = TXT_NAME_TITLE, .pane = EOS_PANE_NAME, .build = build_name, .back = eos_ui_leave_settings };
     eos_ui_show(&screen);
 }
 
@@ -328,8 +330,9 @@ static void open_theme(lv_event_t *event) { eos_ui_theme(); }
 static void turn_screen(lv_event_t *event)
 {
     const bool portrait = lv_event_get_user_data(event) != NULL;
-    if (portrait == eos_screen_portrait()) eos_ui_settings();
-    else if (eos_screen_save_portrait(portrait) == ESP_OK) esp_restart();
+    if (portrait == eos_screen_portrait()) {
+        if (!eos_ui_two_panes()) eos_ui_settings();
+    } else if (eos_screen_save_portrait(portrait) == ESP_OK) esp_restart();
 }
 
 static void resume_editor(lv_event_t *event) { eos_ui_edit(eos_ui_edit_unsaved()); }
@@ -354,7 +357,7 @@ static void build_orientation(lv_obj_t *content)
 
 static void open_orientation(lv_event_t *event)
 {
-    static const eos_screen_t screen = { .title = TXT_ORIENTATION, .build = build_orientation, .back = eos_ui_settings };
+    static const eos_screen_t screen = { .title = TXT_ORIENTATION, .pane = EOS_PANE_ORIENTATION, .build = build_orientation, .back = eos_ui_leave_settings };
     eos_ui_show(&screen);
 }
 
@@ -366,32 +369,63 @@ static void power_off(lv_event_t *event)
     eos_board_power_off();
 }
 
-static void build_settings(lv_obj_t *content)
+static lv_obj_t *s_network;     /* the detail of the first entry, while the list is next to another one */
+
+static void highlight(lv_obj_t *button)
+{
+    lv_obj_set_style_bg_color(button, lv_color_mix(EOS_COLOR_ACCENT, EOS_COLOR_SURFACE, LV_OPA_40), 0);
+    lv_obj_update_layout(lv_obj_get_parent(button));
+    lv_obj_scroll_to_view(button, LV_ANIM_OFF);
+}
+
+void eos_ui_settings_list(lv_obj_t *parent, eos_ui_pane_t current)
 {
     char text[64];
-    lv_obj_t *list = eos_ui_list(content);
+    lv_obj_t *buttons[EOS_PANE_ABOUT + 1] = { NULL };
+    lv_obj_t *list = eos_ui_list(parent);
+    if (current) lv_obj_set_style_pad_ver(list, eos_ui_px(6), 0);
     eos_ui_wifi_summary(text, sizeof(text));
-    eos_ui_button(list, LV_SYMBOL_WIFI, TXT_WIFI, text, open_wifi, NULL);
-    if (eos_ui_bluetooth_summary(text, sizeof(text))) eos_ui_button(list, LV_SYMBOL_BLUETOOTH, "Bluetooth", text, open_bluetooth, NULL);
+    s_network = buttons[EOS_PANE_WIFI] = eos_ui_button(list, LV_SYMBOL_WIFI, TXT_WIFI, text, open_wifi, NULL);
+    if (eos_ui_bluetooth_summary(text, sizeof(text))) {
+        buttons[EOS_PANE_BLUETOOTH] = eos_ui_button(list, LV_SYMBOL_BLUETOOTH, "Bluetooth", text, open_bluetooth, NULL);
+    }
     snprintf(text, sizeof(text), "%d %%", eos_display_brightness());
     eos_ui_button(list, LV_SYMBOL_EYE_OPEN, TXT_BRIGHTNESS, text, change_brightness, NULL);
     eos_ui_theme_summary(text, sizeof(text));
-    eos_ui_button(list, LV_SYMBOL_TINT, TXT_COLOURS, text, open_theme, NULL);
+    buttons[EOS_PANE_COLOURS] = eos_ui_button(list, LV_SYMBOL_TINT, TXT_COLOURS, text, open_theme, NULL);
     if (eos_screen_can_turn()) {
-        eos_ui_button(list, LV_SYMBOL_LOOP, TXT_ORIENTATION, eos_screen_portrait() ? TXT_PORTRAIT : TXT_LANDSCAPE, open_orientation, NULL);
+        buttons[EOS_PANE_ORIENTATION] = eos_ui_button(list, LV_SYMBOL_LOOP, TXT_ORIENTATION, eos_screen_portrait() ? TXT_PORTRAIT : TXT_LANDSCAPE,
+                                                      open_orientation, NULL);
     }
     eos_net_settings_t net;
     eos_net_get(&net);
     snprintf(text, sizeof(text), "%s.local", net.hostname);
-    eos_ui_button(list, LV_SYMBOL_EDIT, TXT_NAME_TITLE, text, show_name, NULL);
-    eos_ui_button(list, LV_SYMBOL_CHARGE, "GPIO", TXT_GPIO_SUMMARY, open_gpio, NULL);
-    eos_ui_button(list, LV_SYMBOL_LIST, TXT_ABOUT_TITLE, TXT_ABOUT_HINT, show_info, NULL);
+    buttons[EOS_PANE_NAME] = eos_ui_button(list, LV_SYMBOL_EDIT, TXT_NAME_TITLE, text, show_name, NULL);
+    buttons[EOS_PANE_GPIO] = eos_ui_button(list, LV_SYMBOL_CHARGE, "GPIO", TXT_GPIO_SUMMARY, open_gpio, NULL);
+    buttons[EOS_PANE_ABOUT] = eos_ui_button(list, LV_SYMBOL_LIST, TXT_ABOUT_TITLE, TXT_ABOUT_HINT, show_info, NULL);
     if (eos_touch_can_calibrate()) eos_ui_button(list, LV_SYMBOL_GPS, TXT_CALIBRATE, NULL, calibrate, NULL);
     if (eos_board_has_power_off()) eos_ui_button(list, LV_SYMBOL_POWER, TXT_POWER_OFF, NULL, power_off, NULL);
+    if (current && buttons[current]) highlight(buttons[current]);
 }
+
+void eos_ui_settings_list_refresh(void)
+{
+    char text[64];
+    eos_ui_wifi_summary(text, sizeof(text));
+    if (strcmp(lv_label_get_text(lv_obj_get_child(s_network, 2)), text) != 0) eos_ui_button_set_detail(s_network, text);
+}
+
+static void build_settings(lv_obj_t *content) { eos_ui_settings_list(content, EOS_PANE_NONE); }
 
 void eos_ui_settings(void)
 {
     static const eos_screen_t screen = { .title = TXT_SETTINGS, .build = build_settings, .back = eos_ui_home };
-    eos_ui_show(&screen);
+    if (eos_ui_two_panes()) eos_ui_wifi();
+    else eos_ui_show(&screen);
+}
+
+void eos_ui_leave_settings(void)
+{
+    if (eos_ui_two_panes()) eos_ui_home();
+    else eos_ui_settings();
 }

@@ -23,21 +23,29 @@ const eos_ui_colors_t *eos_ui_colors(void);
 #define EOS_COLOR_ON_ACCENT (eos_ui_colors()->on_accent)
 
 /*
- * The interface has three levels, by the size of the display. Small ones, around 160x160, show the essentials. Large
- * ones, from 480x320, get more on the home screen.
+ * The interface has four levels, by the size of the display. Small ones, around 160x160, show the essentials. Large
+ * ones, from 480x320, get more on the home screen. Huge ones, from 800x480, get larger fonts and icons, a home screen
+ * with pages, and the settings next to their list.
  */
-typedef enum { EOS_UI_SMALL, EOS_UI_STANDARD, EOS_UI_LARGE } eos_ui_level_t;
+typedef enum { EOS_UI_SMALL, EOS_UI_STANDARD, EOS_UI_LARGE, EOS_UI_HUGE } eos_ui_level_t;
 
 typedef struct {
     eos_ui_level_t level;
     int status_height, title_height, navigation_height, keyboard_height;
     int icon_size;
     int cell_width;             /* the least, for an icon and its name */
+    const lv_font_t *text, *title, *big, *clock, *mono, *icons;
 } eos_ui_layout_t;
 
 const eos_ui_layout_t *eos_ui_layout(void);
+/** A length drawn for the usual displays, made larger on huge ones */
+int eos_ui_px(int length);
 int eos_ui_width(void);
 int eos_ui_height(void);
+/** The width of what is being built: less than the display's when the list of the settings is next to it */
+int eos_ui_content_width(void);
+/** True when the settings are shown next to their list */
+bool eos_ui_two_panes(void);
 bool eos_ui_touch(void);
 /** True in a callback that comes from a finger */
 bool eos_ui_touching(void);
@@ -50,13 +58,24 @@ bool eos_ui_touching(void);
 #define EOS_ICON_BRIGHTNESS "\xEF\x86\x85"
 #define EOS_ICON_FILES "\xEF\x81\xBC"
 #define EOS_ICON_WEB "\xEF\x82\xAC"
+#define EOS_ICON_CHIP "\xEF\x8B\x9B"
+/* Only in the huge ones */
+#define EOS_ICON_BLUETOOTH "\xEF\x8A\x93"
+#define EOS_ICON_COLOURS "\xEF\x94\xBF"
 
 /* ---- Screens ---- */
+
+/* The entries of the settings */
+typedef enum {
+    EOS_PANE_NONE, EOS_PANE_WIFI, EOS_PANE_BLUETOOTH, EOS_PANE_COLOURS, EOS_PANE_ORIENTATION, EOS_PANE_NAME, EOS_PANE_GPIO, EOS_PANE_ABOUT,
+} eos_ui_pane_t;
 
 typedef struct {
     /** NULL to leave its place to the content */
     const char *title;
     bool wallpaper;
+    /** The entry of the settings that this screen belongs to */
+    eos_ui_pane_t pane;
     void (*build)(lv_obj_t *content);
     /** Called every second while the screen is shown. Can be NULL. */
     void (*refresh)(void);
@@ -77,7 +96,14 @@ void eos_ui_recents(void);
 void eos_ui_terminal(void);
 void eos_ui_wifi(void);
 void eos_ui_bluetooth(void);
+/** The list or, with two panes, its first entry */
 void eos_ui_settings(void);
+/** Leaves an entry of the settings: to their list or, when it is already there, to the home screen */
+void eos_ui_leave_settings(void);
+/** The list, for eos_ui_show(). @param current the entry to highlight */
+void eos_ui_settings_list(lv_obj_t *parent, eos_ui_pane_t current);
+/** Every second while the list is next to an entry */
+void eos_ui_settings_list_refresh(void);
 /** The free pins, then the one that was opened last */
 void eos_ui_gpio(void);
 void eos_ui_gpio_pin(void);
@@ -101,6 +127,11 @@ void eos_ui_theme(void);
 void eos_ui_calibrate(void);
 /** Adds the "calibrate" command, and calibrates now if it was never done or the middle button is held down */
 esp_err_t eos_ui_calibrate_start(void);
+
+/** Gives the background of the home screen the colours of the theme. */
+void eos_ui_wallpaper_make(void);
+/** @return false when the display is not huge, or without the memory for it: a plain gradient takes its place */
+bool eos_ui_wallpaper_apply(lv_obj_t *root, bool shown);
 
 /** Loads the saved colours. Call before creating objects. */
 void eos_ui_theme_start(void);
@@ -140,7 +171,7 @@ lv_obj_t *eos_ui_text(lv_obj_t *list, const char *text);
 lv_obj_t *eos_ui_icon_grid(lv_obj_t *parent, int width);
 int eos_ui_icon_columns(int width);
 int eos_ui_icon_height(void);
-/** @param font the font of @a icon. @param badge a small symbol in the corner, or NULL */
+/** @param font the font of @a icon. @param badge a small symbol in the corner, or NULL. @param name NULL for the icon alone */
 lv_obj_t *eos_ui_icon(lv_obj_t *grid, const char *icon, const lv_font_t *font, lv_color_t color, const char *badge, const char *name,
                       lv_event_cb_t clicked, void *data);
 

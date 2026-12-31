@@ -88,8 +88,8 @@ static void show_pwm(void) { eos_ui_show(&s_pwm_screen); }
 
 static void type_value(lv_event_t *event)
 {
-    static const eos_screen_t duty = { .title = TXT_GPIO_DUTY, .build = build_value, .back = show_pwm };
-    static const eos_screen_t frequency = { .title = TXT_GPIO_FREQUENCY, .build = build_value, .back = show_pwm };
+    static const eos_screen_t duty = { .title = TXT_GPIO_DUTY, .pane = EOS_PANE_GPIO, .build = build_value, .back = show_pwm };
+    static const eos_screen_t frequency = { .title = TXT_GPIO_FREQUENCY, .pane = EOS_PANE_GPIO, .build = build_value, .back = show_pwm };
     s_typing_frequency = lv_event_get_user_data(event) != NULL;
     eos_ui_show(s_typing_frequency ? &frequency : &duty);
 }
@@ -125,7 +125,7 @@ static void build_pwm(lv_obj_t *content)
     if (eos_gpio_get(s_pin, &info) == ESP_OK && info.mode == EOS_GPIO_PWM) refresh_pwm();
 }
 
-static const eos_screen_t s_pwm_screen = { .title = "PWM", .build = build_pwm, .refresh = refresh_pwm, .back = eos_ui_gpio_pin };
+static const eos_screen_t s_pwm_screen = { .title = "PWM", .pane = EOS_PANE_GPIO, .build = build_pwm, .refresh = refresh_pwm, .back = eos_ui_gpio_pin };
 
 /* ---- One pin ---- */
 
@@ -198,11 +198,11 @@ static void build_pin(lv_obj_t *content)
     /* The state stays above the list, which scrolls. The list comes first, for the wheel of a mouse. */
     s_list = eos_ui_list(content);
     s_state = eos_ui_text(content, "");
-    const int height = lv_font_get_line_height(&eos_font_text) + 8;
+    const int height = lv_font_get_line_height(eos_ui_layout()->text) + 8;
     lv_obj_set_style_pad_all(s_state, 0, 0);
     lv_label_set_long_mode(s_state, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_size(s_state, eos_ui_width() - 28, height - 8);
-    lv_obj_set_pos(s_state, 14, 2);
+    lv_obj_set_size(s_state, eos_ui_content_width() - 2 * eos_ui_px(14), height - 8);
+    lv_obj_set_pos(s_state, eos_ui_px(14), 2);
     lv_obj_set_size(s_list, lv_pct(100), lv_obj_get_style_height(content, 0) - height);
     lv_obj_set_y(s_list, height);
     s_error_seconds = 0;
@@ -218,7 +218,7 @@ static void build_pin(lv_obj_t *content)
 void eos_ui_gpio_pin(void)
 {
     static char title[16];
-    static const eos_screen_t screen = { .title = title, .build = build_pin, .refresh = refresh_pin, .back = eos_ui_gpio };
+    static const eos_screen_t screen = { .title = title, .pane = EOS_PANE_GPIO, .build = build_pin, .refresh = refresh_pin, .back = eos_ui_gpio };
     snprintf(title, sizeof(title), "GPIO %d", s_pin);
     eos_ui_show(&screen);
 }
@@ -259,6 +259,6 @@ static void build_pins(lv_obj_t *content)
 
 void eos_ui_gpio(void)
 {
-    static const eos_screen_t screen = { .title = "GPIO", .build = build_pins, .refresh = refresh_pins, .back = eos_ui_settings };
+    static const eos_screen_t screen = { .title = "GPIO", .pane = EOS_PANE_GPIO, .build = build_pins, .refresh = refresh_pins, .back = eos_ui_leave_settings };
     eos_ui_show(&screen);
 }

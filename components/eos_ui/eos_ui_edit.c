@@ -163,8 +163,8 @@ static const char *open_file(lv_obj_t *content)
     char *text;
     const char *error = read_file(&text);
     if (!error) {
-        font = eos_font_mono;
-        font.fallback = &eos_font_text;         /* it has a few more characters */
+        font = *eos_ui_layout()->mono;
+        font.fallback = eos_ui_layout()->text;         /* it has a few more characters */
         s_changed = false;
         s_area = lv_textarea_create(content);
         lv_obj_set_width(s_area, lv_pct(100));
@@ -174,7 +174,7 @@ static const char *open_file(lv_obj_t *content)
         lv_obj_set_style_radius(s_area, 0, 0);
         lv_obj_set_style_border_width(s_area, 0, 0);
         lv_obj_set_style_outline_width(s_area, 0, LV_STATE_FOCUS_KEY);
-        lv_obj_set_style_pad_hor(s_area, 8, 0);
+        lv_obj_set_style_pad_hor(s_area, eos_ui_px(8), 0);
         lv_obj_set_style_pad_ver(s_area, 2, 0);
         lv_obj_update_layout(s_area);           /* wraps the text only once */
         lv_textarea_set_text(s_area, text);
@@ -194,15 +194,15 @@ static void save_touched(lv_event_t *event)
 
 static void build_editor(lv_obj_t *content)
 {
-    const int height = eos_ui_layout()->title_height, line = lv_font_get_line_height(&eos_font_text);
+    const int height = eos_ui_layout()->title_height, line = lv_font_get_line_height(eos_ui_layout()->text);
     lv_obj_set_flex_flow(content, LV_FLEX_FLOW_COLUMN);
     lv_obj_t *bar = lv_obj_create(content);
     lv_obj_remove_style_all(bar);
     lv_obj_set_size(bar, lv_pct(100), height);
     s_label = lv_label_create(bar);
     lv_label_set_long_mode(s_label, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_size(s_label, eos_ui_width() - (eos_ui_touch() ? 76 : 28), line);
-    lv_obj_set_pos(s_label, 14, (height - line) / 2);
+    lv_obj_set_size(s_label, eos_ui_width() - eos_ui_px(eos_ui_touch() ? 76 : 28), line);
+    lv_obj_set_pos(s_label, eos_ui_px(14), (height - line) / 2);
     if (!s_area) {
         const char *error = open_file(content);
         if (error) {
@@ -216,8 +216,8 @@ static void build_editor(lv_obj_t *content)
         lv_obj_t *button = lv_button_create(bar);
         lv_group_remove_obj(button);
         lv_obj_remove_style_all(button);
-        lv_obj_set_size(button, 52, height - 2);
-        lv_obj_align(button, LV_ALIGN_RIGHT_MID, -6, 0);
+        lv_obj_set_size(button, eos_ui_px(52), height - eos_ui_px(2));
+        lv_obj_align(button, LV_ALIGN_RIGHT_MID, -eos_ui_px(6), 0);
         lv_obj_set_style_radius(button, LV_RADIUS_CIRCLE, 0);
         lv_obj_set_style_bg_color(button, EOS_COLOR_ACCENT, 0);
         lv_obj_set_style_bg_opa(button, LV_OPA_COVER, 0);

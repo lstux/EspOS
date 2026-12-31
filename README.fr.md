@@ -2,7 +2,7 @@
 
 *Cette documentation en français correspond à une compilation en français : `EOS_LANG=fr tools/build.sh os …` (voir [README.md](README.md), section « Languages »). Les versions publiées sur GitHub sont en anglais.*
 
-Socle réutilisable pour ESP32, ESP32-S3 et ESP32-P4 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.13.0.
+Socle réutilisable pour ESP32, ESP32-S3 et ESP32-P4 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.14.0.
 
 ![L'interface dans l'émulateur](docs/ecran.png)
 
@@ -121,17 +121,22 @@ Sur la M5Stack, le Bluetooth prend de la mémoire aux apps : il est désactivé 
 
 ![Trois thèmes](docs/themes.png)
 
-L'interface s'adapte à la taille de l'écran, avec trois niveaux (`eos_ui_layout()` dans `components/eos_ui/eos_ui.c`) :
+L'interface s'adapte à la taille de l'écran, avec quatre niveaux (`eos_ui_layout()` dans `components/eos_ui/eos_ui.c`) :
 
 | Niveau | Écran | Accueil |
 |---|---|---|
 | petit | petit côté de moins de 200 pixels, comme 160x160 | les quatre icônes du système |
 | standard | comme 320x240 | en plus, l'heure, la date et une ligne d'apps |
 | grand | à partir de 480x320 | en plus, l'état du réseau et de la mémoire, et davantage d'apps |
+| très grand | à partir de 800x480 | grandes icônes et grands textes, accueil en pages à faire glisser avec un fond d'écran, et réglages à côté de leur liste en paysage |
 
 ![L'accueil sur les trois tailles](docs/tailles.png)
 
-`qemu_small` et `qemu_large` sont l'émulateur avec un petit et un grand écran.
+![L'accueil et les réglages en 1024x600](docs/huge.png)
+
+Le quatrième niveau n'est compilé que pour les cartes qui en ont besoin (`EOS_UI_HUGE`), à cause de ses polices. Son fond d'écran demande de la PSRAM.
+
+`qemu_small`, `qemu_large`, `qemu_huge` (1024x600) et `qemu_huge_800` (800x480) sont l'émulateur avec un petit, un grand et deux très grands écrans.
 
 Dans le terminal, les boutons gauche et droite font défiler le texte. Fn + K et Fn + M rappellent les commandes précédentes.
 
@@ -178,7 +183,7 @@ Avec ESP-IDF 5.5 activé (`. $IDF_PATH/export.sh`) :
 
 Les résultats sont dans `build/<carte>/`. Une nouvelle carte se décrit dans `configs/` et `components/eos_core/eos_board.c`. Pour la publier, l'ajouter aussi dans `site/devices.json`.
 
-Tests dans l'émulateur (il faut `qemu-system-xtensa` d'Espressif et `mtools`) : compiler `os` pour `qemu`, `qemu_small` et `qemu_large`, `standalone` (`apps/hello`, `apps/snake`) pour `qemu`, `elf` de `apps/hello`, `apps/keys`, `apps/snake` et `tests/drawing` pour `m5stack_core`, puis lancer `python tests/test_qemu.py`.
+Tests dans l'émulateur (il faut `qemu-system-xtensa` d'Espressif et `mtools`) : compiler `os` pour `qemu`, `qemu_small`, `qemu_large` et `qemu_huge`, `standalone` (`apps/hello`, `apps/snake`) pour `qemu`, `elf` de `apps/hello`, `apps/keys`, `apps/snake` et `tests/drawing` pour `m5stack_core`, puis lancer `python tests/test_qemu.py`.
 
 Dans l'émulateur ESP32-S3, `tests/test_s3.py` vérifie les téléchargements et les images. Les compilations nécessaires sont en tête du fichier.
 

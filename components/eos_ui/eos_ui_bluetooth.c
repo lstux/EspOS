@@ -76,7 +76,7 @@ static void build_device(lv_obj_t *content)
 
 static void show_device(lv_event_t *event)
 {
-    static const eos_screen_t screen = { .title = "Bluetooth", .build = build_device, .back = eos_ui_bluetooth };
+    static const eos_screen_t screen = { .title = "Bluetooth", .pane = EOS_PANE_BLUETOOTH, .build = build_device, .back = eos_ui_bluetooth };
     eos_bt_device_t saved[EOS_BT_MAX_SAVED];
     const size_t index = (uintptr_t)lv_event_get_user_data(event);
     if (index >= eos_bt_saved(saved)) return;
@@ -185,9 +185,9 @@ static void build(lv_obj_t *content)
 static void leave(void)
 {
     if (s_scan != SCAN_RUNNING) s_scan = SCAN_IDLE;
-    eos_ui_settings();
+    eos_ui_leave_settings();
 }
 
-static const eos_screen_t s_screen = { .title = "Bluetooth", .build = build, .refresh = refresh, .back = leave };
+static const eos_screen_t s_screen = { .title = "Bluetooth", .pane = EOS_PANE_BLUETOOTH, .build = build, .refresh = refresh, .back = leave };
 
 void eos_ui_bluetooth(void) { eos_ui_show(&s_screen); }
