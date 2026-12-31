@@ -123,7 +123,7 @@ lv_obj_t *eos_ui_icon(lv_obj_t *grid, const char *icon, const lv_font_t *font, l
     if (!name) return cell;
     lv_obj_t *label = lv_label_create(cell);
     lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_size(label, lv_pct(96), lv_font_get_line_height(eos_ui_layout()->text));
+    lv_obj_set_size(label, lv_pct(100), lv_font_get_line_height(eos_ui_layout()->text));
     lv_obj_align(label, LV_ALIGN_TOP_MID, 0, size + 2);
     lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_text(label, name);

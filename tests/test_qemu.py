@@ -474,7 +474,7 @@ def free_ram(b):
 def test_elf(b):
     check("list", b.run("app list"), has("module      /sd/bin/hello.elf", "standalone  /sd/bin/hello.bin"))
     check("run by name, with arguments", b.run('hello one "two three"'),
-          has("Hello from hello, on ESP32 emulator with EspOS 0.14.0", "argument 1: one", "argument 2: two three"))
+          has("Hello from hello, on ESP32 emulator with EspOS ", "argument 1: one", "argument 2: two three"))
     check("run by path, into a file", (b.run("app run /sd/bin/hello.elf > /data/out"), b.run("cat /data/out")), lambda t: "Hello from" in t[1])
     b.run("rm /data/out")
     check("a file that isn't an app", b.run("junk"), has("cannot be loaded"))
@@ -771,6 +771,30 @@ def test_huge(b):
     touch(205, 575)                                     # back: the list is already there
     check("huge: back to the home screen", look(*icons) == first, True)
 
+    touch(449, 285)                                     # Calculator
+    display, grid = (400, 40, 1024, 125), (0, 100, 1024, 540)
+    for x, y in ((100, 285), (900, 390), (500, 490), (300, 390)):        # 4-(2
+        touch(x, y, wait=0.5)
+    b.run("keys send enter")
+    result = look(*display)
+    b.run("keys send delete 4 - ( 2 enter")
+    check("huge: calculation with a finger", look(*display) == result, True)
+    touch(512, 575)
+    touch(610, 285)                                     # Mines
+    closed = look(*grid)
+    touch(500, 300, 900)
+    flagged = look(*grid)
+    check("huge: a long touch puts a flag", flagged != closed, True)
+    touch(500, 300)
+    check("huge: a flag stops a touch", look(*grid) == flagged, True)
+    touch(785, 70)                                      # the flags
+    touch(500, 300)
+    touch(785, 70)
+    check("huge: the flag removed with the other touch", look(*grid) == closed, True)
+    touch(500, 300)
+    check("huge: a touch digs", look(*grid) != closed, True)
+    touch(512, 575)
+
     touch(500, 485)                                     # Terminal
     b.run('keys send "echo typed > /data/h.txt" enter')
     pause(1)
@@ -783,6 +807,64 @@ def test_huge(b):
     b.run("keys send back start")
     touch(512, 575)
     check("huge: home after an app", look(*icons) == first, True)
+
+
+def test_built_in(b):
+    """The calculator and the minesweeper with keys, on whatever size of display"""
+    def keys(*args, wait=1):
+        b.run("keys send " + " ".join(args))
+        pause(wait)
+
+    def look(top, bottom):
+        last = None
+        for _ in range(12):
+            s = b.screen()
+            now = [s(x, y) for y in range(top, bottom, 2) for x in range(0, s.width, 2)]
+            if now == last:
+                break
+            last = now
+            pause(0.6)
+        return now
+
+    s = b.screen()
+    # Under the status bar, and in the grid
+    display = (18, 36) if s.width < 200 else (28, 68)
+    grid = (40, 138) if s.width < 200 else (62, 210)
+    keys("start", "next", "ok")
+    keys("prev", "prev", "ok", wait=2)
+    keys("delete", "7")
+    seven = look(*display)
+    keys("delete", "ok")                                # the first key of the grid
+    check("calculator: a selected key", look(*display) == seven, True)
+    keys("delete", "3", "+", "4")
+    sum_ = look(*display)
+    keys("delete", "1", "+", "2", "enter", "+", "4")
+    check("calculator: goes on with a result", look(*display) == sum_ != seven, True)
+    keys("start")
+    keys("next", "ok", "prev", "prev", "ok", wait=2)
+    check("calculator: comes back as it was", look(*display) == sum_, True)
+    keys("backspace " * 3)
+    keys("backspace", wait=1.5)                         # nothing left to delete: leaves
+
+    keys("start", "next", "ok")
+    keys("prev", "ok", wait=2)
+    keys("n")
+    closed = look(*grid)
+    flag = "f" if s.width >= 480 else "back"            # the middle button held down, without a touch screen
+    keys(flag)
+    flagged = look(*grid)
+    keys("ok")
+    check("mines: a flag, that OK leaves", flagged != closed and look(*grid) == flagged, True)
+    keys(flag)
+    check("mines: the flag removed", look(*grid) == closed, True)
+    keys("down", "right", "ok")
+    opened = look(*grid)
+    check("mines: squares opened", opened != closed, True)
+    keys("start")
+    keys("next", "ok", "prev", "ok", wait=2)
+    check("mines: the game goes on", look(*grid) == opened, True)
+    keys("n", "ok", "back" if s.width >= 480 else "esc")
+    keys("start")
 
 
 def test_editor(b):
@@ -976,6 +1058,7 @@ def part_system(b, workdir):
     test_files(b)
     test_screen(b)
     test_navigation(b)
+    test_built_in(b)
     test_editor(b)
     test_editor_files(b)
     test_drawing(b)
@@ -1016,6 +1099,7 @@ def part_displays(b, workdir):
         try:
             other.boot()
             test_navigation(other)
+            test_built_in(other)
             test_editor(other)
             test_gpio_screen(other)
             if size == "large":

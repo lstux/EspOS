@@ -59,6 +59,8 @@ bool eos_ui_touching(void);
 #define EOS_ICON_FILES "\xEF\x81\xBC"
 #define EOS_ICON_WEB "\xEF\x82\xAC"
 #define EOS_ICON_CHIP "\xEF\x8B\x9B"
+#define EOS_ICON_CALCULATOR "\xEF\x87\xAC"
+#define EOS_ICON_MINES "\xEF\x87\xA2"
 /* Only in the huge ones */
 #define EOS_ICON_BLUETOOTH "\xEF\x8A\x93"
 #define EOS_ICON_COLOURS "\xEF\x94\xBF"
@@ -117,6 +119,8 @@ void eos_ui_edit(const char *path);
 const char *eos_ui_edit_unsaved(void);
 /** Registers the command */
 void eos_ui_edit_start(void);
+void eos_ui_calc(void);
+void eos_ui_mines(void);
 /** The choice of the colours */
 void eos_ui_theme(void);
 

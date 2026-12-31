@@ -2,7 +2,7 @@
 
 *Cette documentation en français correspond à une compilation en français : `EOS_LANG=fr tools/build.sh os …` (voir [README.md](README.md), section « Languages »). Les versions publiées sur GitHub sont en anglais.*
 
-Socle réutilisable pour ESP32, ESP32-S3 et ESP32-P4 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.14.0.
+Socle réutilisable pour ESP32, ESP32-S3 et ESP32-P4 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.15.0.
 
 ![L'interface dans l'émulateur](docs/ecran.png)
 
@@ -89,6 +89,13 @@ L'interface suit celle d'Android : barre d'état en haut (heure, carte SD, nivea
 **Fichiers et éditeur de texte.** « Fichiers », sur l'accueil, liste les dossiers de la carte, ouvre un fichier texte ou en crée un ; `edit notes.txt` dans un shell l'ouvre aussi à l'écran. On tape avec une face, un clavier Bluetooth ou au doigt ; avec les boutons, gauche et droite changent de ligne et OK ouvre le clavier à l'écran. « Retour » propose d'enregistrer les changements, et un écran tactile a aussi un bouton pour cela. Revenir à l'accueil ne les perd pas : « Fichiers » montre alors ce fichier en premier. L'écran accepte des textes en UTF-8 jusqu'à 8 Ko, car chaque touche parcourt tout le texte ; la page web, jusqu'à 256 Ko. Les fins de ligne (Windows ou Unix) sont gardées.
 
 ![Les fichiers et l'éditeur](docs/editeur.png)
+
+**Calculette et démineur.** Les deux font partie du système : dans « Apps », et sur l'accueil quand il y a de la place. Ils gardent leur état quand on les quitte, jusqu'au redémarrage de la carte.
+
+- Calculette : `×` et `÷` passent avant `+` et `-`, les parenthèses sont acceptées, et `50+10%` donne 55. Elle prend aussi les touches d'un clavier ou de la face calculatrice.
+- Démineur : la grille remplit l'écran, avec trois niveaux. La première case n'est jamais à côté d'une mine. Au doigt, un toucher ouvre une case et un toucher long pose un drapeau ; le bouton au drapeau fait poser les drapeaux d'un toucher court. Avec les boutons, gauche et droite se déplacent, OK ouvre, et OK maintenu pose un drapeau, ou quitte le jeu depuis une case ouverte. Au clavier, `F` pose un drapeau et `N` recommence. OK sur un chiffre dont tous les drapeaux sont posés ouvre les cases autour.
+
+![La calculette et le démineur](docs/calculette-demineur.png)
 
 Sans clavier, OK sur un champ de texte ouvre un clavier AZERTY à l'écran. `screen 0` à `screen 100` règle la luminosité.
 

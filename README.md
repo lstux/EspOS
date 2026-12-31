@@ -1,6 +1,6 @@
 # EspOS
 
-A reusable base for ESP32, ESP32-S3 and ESP32-P4: a Unix-like shell over USB and on the screen, WiFi, a web page, a graphical interface, Bluetooth LE keyboards, mice and gamepads, and apps run from the flash or the SD card. Version 0.14.0.
+A reusable base for ESP32, ESP32-S3 and ESP32-P4: a Unix-like shell over USB and on the screen, WiFi, a web page, a graphical interface, Bluetooth LE keyboards, mice and gamepads, and apps run from the flash or the SD card. Version 0.15.0.
 
 *Français : [README.fr.md](README.fr.md). The interface is in English; see [Languages](#languages).*
 
@@ -91,6 +91,13 @@ The interface follows Android's: a status bar at the top (time, SD card, WiFi le
 **Files and text editor.** "Files" on the home screen lists the folders of the board, opens a text file or makes a new one; `edit notes.txt` in a shell opens it on the screen too. Type with a face, a Bluetooth keyboard or a finger; with the buttons, left and right change line and OK opens the keyboard on the screen. "Back" offers to save the changes, and a touch screen also has a button for it. Going home does not lose them: "Files" shows the file first. The screen takes UTF-8 texts up to 8 KB, because each key goes through the whole text; the web page takes them up to 256 KB. The ends of lines (Windows or Unix) are kept.
 
 ![The files and the editor](docs/editeur.png)
+
+**Calculator and minesweeper.** Both are part of the system: in "Apps", and on the home screen when there is room. They keep their state when they are left, until the board restarts.
+
+- Calculator: `×` and `÷` come before `+` and `-`, brackets are allowed, and `50+10%` gives 55. It takes the keys of a keyboard or of the calculator face too.
+- Minesweeper ("Mines"): the grid fills the screen, in three levels. The first square is never next to a mine. With a finger, a touch opens a square and a long touch puts a flag; with the flag button on, a short touch puts flags too. With the buttons, left and right move, OK opens, and OK held down puts a flag, or leaves the game from an open square. With a keyboard, `F` puts a flag and `N` starts again. OK on an open number whose flags are all there opens the squares around it.
+
+![The calculator and the minesweeper](docs/calculette-demineur.png)
 
 Without a keyboard, OK on a text field opens an AZERTY keyboard on the screen. `screen 0` to `screen 100` sets the brightness.
 
