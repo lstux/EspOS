@@ -153,11 +153,11 @@ Son tactile est résistif. Au premier démarrage, toucher le centre des quatre c
 
 Deux écrans tactiles, 7 pouces (1024x600) et 4,3 pouces (800x480). L'ESP32-P4 n'a pas de radio : un ESP32-C6 à côté fait le WiFi et le Bluetooth, avec le firmware ESP-Hosted livré dedans.
 
-**Deux firmwares par carte.** L'ESP32-P4 a changé avec sa révision 3.0, et un firmware prévu pour l'une ne démarre pas sur l'autre. Lire d'abord la révision :
+**Puce en révision 3.0 ou plus.** L'ESP32-P4 a changé avec sa révision 3.0, et un firmware prévu pour l'une ne démarre pas sur l'autre. La page de flash et les releases n'ont que le firmware pour la révision 3.0 et les suivantes, `jc1060p470_rev3` et `jc4880p443_rev3`. Lire d'abord la révision :
 
     esptool --port PORT chip-id
 
-« revision v1.3 », ou toute révision avant 3.0 : `jc1060p470` ou `jc4880p443`. « revision v3.0 » et après : `jc1060p470_rev3` ou `jc4880p443_rev3`.
+Pour « revision v1.3 », ou toute révision avant 3.0, compiler soi-même le firmware avec `jc1060p470` ou `jc4880p443`, comme indiqué dans « Compiler ». GitHub ne vérifie plus que ces deux-là compilent.
 
 | Commande | Usage |
 |---|---|
@@ -171,7 +171,7 @@ Le bouton BOOT ramène à l'accueil. Le son, la caméra, l'Ethernet, le RS485 et
 
 Avec ESP-IDF 5.5 activé (`. $IDF_PATH/export.sh`) :
 
-    tools/build.sh os m5stack_core                       # ou m5stack_core_4mb, esp32s3, onx3248g035, onx2432g028, t_hmi, jc1060p470, jc4880p443, qemu
+    tools/build.sh os m5stack_core                       # ou m5stack_core_4mb, esp32s3, onx3248g035, onx2432g028, t_hmi, jc1060p470_rev3, jc4880p443_rev3, qemu
     tools/build.sh os m5stack_core -p PORT flash monitor
     tools/build.sh elf m5stack_core apps/hello           # module, lancé par le shell
     tools/build.sh standalone m5stack_core apps/hello    # image complète
