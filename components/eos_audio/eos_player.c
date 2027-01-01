@@ -44,6 +44,10 @@ static volatile int s_duration;
 static volatile uint32_t s_rate;
 static volatile int s_channels;
 static volatile esp_err_t s_error;
+static volatile int s_base;             /* seconds skipped: where s_played counts from */
+static int s_from;                      /* asked for, until the decoder has gone there */
+static volatile bool s_ended;
+static uint64_t s_offset;               /* the byte a stream is asked from */
 static char s_path[512];     /* the addresses of podcasts can be long */
 static FILE *s_file;                    /* opened by the caller, closed by the task */
 /* A stream: a second task receives it, so that a slow moment of the network isn't heard */
@@ -137,7 +141,7 @@ static esp_err_t connect_stream(esp_http_client_handle_t client)
         if (esp_http_client_open(client, 0) != ESP_OK) return ESP_FAIL;
         if (esp_http_client_fetch_headers(client) < 0) return ESP_FAIL;
         const int status = esp_http_client_get_status_code(client);
-        if (status == 200) return ESP_OK;
+        if (status == 200 || (status == 206 && s_offset)) return ESP_OK;
         if (status != 301 && status != 302 && status != 303 && status != 307 && status != 308) return ESP_ERR_NOT_FOUND;
         if (esp_http_client_set_redirection(client) != ESP_OK) return ESP_FAIL;
         esp_http_client_close(client);
@@ -163,14 +167,23 @@ static void reader(void *arg)
     };
     esp_http_client_handle_t client = esp_http_client_init(&config);
     char *data = malloc(4096);
+    if (client && s_offset) {
+        char range[32];
+        snprintf(range, sizeof(range), "bytes=%llu-", (unsigned long long)s_offset);
+        esp_http_client_set_header(client, "Range", range);
+    }
     esp_err_t err = client && data ? connect_stream(client) : ESP_ERR_NO_MEM;
+    /* A server that ignores the range sends it all: what comes before is dropped */
+    uint64_t waste = err == ESP_OK && esp_http_client_get_status_code(client) == 200 ? s_offset : 0;
     if (err == ESP_OK && s_net_error != ESP_OK) err = s_net_error;
     int silent_ms = 0;
     while (err == ESP_OK && !s_quit_reader) {
         const int got = esp_http_client_read(client, data, 4096);
         if (got > 0) {
             silent_ms = 0;
-            for (int sent = 0; sent < got && !s_quit_reader;) {
+            const int dropped = waste < (uint64_t)got ? (int)waste : got;
+            waste -= dropped;
+            for (int sent = dropped; sent < got && !s_quit_reader;) {
                 sent += (int)xStreamBufferSend(s_net, data + sent, got - sent, pdMS_TO_TICKS(100));
             }
         } else if (esp_http_client_is_complete_data_received(client)) {
@@ -196,6 +209,22 @@ static size_t read_net(uint8_t *out, size_t size)
     s_buffering = false;
     if (s_stop) return 0;
     return xStreamBufferReceive(s_net, out, size, pdMS_TO_TICKS(100));
+}
+
+static bool start_reader(uint64_t offset)
+{
+    s_offset = offset;
+    s_net_error = ESP_OK;
+    s_quit_reader = false;
+    s_reading = s_buffering = true;
+    if (xTaskCreate(reader, "radio", READER_STACK, NULL, 5, NULL) != pdPASS) s_reading = false;
+    return s_reading;
+}
+
+static void stop_reader(void)
+{
+    s_quit_reader = true;
+    while (s_reading) vTaskDelay(pdMS_TO_TICKS(20));
 }
 
 /* ---- Source: a file, or the network ---- */
@@ -269,6 +298,23 @@ static void source_unread(source_t *source, const uint8_t *bytes, size_t size)
     source->position -= size;
 }
 
+/* Goes to this byte, anywhere: a stream is asked again from there */
+static bool source_jump(source_t *source, uint64_t offset)
+{
+    if (source->file) {
+        if (fseek(source->file, (long)offset, SEEK_SET) != 0) return false;
+    } else if (offset >= source->position && offset - source->position < NET_BUFFER) {
+        return source_skip(source, offset - source->position);
+    } else {
+        stop_reader();
+        xStreamBufferReset(s_net);
+        if (!start_reader(offset)) return false;
+    }
+    source->held = source->given = 0;
+    source->position = offset;
+    return true;
+}
+
 static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
 
 /* ---- MP3 ---- */
@@ -302,6 +348,17 @@ static esp_err_t play_mp3(source_t *source, long total)
         held -= info.frame_bytes;
         memmove(input, input + info.frame_bytes, held);
         if (frames <= 0) continue;  /* a tag, or a frame that only fills the decoder */
+        if (s_from && info.bitrate_kbps > 0) {
+            const int from = s_from;
+            s_from = 0;
+            if (source_jump(source, (uint64_t)start + (uint64_t)from * info.bitrate_kbps * 125)) {
+                s_base = from;
+                mp3dec_init(decoder);
+                held = 0;
+                end = false;
+                continue;
+            }
+        }
         if (total && !any && info.bitrate_kbps > 0) s_duration = (int)((total - start) / (info.bitrate_kbps * 125L));
         any = true;
         s_channels = info.channels;
@@ -404,12 +461,24 @@ static esp_err_t play_frames(source_t *source, const eos_mp4_t *mp4)
     unsigned char channels;
     if (err == ESP_OK && NeAACDecInit2(decoder, (unsigned char *)mp4->config, mp4->config_size, &rate, &channels) != 0) err = ESP_ERR_INVALID_RESPONSE;
     s_duration = (int)mp4->seconds;
-    uint32_t sample = 0;
+    uint32_t sample = 0, chunk = 0, skipped = 0;       /* frames of the first chunk that are passed over */
     bool any = false;
-    for (uint32_t chunk = 0; chunk < mp4->chunks && err == ESP_OK && !s_stop; chunk++) {
-        const uint64_t offset = eos_mp4_chunk_offset(mp4, chunk);
-        if (offset < source->position || !source_skip(source, offset - source->position)) break;
-        for (uint32_t left = eos_mp4_chunk_samples(mp4, chunk); left && sample < mp4->samples && err == ESP_OK && !s_stop; left--, sample++) {
+    if (s_from && s_from < s_duration && err == ESP_OK) {
+        /* The frame of this moment, as they all last the same time: its chunk, then the sizes of those before it */
+        const uint32_t target = (uint32_t)((uint64_t)mp4->samples * s_from / s_duration);
+        while (chunk + 1 < mp4->chunks && sample + eos_mp4_chunk_samples(mp4, chunk) <= target) sample += eos_mp4_chunk_samples(mp4, chunk++);
+        uint64_t offset = eos_mp4_chunk_offset(mp4, chunk);
+        for (; sample < target && skipped < eos_mp4_chunk_samples(mp4, chunk); skipped++) offset += eos_mp4_sample_size(mp4, sample++);
+        if (source_jump(source, offset)) s_base = (int)((uint64_t)sample * s_duration / mp4->samples);
+        else err = ESP_FAIL;
+    }
+    for (; chunk < mp4->chunks && err == ESP_OK && !s_stop; chunk++) {
+        if (!skipped) {
+            const uint64_t offset = eos_mp4_chunk_offset(mp4, chunk);
+            if (offset < source->position || !source_skip(source, offset - source->position)) break;
+        }
+        uint32_t left = eos_mp4_chunk_samples(mp4, chunk) - skipped;
+        for (skipped = 0; left && sample < mp4->samples && err == ESP_OK && !s_stop; left--, sample++) {
             const uint32_t size = eos_mp4_sample_size(mp4, sample);
             if (size > INPUT_SIZE || !source_exact(source, input, size)) {
                 chunk = mp4->chunks - 1;        /* cut short: no more */
@@ -509,14 +578,9 @@ static esp_err_t play_stream(void)
 {
     s_net = xStreamBufferCreateWithCaps(NET_BUFFER, 1, MALLOC_CAP_SPIRAM);
     if (!s_net) return ESP_ERR_NO_MEM;
-    s_net_error = ESP_OK;
-    s_quit_reader = false;
-    s_reading = s_buffering = true;
     esp_err_t err = ESP_ERR_NO_MEM;
-    if (xTaskCreate(reader, "radio", READER_STACK, NULL, 5, NULL) == pdPASS) err = play_compressed(NULL);
-    else s_reading = false;
-    s_quit_reader = true;
-    while (s_reading) vTaskDelay(pdMS_TO_TICKS(20));
+    if (start_reader(0)) err = play_compressed(NULL);
+    stop_reader();
     vStreamBufferDeleteWithCaps(s_net);
     s_net = NULL;
     s_buffering = false;
@@ -538,6 +602,7 @@ static void player(void *arg)
     }
     eos_audio_close();
     s_error = err;
+    s_ended = err == ESP_OK && !s_stop;
     s_task = NULL;
     vTaskDelete(NULL);
 }
@@ -561,7 +626,9 @@ void eos_player_stop(void)
     xSemaphoreGive(s_control);
 }
 
-esp_err_t eos_player_play(const char *path)
+esp_err_t eos_player_play(const char *path) { return eos_player_play_from(path, 0); }
+
+esp_err_t eos_player_play_from(const char *path, int seconds)
 {
     if (!eos_audio_present() || !eos_player_accepts(path) || strlen(path) >= sizeof(s_path)) return ESP_ERR_NOT_SUPPORTED;
     lock();
@@ -575,6 +642,9 @@ esp_err_t eos_player_play(const char *path)
         strlcpy(s_path, path, sizeof(s_path));
         s_stop = s_paused = false;
         s_played = 0;
+        s_base = 0;
+        s_from = seconds > 0 ? seconds : 0;
+        s_ended = false;
         s_duration = s_channels = 0;
         s_rate = 0;
         s_error = ESP_OK;
@@ -599,7 +669,8 @@ void eos_player_status(eos_player_status_t *out)
     out->rate = s_rate;
     out->channels = s_channels;
     out->buffering = out->playing && s_buffering;
-    out->seconds = s_rate ? (int)(s_played / s_rate) : 0;
+    out->seconds = s_rate ? s_base + (int)(s_played / s_rate) : 0;
+    out->ended = !out->playing && s_ended;
     out->duration = s_duration;
     out->error = s_error;
     strlcpy(out->path, s_path, sizeof(out->path));

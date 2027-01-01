@@ -1,6 +1,6 @@
 /*
  * Web radios, played by eos_player. The stations are those of radios.txt on the SD card, or else in /data, one
- * "name | address" a line; without such a file, a few public ones. Only MP3 streams.
+ * "name | address | picture" a line (the picture is optional); without such a file, a few public ones.
  */
 #include "eos_ui_priv.h"
 #include "eos_ui_text.h"
@@ -15,15 +15,15 @@
 #define MOST_STATIONS 100
 
 static const char *const s_built_in[] = {
-    "France Inter | http://icecast.radiofrance.fr/franceinter-midfi.mp3",
-    "franceinfo | http://icecast.radiofrance.fr/franceinfo-midfi.mp3",
-    "France Culture | http://icecast.radiofrance.fr/franceculture-midfi.mp3",
-    "France Musique | http://icecast.radiofrance.fr/francemusique-midfi.mp3",
-    "FIP | http://icecast.radiofrance.fr/fip-midfi.mp3",
-    "Mouv' | http://icecast.radiofrance.fr/mouv-midfi.mp3",
-    "Rádio Slovensko | https://icecast.stv.livebox.sk/slovensko_128.mp3",
-    "Rádio_FM | https://icecast.stv.livebox.sk/fm_128.mp3",
-    "Rádio Devín | https://icecast.stv.livebox.sk/devin_128.mp3",
+    "France Inter | http://icecast.radiofrance.fr/franceinter-midfi.mp3 | https://www.radiofrance.fr/external/favicons/franceinter/favicon.png",
+    "franceinfo | http://icecast.radiofrance.fr/franceinfo-midfi.mp3 | https://www.radiofrance.fr/external/favicons/franceinfo/favicon.png",
+    "France Culture | http://icecast.radiofrance.fr/franceculture-midfi.mp3 | https://www.radiofrance.fr/external/favicons/franceculture/favicon.png",
+    "France Musique | http://icecast.radiofrance.fr/francemusique-midfi.mp3 | https://www.radiofrance.fr/external/favicons/francemusique/favicon.png",
+    "FIP | http://icecast.radiofrance.fr/fip-midfi.mp3 | https://www.radiofrance.fr/external/favicons/fip/favicon.png",
+    "Mouv' | http://icecast.radiofrance.fr/mouv-midfi.mp3 | https://www.radiofrance.fr/external/favicons/mouv/favicon.png",
+    "Rádio Slovensko | https://icecast.stv.livebox.sk/slovensko_128.mp3 | https://www.stvr.sk/apple-touch-icon.png",
+    "Rádio_FM | https://icecast.stv.livebox.sk/fm_128.mp3 | https://www.stvr.sk/apple-touch-icon.png",
+    "Rádio Devín | https://icecast.stv.livebox.sk/devin_128.mp3 | https://www.stvr.sk/apple-touch-icon.png",
 };
 
 static eos_station_t *s_stations;
@@ -45,7 +45,7 @@ static void read_list(void)
     FILE *file = fopen("/sd/radios.txt", "r");
     if (!file) file = fopen("/data/radios.txt", "r");
     if (file) {
-        char line[300];
+        char line[600];
         while (fgets(line, sizeof(line), file)) add(line);
         fclose(file);
     }
@@ -99,7 +99,11 @@ static void build(lv_obj_t *content)
     lv_obj_remove_style_all(top);
     lv_obj_set_size(top, width, total - bar_height);
     lv_obj_t *list = eos_ui_list(top);
-    for (int i = 0; i < s_count; i++) eos_ui_button(list, LV_SYMBOL_AUDIO, s_stations[i].name, NULL, chosen, (void *)(intptr_t)i);
+    for (int i = 0; i < s_count; i++) {
+        lv_obj_t *button = eos_ui_button(list, LV_SYMBOL_AUDIO, s_stations[i].name, NULL, chosen, (void *)(intptr_t)i);
+        const char *image = s_stations[i].image;
+        if (image[0]) eos_ui_art_button(button, image, image);
+    }
 
     lv_obj_t *bar = lv_obj_create(content);
     lv_obj_remove_style_all(bar);

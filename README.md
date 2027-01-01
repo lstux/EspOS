@@ -193,15 +193,15 @@ The BOOT button goes back to the home screen. Camera, microphone, Ethernet, RS48
 |---|---|
 | `sound`, `sound volume 40` | shows the state, sets the volume (0 to 100) |
 | `sound tone 440 1000` | a test tone, in Hz and ms |
-| `sound play /sd/music.mp3` | plays an MP3, AAC (.aac, .m4a) or 16-bit PCM WAV file, or an address. Ctrl+C or Esc stops |
+| `sound play /sd/music.mp3` | plays an MP3, AAC (.aac, .m4a) or 16-bit PCM WAV file, or an address; a number of seconds after it starts there (MP3, .m4a). Ctrl+C or Esc stops |
 
-MP3 is decoded by [minimp3](https://github.com/lieff/minimp3) (CC0), AAC by [FAAD2](https://github.com/knik0/faad2) (GPL-2.0 or later): Code from FAAD2 is copyright (c) Nero AG, www.nero.com
+MP3 is decoded by [minimp3](https://github.com/lieff/minimp3) (CC0), AAC by [FAAD2](https://github.com/knik0/faad2) (GPL-2.0 or later), the icons and covers by [stb_image](https://github.com/nothings/stb) (public domain): Code from FAAD2 is copyright (c) Nero AG, www.nero.com
 
 **Music.** In "Apps": the MP3 and WAV files of the SD card and of `/data`, with previous, play or pause, stop, next and the volume. It goes on when the app is left, and to the next file at the end of one. Opening such a file from "Files" plays it.
 
-**Web radios.** "Radio" in "Apps": MP3 streams, with stop and a volume slider. It goes on when the app is left. The stations are those of `radios.txt` on the SD card (or in `/data`), one `name | address` a line; without it, a few public ones from Radio France and from the Slovak radio. MP3 and AAC streams; HLS and playlists are not followed. In the shell, `sound play http://...` does the same.
+**Web radios.** "Radio" in "Apps": MP3 streams, with stop and a volume slider. It goes on when the app is left. The stations are those of `radios.txt` on the SD card (or in `/data`), one `name | address | icon` a line (the icon is optional: an address or a file, JPEG, PNG or GIF); without it, a few public ones from Radio France and from the Slovak radio. MP3 and AAC streams; HLS and playlists are not followed. In the shell, `sound play http://...` does the same.
 
-**Podcasts.** "Podcasts" in "Apps": the feeds of `podcasts.txt` on the SD card (or in `/data`), one `name | address of the RSS feed` a line (without it, a few from Radio France), then the 30 latest episodes, played as they download (MP3, or AAC in .m4a as Radio France publishes them). Play and pause, stop, volume. Where you stopped in an episode is not kept yet.
+**Podcasts.** "Podcasts" in "Apps": the feeds of `podcasts.txt` on the SD card (or in `/data`), one `name | address of the RSS feed` a line, with `| cover` after it if wanted (without the file, a few from Radio France; a cover not given is that of the feed, once it was opened). The icons and covers are kept, reduced, in `/sd/.cache/art`, then the 30 latest episodes, played as they download (MP3, or AAC in .m4a as Radio France publishes them). Play and pause, stop, volume. An episode left before its end is taken up where it was (MP3 and .m4a), and a button starts it over.
 
 ## Build
 
