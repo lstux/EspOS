@@ -37,6 +37,12 @@ menu "EspOS"
         int "Height of the emulated display"
         depends on EOS_BOARD_QEMU
         default 240
+    config EOS_UI_HUGE
+        bool
+        default y if EOS_BOARD_JC1060P470 || EOS_BOARD_JC4880P443 || (EOS_BOARD_QEMU && EOS_QEMU_WIDTH >= 800)
+        help
+            Adds what the interface needs from 800x480 on: larger fonts, a wallpaper and a home screen with pages.
+
     config EOS_QEMU_TOUCH
         bool "The emulated display is a touch screen"
         depends on EOS_BOARD_QEMU

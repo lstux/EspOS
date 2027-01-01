@@ -90,9 +90,21 @@ static void add_app(lv_obj_t *grid, const char *path)
     unsigned sum = 0;
     for (const char *c = name; *c; c++) sum = sum * 31 + (unsigned char)*c;
     const char letter[] = { toupper((unsigned char)name[0]), '\0' };
-    lv_obj_t *icon = eos_ui_icon(grid, letter, &eos_font_big, lv_color_hex(colors[sum % 6]), is_standalone(path) ? LV_SYMBOL_REFRESH : NULL,
+    lv_obj_t *icon = eos_ui_icon(grid, letter, eos_ui_layout()->big, lv_color_hex(colors[sum % 6]), is_standalone(path) ? LV_SYMBOL_REFRESH : NULL,
                                  name, open_app, copy);
     lv_obj_add_event_cb(icon, free_path, LV_EVENT_DELETE, copy);
+}
+
+/* The apps that are part of the system */
+static const struct { const char *icon, *name; uint32_t color; void (*show)(void); } s_built_in[] = {
+    { EOS_ICON_CALCULATOR, TXT_CALCULATOR, 0x5B6B8C, eos_ui_calc },
+    { EOS_ICON_MINES, TXT_MINES, 0xC2553D, eos_ui_mines },
+};
+#define BUILT_IN_COUNT (int)(sizeof(s_built_in) / sizeof(s_built_in[0]))
+
+static void add_built_in(lv_obj_t *grid, int i)
+{
+    eos_ui_icon(grid, s_built_in[i].icon, eos_ui_layout()->icons, lv_color_hex(s_built_in[i].color), NULL, s_built_in[i].name, open_screen, s_built_in[i].show);
 }
 
 static void visit_app(const char *path, bool standalone, void *grid) { add_app(grid, path); }
@@ -102,7 +114,9 @@ static void build_apps(lv_obj_t *content)
     lv_obj_t *grid = eos_ui_icon_grid(content, eos_ui_width());
     lv_obj_set_height(grid, lv_pct(100));
     eos_apps_list(visit_app, grid);
-    if (lv_obj_get_child_count(grid) == 0) eos_ui_text(grid, TXT_NO_APPS);
+    const bool none = lv_obj_get_child_count(grid) == 0;
+    for (int i = 0; i < BUILT_IN_COUNT; i++) add_built_in(grid, i);
+    if (none) eos_ui_text(grid, TXT_NO_APPS);
 }
 
 static void show_apps(void)
@@ -115,6 +129,8 @@ static void show_apps(void)
 
 static lv_obj_t *s_time, *s_date, *s_card;      /* NULL when the display has no room for it */
 static uint32_t s_icons_left;
+static lv_obj_t *s_dots;                        /* one per page of a huge display */
+static int s_page;
 
 static void set_text(lv_obj_t *label, const char *text)
 {
@@ -155,7 +171,7 @@ static void visit_home_app(const char *path, bool standalone, void *grid)
 
 static void add_files_icon(lv_obj_t *grid)
 {
-    eos_ui_icon(grid, EOS_ICON_FILES, &eos_font_icons, EOS_COLOR_ICON, NULL, TXT_FILES, open_screen, eos_ui_files);
+    eos_ui_icon(grid, EOS_ICON_FILES, eos_ui_layout()->icons, EOS_COLOR_ICON, NULL, TXT_FILES, open_screen, eos_ui_files);
 }
 
 static void add_system_icons(lv_obj_t *grid)
@@ -167,7 +183,7 @@ static void add_system_icons(lv_obj_t *grid)
         { EOS_ICON_SETTINGS, TXT_SETTINGS, eos_ui_settings },
     };
     for (size_t i = 0; i < sizeof(items) / sizeof(items[0]); i++) {
-        lv_obj_t *icon = eos_ui_icon(grid, items[i].icon, &eos_font_icons, EOS_COLOR_ICON, NULL, items[i].name, open_screen, items[i].show);
+        lv_obj_t *icon = eos_ui_icon(grid, items[i].icon, eos_ui_layout()->icons, EOS_COLOR_ICON, NULL, items[i].name, open_screen, items[i].show);
         if (i == 0) lv_group_focus_obj(icon);
     }
 }
@@ -182,6 +198,7 @@ static void add_all_icons(lv_obj_t *content, int x, int y, int width)
     add_files_icon(grid);
     s_icons_left = LV_MAX(eos_ui_icon_columns(width) * (height / (eos_ui_icon_height() + 2)) - (int)lv_obj_get_child_count(grid), 0);
     eos_apps_list(visit_home_app, grid);
+    for (int i = 0; i < BUILT_IN_COUNT && s_icons_left; i++, s_icons_left--) add_built_in(grid, i);
 }
 
 /*
@@ -190,9 +207,9 @@ static void add_all_icons(lv_obj_t *content, int x, int y, int width)
  */
 static void build_standard_home(lv_obj_t *content)
 {
-    s_time = add_label(content, &eos_font_big);
+    s_time = add_label(content, eos_ui_layout()->clock);
     lv_obj_align(s_time, LV_ALIGN_TOP_MID, 0, 4);
-    s_date = add_label(content, &eos_font_text);
+    s_date = add_label(content, eos_ui_layout()->text);
     lv_obj_align(s_date, LV_ALIGN_TOP_MID, 0, 38);
     if (eos_ui_width() < eos_ui_height()) {
         add_all_icons(content, 0, 66, eos_ui_width());
@@ -203,9 +220,21 @@ static void build_standard_home(lv_obj_t *content)
     add_files_icon(apps);
     s_icons_left = eos_ui_icon_columns(eos_ui_width()) - 1;
     eos_apps_list(visit_home_app, apps);
+    for (int i = 0; i < BUILT_IN_COUNT && s_icons_left; i++, s_icons_left--) add_built_in(apps, i);
     lv_obj_t *dock = eos_ui_icon_grid(content, eos_ui_width());
     lv_obj_align(dock, LV_ALIGN_BOTTOM_MID, 0, 0);
     add_system_icons(dock);
+}
+
+static void add_card(lv_obj_t *parent)
+{
+    s_card = add_label(parent, eos_ui_layout()->text);
+    lv_obj_set_width(s_card, lv_pct(100));
+    lv_obj_set_style_margin_top(s_card, eos_ui_px(12), 0);
+    lv_obj_set_style_pad_all(s_card, eos_ui_px(12), 0);
+    lv_obj_set_style_radius(s_card, eos_ui_px(14), 0);
+    lv_obj_set_style_bg_color(s_card, EOS_COLOR_SURFACE, 0);
+    lv_obj_set_style_bg_opa(s_card, LV_OPA_70, 0);
 }
 
 /* The clock and the state of the board, next to the icons, or above them on an upright display */
@@ -216,17 +245,132 @@ static void build_large_home(lv_obj_t *content)
     lv_obj_t *widgets = eos_ui_list(content);
     lv_obj_set_size(widgets, side, wide ? lv_pct(100) : top);
     lv_obj_set_style_pad_all(widgets, 16, 0);
-    s_time = add_label(widgets, &eos_font_big);
-    s_date = add_label(widgets, &eos_font_text);
-    s_card = add_label(widgets, &eos_font_text);
-    lv_obj_set_width(s_card, lv_pct(100));
-    lv_obj_set_style_margin_top(s_card, 12, 0);
-    lv_obj_set_style_pad_all(s_card, 12, 0);
-    lv_obj_set_style_radius(s_card, 14, 0);
-    lv_obj_set_style_bg_color(s_card, EOS_COLOR_SURFACE, 0);
-    lv_obj_set_style_bg_opa(s_card, LV_OPA_70, 0);
-
+    s_time = add_label(widgets, eos_ui_layout()->clock);
+    s_date = add_label(widgets, eos_ui_layout()->text);
+    add_card(widgets);
     add_all_icons(content, wide ? side : 0, top + 8, wide ? eos_ui_width() - side : eos_ui_width());
+}
+
+/* ---- Home of a huge display ---- */
+
+typedef struct {
+    lv_obj_t *pager, *grid;
+    int width, height, per_page, count;
+} pages_t;
+
+/* @return the grid for the next icon, on a new page when the last one is full */
+static lv_obj_t *next_place(pages_t *pages)
+{
+    if (pages->count++ % pages->per_page == 0) {
+        const int rows = pages->height / eos_ui_icon_height();
+        pages->grid = eos_ui_icon_grid(pages->pager, pages->width);
+        lv_obj_set_height(pages->grid, pages->height);
+        lv_obj_set_scrollable(pages->grid, false);
+        /* The rows share the height */
+        lv_obj_set_style_pad_row(pages->grid, (pages->height - rows * eos_ui_icon_height()) / rows, 0);
+    }
+    return pages->grid;
+}
+
+static void visit_page_app(const char *path, bool standalone, void *pages) { add_app(next_place(pages), path); }
+
+static void show_page(int page)
+{
+    s_page = page;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(s_dots); i++) {
+        lv_obj_set_style_bg_opa(lv_obj_get_child(s_dots, i), (int)i == page ? LV_OPA_COVER : LV_OPA_40, 0);
+    }
+}
+
+static void pager_scrolled(lv_event_t *event)
+{
+    lv_obj_t *pager = lv_event_get_current_target(event);
+    const int width = lv_obj_get_width(pager), page = (lv_obj_get_scroll_x(pager) + width / 2) / width;
+    if (page != s_page && page >= 0 && page < (int)lv_obj_get_child_count(s_dots)) show_page(page);
+}
+
+/* The clock and the state of the board, pages of icons, and the main icons in a bar at the bottom */
+static void build_huge_home(lv_obj_t *content)
+{
+    static const struct { const char *icon, *name; uint32_t color; void (*show)(void); } tools[] = {
+        { EOS_ICON_FILES, TXT_FILES, 0xD9902E, eos_ui_files },
+        { EOS_ICON_BLUETOOTH, "Bluetooth", 0x3E7BD6, eos_ui_bluetooth },
+        { EOS_ICON_CHIP, "GPIO", 0x3A9A62, eos_ui_gpio },
+        { EOS_ICON_COLOURS, TXT_COLOURS, 0xB8437A, eos_ui_theme },
+    };
+    static const struct { const char *icon; void (*show)(void); } main_icons[] = {
+        { EOS_ICON_TERMINAL, eos_ui_terminal }, { EOS_ICON_APPS, show_apps }, { EOS_ICON_WIFI, eos_ui_wifi }, { EOS_ICON_SETTINGS, eos_ui_settings },
+    };
+    const int main_count = sizeof(main_icons) / sizeof(main_icons[0]);
+    const bool wide = eos_ui_width() > eos_ui_height();
+    const int height = lv_obj_get_style_height(content, 0), margin = eos_ui_layout()->icon_size / 7, dots = 24;
+    const int dock_height = eos_ui_layout()->icon_size + 2 * margin;
+    const int side = wide ? LV_MAX(eos_ui_width() * 7 / 20, 320) : eos_ui_width();
+
+    lv_obj_t *dock = lv_obj_create(content);
+    lv_obj_remove_style_all(dock);
+    lv_obj_set_size(dock, main_count * eos_ui_layout()->icon_size + (main_count + 1) * 2 * margin, dock_height);
+    lv_obj_align(dock, LV_ALIGN_BOTTOM_MID, wide ? side / 2 : 0, 0);
+    lv_obj_set_style_radius(dock, 40, 0);
+    lv_obj_set_style_bg_color(dock, EOS_COLOR_SURFACE, 0);
+    lv_obj_set_style_bg_opa(dock, LV_OPA_60, 0);
+    lv_obj_set_flex_flow(dock, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(dock, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_user_data(dock, (void *)(intptr_t)(eos_ui_layout()->icon_size + margin));      /* width of a cell */
+    for (int i = 0; i < main_count; i++) {
+        lv_obj_t *icon = eos_ui_icon(dock, main_icons[i].icon, eos_ui_layout()->icons, EOS_COLOR_ICON, NULL, NULL, open_screen, main_icons[i].show);
+        lv_obj_set_height(icon, eos_ui_layout()->icon_size + 8);
+        if (i == 0) lv_group_focus_obj(icon);
+    }
+
+    lv_obj_t *widgets = eos_ui_list(content);
+    lv_obj_set_scrollable(widgets, false);
+    lv_obj_set_style_pad_all(widgets, 16, 0);
+    lv_obj_set_size(widgets, side, wide ? height : LV_SIZE_CONTENT);
+    s_time = add_label(widgets, eos_ui_layout()->clock);
+    s_date = add_label(widgets, eos_ui_layout()->text);
+    add_card(widgets);
+    refresh_home();
+    lv_obj_update_layout(content);
+    const int top = wide ? margin : lv_obj_get_height(widgets);
+
+    pages_t pages = { .width = wide ? eos_ui_width() - side : side, .height = height - top - dock_height - dots };
+    pages.per_page = eos_ui_icon_columns(pages.width) * LV_MAX(pages.height / eos_ui_icon_height(), 1);
+    pages.pager = lv_obj_create(content);
+    lv_obj_remove_style_all(pages.pager);
+    lv_obj_set_pos(pages.pager, wide ? side : 0, top);
+    lv_obj_set_size(pages.pager, pages.width, pages.height);
+    lv_obj_set_flex_flow(pages.pager, LV_FLEX_FLOW_ROW);
+    lv_obj_set_scroll_dir(pages.pager, LV_DIR_HOR);
+    lv_obj_set_scroll_snap_x(pages.pager, LV_SCROLL_SNAP_START);
+    lv_obj_set_scroll_one(pages.pager, true);
+    lv_obj_set_scrollbar_mode(pages.pager, LV_SCROLLBAR_MODE_OFF);
+    for (size_t i = 0; i < sizeof(tools) / sizeof(tools[0]); i++) {
+        eos_ui_icon(next_place(&pages), tools[i].icon, eos_ui_layout()->icons, lv_color_hex(tools[i].color), NULL, tools[i].name, open_screen, tools[i].show);
+    }
+    for (int i = 0; i < BUILT_IN_COUNT; i++) add_built_in(next_place(&pages), i);
+    eos_apps_list(visit_page_app, &pages);
+
+    s_dots = lv_obj_create(content);
+    lv_obj_remove_style_all(s_dots);
+    lv_obj_set_size(s_dots, pages.width, dots);
+    lv_obj_set_pos(s_dots, wide ? side : 0, top + pages.height);
+    lv_obj_set_flex_flow(s_dots, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(s_dots, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(s_dots, 10, 0);
+    const int count = lv_obj_get_child_count(pages.pager);
+    for (int i = 0; count > 1 && i < count; i++) {
+        lv_obj_t *dot = lv_obj_create(s_dots);
+        lv_obj_remove_style_all(dot);
+        lv_obj_set_size(dot, 10, 10);
+        lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_color(dot, EOS_COLOR_TEXT, 0);
+    }
+    show_page(s_page < count ? s_page : 0);
+    /* Back to the page that was left */
+    lv_obj_update_layout(pages.pager);
+    lv_obj_scroll_to_x(pages.pager, s_page * pages.width, LV_ANIM_OFF);
+    lv_obj_add_event_cb(pages.pager, pager_scrolled, LV_EVENT_SCROLL, NULL);
 }
 
 static void build_home(lv_obj_t *content)
@@ -242,6 +386,7 @@ static void build_home(lv_obj_t *content)
         }
         case EOS_UI_STANDARD: build_standard_home(content); break;
         case EOS_UI_LARGE: build_large_home(content); break;
+        case EOS_UI_HUGE: build_huge_home(content); break;
     }
     refresh_home();
 }
@@ -262,11 +407,12 @@ static void leave_recents(void) { eos_ui_show(s_below); }
 static lv_obj_t *add_tile(lv_obj_t *row, const char *icon, const char *text, lv_event_cb_t clicked)
 {
     /* Two next to each other, or one per line on a small display */
-    const int width = eos_ui_layout()->level == EOS_UI_SMALL ? eos_ui_width() - 16 : (eos_ui_width() - 24) / 2;
+    const int width = eos_ui_layout()->level == EOS_UI_SMALL ? eos_ui_width() - 16 : (eos_ui_width() - 3 * eos_ui_px(8)) / 2;
+    const int height = eos_ui_px(40), text_x = height * 19 / 20 + (eos_ui_layout()->level == EOS_UI_HUGE ? 32 : 0);
     lv_obj_t *tile = lv_button_create(row);
     lv_obj_remove_style_all(tile);
-    lv_obj_set_size(tile, width, 40);
-    lv_obj_set_style_radius(tile, 20, 0);
+    lv_obj_set_size(tile, width, height);
+    lv_obj_set_style_radius(tile, height / 2, 0);
     lv_obj_set_style_bg_color(tile, EOS_COLOR_SURFACE, 0);
     lv_obj_set_style_bg_opa(tile, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(tile, EOS_COLOR_ACCENT, LV_STATE_FOCUS_KEY);
@@ -274,13 +420,13 @@ static lv_obj_t *add_tile(lv_obj_t *row, const char *icon, const char *text, lv_
     lv_obj_set_style_bg_color(tile, EOS_COLOR_ACCENT, LV_STATE_PRESSED);
     lv_obj_set_style_text_color(tile, EOS_COLOR_ON_ACCENT, LV_STATE_PRESSED);
     lv_obj_t *image = lv_label_create(tile);
-    lv_obj_set_style_text_font(image, &eos_font_icons, 0);
+    lv_obj_set_style_text_font(image, eos_ui_layout()->icons, 0);
     lv_label_set_text(image, icon);
-    lv_obj_align(image, LV_ALIGN_LEFT_MID, 8, 0);
+    lv_obj_align(image, LV_ALIGN_LEFT_MID, eos_ui_px(8) + (text_x - height * 19 / 20) / 3, 0);
     lv_obj_t *label = lv_label_create(tile);
     lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_size(label, width - 42, lv_font_get_line_height(&eos_font_text));
-    lv_obj_align(label, LV_ALIGN_LEFT_MID, 38, 0);
+    lv_obj_set_size(label, width - text_x - 4, lv_font_get_line_height(eos_ui_layout()->text));
+    lv_obj_align(label, LV_ALIGN_LEFT_MID, text_x, 0);
     lv_label_set_text(label, text);
     lv_obj_add_event_cb(tile, clicked, LV_EVENT_CLICKED, NULL);
     return tile;
@@ -297,13 +443,13 @@ static void build_recents(lv_obj_t *content)
 {
     char text[64];
     lv_obj_t *list = eos_ui_list(content);
-    lv_obj_set_style_pad_top(list, 4, 0);
+    lv_obj_set_style_pad_top(list, eos_ui_px(4), 0);
 
     lv_obj_t *tiles = lv_obj_create(list);
     lv_obj_remove_style_all(tiles);
     lv_obj_set_size(tiles, lv_pct(100), LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(tiles, LV_FLEX_FLOW_ROW_WRAP);
-    lv_obj_set_style_pad_gap(tiles, 8, 0);
+    lv_obj_set_style_pad_gap(tiles, eos_ui_px(8), 0);
     eos_ui_wifi_summary(text, sizeof(text));
     lv_obj_t *wifi_tile = add_tile(tiles, EOS_ICON_WIFI, text, open_wifi);
     snprintf(text, sizeof(text), "%d %%", eos_display_brightness());

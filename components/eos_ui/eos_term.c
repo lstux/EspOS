@@ -5,9 +5,13 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define CELL_WIDTH 6            /* pixels */
 #define LINES 100
-#define CELL_HEIGHT EOS_TERM_LINE_HEIGHT
+#define CELL_WIDTH s_cell_width
+#define CELL_HEIGHT eos_term_line_height()
+
+static int s_cell_width;        /* pixels */
+
+int eos_term_line_height(void) { return lv_font_get_line_height(eos_ui_layout()->mono) + 1; }
 
 /* Latin-1, one byte per cell. A ring: s_first is the oldest line. */
 static char *s_cells;
@@ -120,7 +124,7 @@ static void draw(lv_event_t *event)
     lv_obj_get_coords(s_object, &area);
     lv_draw_label_dsc_t dsc;
     lv_draw_label_dsc_init(&dsc);
-    dsc.font = &eos_font_mono;
+    dsc.font = eos_ui_layout()->mono;
     dsc.color = EOS_COLOR_TEXT;
     dsc.text_local = 1;         /* LVGL draws later: it needs its own copy */
     const int top = top_line();
@@ -148,7 +152,7 @@ static void draw(lv_event_t *event)
             lv_draw_rect_dsc_init(&cursor);
             cursor.bg_color = EOS_COLOR_ACCENT;
             const int x = line.x1 + s_column * CELL_WIDTH;
-            const lv_area_t box = { x, line.y1 + 1, x + 5, line.y2 - 1 };
+            const lv_area_t box = { x, line.y1 + 1, x + CELL_WIDTH - 1, line.y2 - 1 };
             lv_draw_rect(layer, &cursor, &box);
         }
     }
@@ -174,6 +178,7 @@ lv_obj_t *eos_term_create(lv_obj_t *parent)
 
 esp_err_t eos_term_init(void)
 {
+    s_cell_width = lv_font_get_glyph_width(eos_ui_layout()->mono, '0', 0);
     s_columns = lv_display_get_horizontal_resolution(NULL) / CELL_WIDTH;
     s_cells = malloc(LINES * s_columns);
     if (!s_cells) return ESP_ERR_NO_MEM;

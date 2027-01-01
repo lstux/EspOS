@@ -13,11 +13,12 @@
 #include <string.h>
 #include "esp_console.h"
 
-#define SCROLL_STEP 40
+#define SCROLL_STEP eos_ui_px(40)
 
 static const eos_screen_t *s_screen;
 static lv_obj_t *s_clock, *s_sd, *s_wifi, *s_access_point, *s_bluetooth, *s_battery, *s_battery_text, *s_title, *s_content;
 static int s_wifi_bars;             /* 0 to 4 */
+static lv_obj_t *s_menu;            /* the list of the settings, next to s_content, or NULL */
 static lv_obj_t *s_icons[3];        /* back, home and recent apps */
 static lv_obj_t *s_hints[3];
 static lv_group_t *s_group;
@@ -34,16 +35,38 @@ static uint32_t route_key(eos_key_t key);
 int eos_ui_width(void) { return lv_display_get_horizontal_resolution(NULL); }
 int eos_ui_height(void) { return lv_display_get_vertical_resolution(NULL); }
 
+#define FONTS .text = &eos_font_text, .title = &eos_font_text, .big = &eos_font_big, .clock = &eos_font_big, .mono = &eos_font_mono, .icons = &eos_font_icons
+#if CONFIG_EOS_UI_HUGE
+#define IS_ENABLED_HUGE true
+#define HUGE_FONTS .text = &eos_font_text_huge, .title = &eos_font_big, .big = &eos_font_big_huge, .clock = &eos_font_clock_huge, \
+                   .mono = &eos_font_mono_huge, .icons = &eos_font_icons_huge
+#else
+#define IS_ENABLED_HUGE false
+#define HUGE_FONTS FONTS
+#endif
+
 const eos_ui_layout_t *eos_ui_layout(void)
 {
     static const eos_ui_layout_t layouts[] = {
-        { EOS_UI_SMALL, 16, 18, 18, 84, 32, 72 },
-        { EOS_UI_STANDARD, 20, 26, 24, 120, 40, 74 },
-        { EOS_UI_LARGE, 26, 34, 32, 150, 52, 88 },
+        { EOS_UI_SMALL, 16, 18, 18, 84, 32, 72, FONTS },
+        { EOS_UI_STANDARD, 20, 26, 24, 120, 40, 74, FONTS },
+        { EOS_UI_LARGE, 26, 34, 32, 150, 52, 88, FONTS },
+        { EOS_UI_HUGE, 40, 56, 52, 270, 96, 146, HUGE_FONTS },
+        { EOS_UI_HUGE, 36, 52, 48, 216, 76, 128, HUGE_FONTS },      /* 800x480: two rows of icons, and some room above the keyboard */
     };
     const int shorter = LV_MIN(eos_ui_width(), eos_ui_height()), longer = LV_MAX(eos_ui_width(), eos_ui_height());
+    if (IS_ENABLED_HUGE && shorter >= 480 && longer >= 800) return &layouts[shorter < 600 ? 4 : 3];
     return &layouts[shorter < 200 ? EOS_UI_SMALL : shorter >= 320 && longer >= 480 ? EOS_UI_LARGE : EOS_UI_STANDARD];
 }
+
+int eos_ui_px(int length) { return eos_ui_layout()->level == EOS_UI_HUGE ? length * 8 / 5 : length; }
+
+#define MENU_WIDTH (eos_ui_width() * 7 / 20)
+
+static int s_content_width;
+
+int eos_ui_content_width(void) { return s_content_width ? s_content_width : eos_ui_width(); }
+bool eos_ui_two_panes(void) { return eos_ui_layout()->level == EOS_UI_HUGE && eos_ui_width() >= 800; }
 
 /* ---- Frame ---- */
 
@@ -76,7 +99,8 @@ static void draw_wifi(lv_event_t *event)
             dot.radius = LV_RADIUS_CIRCLE;
             dot.bg_color = color;
             dot.bg_opa = opa;
-            const lv_area_t box = { x - 1, y - 1, x + 1, y + 1 };
+            const int half = eos_ui_px(1);
+            const lv_area_t box = { x - half, y - half, x + half, y + half };
             lv_draw_rect(layer, &dot, &box);
             continue;
         }
@@ -84,9 +108,9 @@ static void draw_wifi(lv_event_t *event)
         lv_draw_arc_dsc_init(&arc);
         arc.color = color;
         arc.opa = opa;
-        arc.width = 2;
+        arc.width = eos_ui_px(2);
         arc.center = (lv_point_t){ x, y };
-        arc.radius = bar * 4 - 3;
+        arc.radius = eos_ui_px(bar * 4 - 3);
         arc.start_angle = 225;
         arc.end_angle = 315;
         lv_draw_arc(layer, &arc);
@@ -142,6 +166,7 @@ static void refresh_status(void)
 static void every_second(lv_timer_t *timer)
 {
     refresh_status();
+    if (s_menu) eos_ui_settings_list_refresh();
     if (s_screen->refresh) s_screen->refresh();
 }
 
@@ -152,15 +177,15 @@ static void build_status_bar(lv_obj_t *root)
 {
     lv_obj_t *bar = create_box(root, lv_pct(100), eos_ui_layout()->status_height);
     s_clock = lv_label_create(bar);
-    lv_obj_align(s_clock, LV_ALIGN_LEFT_MID, 10, 0);
+    lv_obj_align(s_clock, LV_ALIGN_LEFT_MID, eos_ui_px(10), 0);
     lv_obj_t *right = create_box(bar, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_align(right, LV_ALIGN_RIGHT_MID, -10, 0);
+    lv_obj_align(right, LV_ALIGN_RIGHT_MID, -eos_ui_px(10), 0);
     lv_obj_set_flex_flow(right, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_pad_column(right, 8, 0);
+    lv_obj_set_style_pad_column(right, eos_ui_px(8), 0);
     s_sd = lv_label_create(right);
     s_bluetooth = lv_label_create(right);
     s_access_point = lv_label_create(right);
-    s_wifi = create_box(right, 19, 14);
+    s_wifi = create_box(right, eos_ui_px(19), eos_ui_px(14));
     lv_obj_add_event_cb(s_wifi, draw_wifi, LV_EVENT_DRAW_MAIN, NULL);
     s_battery = lv_label_create(right);
     s_battery_text = lv_label_create(right);
@@ -185,7 +210,8 @@ static void build_navigation_bar(lv_obj_t *root)
 {
     static const char *const hints[] = { LV_SYMBOL_LEFT, "OK", LV_SYMBOL_RIGHT };
     static const eos_key_t keys[] = { EOS_KEY_BACK, EOS_KEY_START, EOS_KEY_SELECT };
-    static const lv_point_precise_t triangle[] = { { 10, 1 }, { 1, 6 }, { 10, 11 }, { 10, 1 } };
+    static lv_point_precise_t triangle[] = { { 10, 1 }, { 1, 6 }, { 10, 11 }, { 10, 1 } };
+    for (int i = 0; i < 4; i++) triangle[i] = (lv_point_precise_t){ eos_ui_px(triangle[i].x), eos_ui_px(triangle[i].y) };
     lv_obj_t *bar = create_box(root, lv_pct(100), eos_ui_layout()->navigation_height);
     lv_obj_align(bar, LV_ALIGN_BOTTOM_MID, 0, 0);
     for (int i = 0; i < 3; i++) {
@@ -197,11 +223,11 @@ static void build_navigation_bar(lv_obj_t *root)
         if (i == 0) {
             s_icons[i] = lv_line_create(cell);
             lv_line_set_points(s_icons[i], triangle, 4);
-            lv_obj_set_style_line_width(s_icons[i], 2, 0);
+            lv_obj_set_style_line_width(s_icons[i], eos_ui_px(2), 0);
             lv_obj_set_style_line_rounded(s_icons[i], true, 0);
         } else {
-            s_icons[i] = create_box(cell, 12, 12);
-            lv_obj_set_style_border_width(s_icons[i], 2, 0);
+            s_icons[i] = create_box(cell, eos_ui_px(12), eos_ui_px(12));
+            lv_obj_set_style_border_width(s_icons[i], eos_ui_px(2), 0);
             lv_obj_set_style_radius(s_icons[i], i == 1 ? LV_RADIUS_CIRCLE : 2, 0);
         }
         s_hints[i] = lv_label_create(cell);
@@ -235,8 +261,7 @@ static void build_frame(void)
     build_navigation_bar(root);
     s_title = lv_label_create(root);
     lv_label_set_long_mode(s_title, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_size(s_title, eos_ui_width() - 28, lv_font_get_line_height(&eos_font_text));
-    lv_obj_set_pos(s_title, 14, eos_ui_layout()->status_height + (eos_ui_layout()->title_height - lv_font_get_line_height(&eos_font_text)) / 2);
+    lv_obj_set_style_text_font(s_title, eos_ui_layout()->title, 0);
     eos_ui_color_frame();
 }
 
@@ -249,30 +274,67 @@ void eos_ui_navigation(bool shown)
 
 const eos_screen_t *eos_ui_current(void) { return s_screen; }
 
+static void set_shift(void *object, int32_t shift) { lv_obj_set_style_translate_y(object, shift, 0); }
+
+/* The new content comes up a little. Not faded: that would take a buffer of the size of the content. */
+static void slide_in(void)
+{
+    lv_anim_t animation;
+    lv_anim_init(&animation);
+    lv_anim_set_var(&animation, s_content);
+    lv_anim_set_exec_cb(&animation, set_shift);
+    lv_anim_set_values(&animation, eos_ui_px(20), 0);
+    lv_anim_set_duration(&animation, 160);
+    lv_anim_set_path_cb(&animation, lv_anim_path_ease_out);
+    lv_anim_start(&animation);
+}
+
 void eos_ui_show(const eos_screen_t *screen)
 {
     eos_ui_text_field_leave();
     if (s_screen && s_screen->leave) s_screen->leave();
+    const bool changed = s_screen != screen;
     s_screen = screen;
     lv_obj_t *root = lv_screen_active();
     const eos_ui_layout_t *layout = eos_ui_layout();
     const int top = layout->status_height + (screen->title ? layout->title_height : 0);
+    const bool two_panes = screen->pane && eos_ui_two_panes();
+    const int left = two_panes ? MENU_WIDTH : 0, line = lv_font_get_line_height(layout->title);
+    lv_obj_set_size(s_title, eos_ui_width() - left - 2 * eos_ui_px(14), line);
+    lv_obj_set_pos(s_title, left + eos_ui_px(14), layout->status_height + (layout->title_height - line) / 2);
     lv_label_set_text(s_title, screen->title ? screen->title : "");
     lv_obj_set_style_bg_color(root, screen->wallpaper ? EOS_COLOR_WALLPAPER : EOS_COLOR_BACKGROUND, 0);
-    lv_obj_set_style_bg_grad_dir(root, screen->wallpaper ? LV_GRAD_DIR_VER : LV_GRAD_DIR_NONE, 0);
+    const bool image = eos_ui_wallpaper_apply(root, screen->wallpaper);
+    lv_obj_set_style_bg_grad_dir(root, screen->wallpaper && !image ? LV_GRAD_DIR_VER : LV_GRAD_DIR_NONE, 0);
     lv_group_remove_all_objs(s_group);
     if (s_content) {
         /* The caller may be a callback of one of its children */
         lv_obj_set_hidden(s_content, true);
         lv_obj_delete_async(s_content);
     }
-    s_content = create_box(root, lv_pct(100), eos_ui_height() - top - layout->navigation_height);
-    lv_obj_set_y(s_content, top);
+    if (s_menu) {
+        lv_obj_set_hidden(s_menu, true);
+        lv_obj_delete_async(s_menu);
+        s_menu = NULL;
+    }
+    s_content_width = eos_ui_width() - left;
+    s_content = create_box(root, s_content_width, eos_ui_height() - top - layout->navigation_height);
+    lv_obj_set_pos(s_content, left, top);
     screen->build(s_content);
+    if (two_panes) {
+        /* After the entry, that gets the focus if it has something to select */
+        const int width = s_content_width;
+        s_content_width = MENU_WIDTH;
+        s_menu = create_box(root, MENU_WIDTH, eos_ui_height() - layout->status_height - layout->navigation_height);
+        lv_obj_set_y(s_menu, layout->status_height);
+        eos_ui_settings_list(s_menu, screen->pane);
+        s_content_width = width;
+    }
     /* The arrow keys need the places right away. What got the focus before them scrolled to a wrong place. */
     lv_obj_update_layout(root);
     for (uint32_t i = 0; i < lv_obj_get_child_count(s_content); i++) lv_obj_scroll_to_y(lv_obj_get_child(s_content, i), 0, LV_ANIM_OFF);
     if (lv_group_get_focused(s_group)) lv_obj_scroll_to_view_recursive(lv_group_get_focused(s_group), LV_ANIM_OFF);
+    if (changed && layout->level == EOS_UI_HUGE) slide_in();
     refresh_status();
 }
 

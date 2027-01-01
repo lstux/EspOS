@@ -76,6 +76,7 @@ jobs:
           tools/build.sh os qemu
           tools/build.sh os qemu_small
           tools/build.sh os qemu_large
+          tools/build.sh os qemu_huge
           tools/build.sh elf m5stack_core apps/hello
           tools/build.sh elf m5stack_core apps/keys
           tools/build.sh elf m5stack_core apps/snake
@@ -97,6 +98,10 @@ jobs:
           cc -Wall -Wextra -fsanitize=address,undefined -DCONFIG_LV_USE_TJPGD=1 -DLV_USE_TJPGD=1 -DLV_CONF_SKIP \
               -I components/eos_display/include -I tests/host -I third_party/lvgl \
               tests/test_jpeg.c components/eos_display/eos_image.c third_party/lvgl/src/libs/tjpgd/tjpgd.c -o /tmp/test_jpeg && /tmp/test_jpeg
+          cc -Wall -Wextra -fsanitize=address,undefined -I components/eos_ui \
+              tests/test_calc.c components/eos_ui/eos_calc.c -lm -o /tmp/test_calc && /tmp/test_calc
+          cc -Wall -Wextra -fsanitize=address,undefined -I components/eos_ui \
+              tests/test_mines.c components/eos_ui/eos_mines.c -o /tmp/test_mines && /tmp/test_mines
           SLOW=2 python tests/test_qemu.py parallel
 
   emulator_s3:

@@ -1,6 +1,6 @@
 # EspOS
 
-A reusable base for ESP32, ESP32-S3 and ESP32-P4: a Unix-like shell over USB and on the screen, WiFi, a web page, a graphical interface, Bluetooth LE keyboards, mice and gamepads, and apps run from the flash or the SD card. Version 0.13.0.
+A reusable base for ESP32, ESP32-S3 and ESP32-P4: a Unix-like shell over USB and on the screen, WiFi, a web page, a graphical interface, Bluetooth LE keyboards, mice and gamepads, and apps run from the flash or the SD card. Version 0.15.0.
 
 *Français : [README.fr.md](README.fr.md). The interface is in English; see [Languages](#languages).*
 
@@ -92,6 +92,13 @@ The interface follows Android's: a status bar at the top (time, SD card, WiFi le
 
 ![The files and the editor](docs/editeur.png)
 
+**Calculator and minesweeper.** Both are part of the system: in "Apps", and on the home screen when there is room. They keep their state when they are left, until the board restarts.
+
+- Calculator: `×` and `÷` come before `+` and `-`, brackets are allowed, and `50+10%` gives 55. It takes the keys of a keyboard or of the calculator face too.
+- Minesweeper ("Mines"): the grid fills the screen, in three levels. The first square is never next to a mine. With a finger, a touch opens a square and a long touch puts a flag; with the flag button on, a short touch puts flags too. With the buttons, left and right move, OK opens, and OK held down puts a flag, or leaves the game from an open square. With a keyboard, `F` puts a flag and `N` starts again. OK on an open number whose flags are all there opens the squares around it.
+
+![The calculator and the minesweeper](docs/calculette-demineur.png)
+
 Without a keyboard, OK on a text field opens an AZERTY keyboard on the screen. `screen 0` to `screen 100` sets the brightness.
 
 | | Move | Validate | Back | Home | Recent apps |
@@ -123,17 +130,22 @@ On the M5Stack, Bluetooth takes memory from the apps: it is off at first (`bt on
 
 ![Three themes](docs/themes.png)
 
-The interface adapts to the size of the screen, with three levels (`eos_ui_layout()` in `components/eos_ui/eos_ui.c`):
+The interface adapts to the size of the screen, with four levels (`eos_ui_layout()` in `components/eos_ui/eos_ui.c`):
 
 | Level | Screen | Home |
 |---|---|---|
 | small | short side under 200 pixels, like 160x160 | the four system icons |
 | standard | like 320x240 | plus the time, the date and a row of apps, or several in portrait |
 | large | from 480x320 | plus the state of the network and the memory, and more apps |
+| huge | from 800x480 | large icons and texts, a home screen with pages to swipe and a wallpaper, and the settings next to their list in landscape |
 
 ![The home screen at the three sizes](docs/tailles.png)
 
-`qemu_small` and `qemu_large` are the emulator with a small and a large screen.
+![The home screen and the settings at 1024x600](docs/huge.png)
+
+The fourth level is only compiled for the boards that need it (`EOS_UI_HUGE`), because of its fonts. Its wallpaper needs PSRAM.
+
+`qemu_small`, `qemu_large`, `qemu_huge` (1024x600) and `qemu_huge_800` (800x480) are the emulator with a small, a large and two huge screens.
 
 In the terminal, the left and right buttons scroll the text. Fn + K and Fn + M recall the previous commands.
 
@@ -180,7 +192,7 @@ With ESP-IDF 5.5 active (`. $IDF_PATH/export.sh`):
 
 The results are in `build/<board>/`. A new board is described in `configs/` and `components/eos_core/eos_board.c`. To publish it, also add it to `site/devices.json`.
 
-Tests in the emulator (needs Espressif's `qemu-system-xtensa` and `mtools`): build `os` for `qemu`, `qemu_small` and `qemu_large`, `standalone` (`apps/hello`, `apps/snake`) for `qemu`, `elf` of `apps/hello`, `apps/keys`, `apps/snake` and `tests/drawing` for `m5stack_core`, then run `python tests/test_qemu.py`.
+Tests in the emulator (needs Espressif's `qemu-system-xtensa` and `mtools`): build `os` for `qemu`, `qemu_small`, `qemu_large` and `qemu_huge`, `standalone` (`apps/hello`, `apps/snake`) for `qemu`, `elf` of `apps/hello`, `apps/keys`, `apps/snake` and `tests/drawing` for `m5stack_core`, then run `python tests/test_qemu.py`.
 
 In the ESP32-S3 emulator, `tests/test_s3.py` checks downloads and images. The builds it needs are at the top of the file.
 

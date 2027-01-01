@@ -40,6 +40,29 @@
 #define TXT_NO_RECENT_APPS "No recent apps"
 #endif
 
+/* Calculator and minesweeper */
+#ifndef TXT_CALCULATOR
+#define TXT_CALCULATOR "Calculator"
+#endif
+#ifndef TXT_DECIMAL_POINT
+#define TXT_DECIMAL_POINT "."
+#endif
+#ifndef TXT_CALC_ERROR
+#define TXT_CALC_ERROR "Error"
+#endif
+#ifndef TXT_MINES
+#define TXT_MINES "Mines"
+#endif
+#ifndef TXT_MINES_LEVELS
+#define TXT_MINES_LEVELS { "Easy", "Medium", "Hard" }
+#endif
+#ifndef TXT_MINES_WON
+#define TXT_MINES_WON "Won!"
+#endif
+#ifndef TXT_MINES_LOST
+#define TXT_MINES_LOST "Lost"
+#endif
+
 /* Settings */
 #ifndef TXT_BOARD
 #define TXT_BOARD "Board"

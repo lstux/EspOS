@@ -124,6 +124,15 @@
 #define TXT_BT_BATTERY ", batterie %d %%"
 #define TXT_BT_SEARCH_DEVICE "Chercher un appareil"
 
+/* Calculator and minesweeper */
+#define TXT_CALCULATOR "Calculette"
+#define TXT_DECIMAL_POINT ","
+#define TXT_CALC_ERROR "Erreur"
+#define TXT_MINES "Démineur"
+#define TXT_MINES_LEVELS { "Facile", "Moyen", "Difficile" }
+#define TXT_MINES_WON "Gagné"
+#define TXT_MINES_LOST "Perdu"
+
 /* Files and text editor */
 #define TXT_FILES "Fichiers"
 #define TXT_NEW_FILE "Nouveau fichier texte"

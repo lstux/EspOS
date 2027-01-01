@@ -2,7 +2,7 @@
 """Runs EspOS in Espressif's ESP32 emulator and checks its functions.
 
 Needs qemu-system-xtensa, mkfs.fat and mtools, and these builds:
-    tools/build.sh os qemu                              (also qemu_small and qemu_large)
+    tools/build.sh os qemu                              (also qemu_small, qemu_large and qemu_huge)
     tools/build.sh elf m5stack_core apps/hello          (also apps/keys, apps/snake and tests/drawing)
     tools/build.sh standalone qemu apps/hello           (also apps/snake)
 
@@ -51,6 +51,7 @@ class Board:
         self.process = None
         self.decoder = codecs.getincrementaldecoder("utf-8")("replace")
         self.held = ""
+        self.size = None            # of a display that is too large for the emulator
 
     def make_flash(self, build):
         subprocess.run([sys.executable, "-m", "esptool", "--chip", "esp32", "merge_bin", "--fill-flash-size", "16MB",
@@ -132,23 +133,43 @@ class Board:
             size = re.match(rb"P6\n(\d+) (\d+)\n255\n", image)
             return size and len(image) >= size.end() + int(size[1]) * int(size[2]) * 3
 
-        path = self.dir / "screen.ppm"
+        if self.size:
+            return self.screen_memory()
+        path = self.monitor("screen.ppm", "screendump {}", complete)
+        _, size, _, pixels = path.read_bytes().split(b"\n", 3)
+        width, height = map(int, size.split())
+
+        def pixel(x, y):
+            return tuple(pixels[(y * width + x) * 3:(y * width + x) * 3 + 3])
+        pixel.width, pixel.height = width, height
+        return pixel
+
+    def screen_memory(self):
+        """The emulator shows nothing above 800x600, but the image is in its memory all the same"""
+        width, height = self.size
+        length = width * height * 2
+        pixels = self.monitor("screen.raw", "memsave 0x20000000 %d \"{}\"" % length, lambda image: len(image) == length).read_bytes()
+
+        def pixel(x, y):
+            c = struct.unpack_from("<H", pixels, (y * width + x) * 2)[0]
+            r, g, b = c >> 11, c >> 5 & 63, c & 31
+            return r << 3 | r >> 2, g << 2 | g >> 4, b << 3 | b >> 2
+        pixel.width, pixel.height = width, height
+        return pixel
+
+    def monitor(self, name, command, complete):
+        """Has the emulator write a file, and waits for all of it"""
+        path = self.dir / name
         path.unlink(missing_ok=True)
         with socket.socket(socket.AF_UNIX) as monitor:
             monitor.connect(str(self.dir / "monitor"))
-            monitor.sendall(f"screendump {path}\n".encode())
+            monitor.sendall(f"{command.format(path)}\n".encode())
             end = time.time() + 10
             while not path.exists() or not complete(path.read_bytes()):
                 if time.time() > end:
                     raise AssertionError("no image of the screen")
                 time.sleep(0.05)
-        _, size, _, pixels = path.read_bytes().split(b"\n", 3)
-        width = int(size.split()[0])
-
-        def pixel(x, y):
-            return tuple(pixels[(y * width + x) * 3:(y * width + x) * 3 + 3])
-        pixel.width = width
-        return pixel
+        return path
 
     def boot(self):
         self.expect(r"Type 'help'.*?\$ ", 40)
@@ -453,7 +474,7 @@ def free_ram(b):
 def test_elf(b):
     check("list", b.run("app list"), has("module      /sd/bin/hello.elf", "standalone  /sd/bin/hello.bin"))
     check("run by name, with arguments", b.run('hello one "two three"'),
-          has("Hello from hello, on ESP32 emulator with EspOS 0.13.0", "argument 1: one", "argument 2: two three"))
+          has("Hello from hello, on ESP32 emulator with EspOS ", "argument 1: one", "argument 2: two three"))
     check("run by path, into a file", (b.run("app run /sd/bin/hello.elf > /data/out"), b.run("cat /data/out")), lambda t: "Hello from" in t[1])
     b.run("rm /data/out")
     check("a file that isn't an app", b.run("junk"), has("cannot be loaded"))
@@ -697,6 +718,155 @@ def test_portrait(b):
     check("landscape: the calibration made in portrait holds", look() != landscape, True)
 
 
+def test_huge(b):
+    """With the 1024x600 display: the home screen with pages, and the settings next to their list"""
+    def touch(*args, wait=1.5):
+        b.run("touch " + " ".join(map(str, args)))
+        pause(wait)
+
+    def look(left, top, right, bottom):
+        """Once it no longer changes"""
+        last = None
+        for _ in range(12):
+            s = b.screen()
+            now = [s(x, y) for y in range(top, bottom, 4) for x in range(left, right, 4)]
+            if now == last:
+                break
+            last = now
+            pause(0.6)
+        return now
+
+    icons, menu, entry = (400, 50, 1000, 400), (0, 40, 350, 540), (370, 40, 1024, 540)
+    b.run("rm /data/h.txt")
+    b.run("ntp off")
+    touch(512, 575)
+    first = look(*icons)
+    s = b.screen()
+    check("huge: the wallpaper is there, not the plain gradient", len({s(x, 430) for x in range(0, 380)}) > 4, True)
+    touch(900, 200, 500, 200)
+    second = look(*icons)
+    check("huge: the next page", second != first, True)
+    touch(512, 20)
+    touch(512, 575)
+    check("huge: home comes back to the same page", look(*icons) == second, True)
+    touch(500, 200, 900, 200)
+    check("huge: the first page again", look(*icons) == first, True)
+
+    touch(880, 485)                                     # Settings: opens on WiFi
+    wifi, wifi_menu = look(*entry), look(*menu)
+    touch(180, 330)                                     # Colours, in the list
+    check("huge: another entry next to the list", (look(*entry) != wifi, look(*menu) != wifi_menu), (True, True))
+    touch(595, 145)                                     # blue
+    check("huge: colour chosen with a finger", b.run("theme"), has("dark #4C8DF5"))
+    b.run("theme dark green")
+    touch(180, 100)                                     # WiFi
+    check("huge: the first entry again", (look(*entry) == wifi, look(*menu) == wifi_menu), (True, True))
+    touch(180, 480)                                     # name of the board
+    touch(700, 170)                                     # the field: opens the keyboard
+    touch(55, 315, wait=0.5)                            # a
+    touch(155, 315, wait=0.5)                           # z
+    touch(920, 510)                                     # OK
+    check("huge: text typed with a finger", b.run("hostname"), has("esposaz"))
+    b.run("hostname espos")
+    touch(205, 575)                                     # back: the list is already there
+    check("huge: back to the home screen", look(*icons) == first, True)
+
+    touch(449, 285)                                     # Calculator
+    display, grid = (400, 40, 1024, 125), (0, 100, 1024, 540)
+    for x, y in ((100, 285), (900, 390), (500, 490), (300, 390)):        # 4-(2
+        touch(x, y, wait=0.5)
+    b.run("keys send enter")
+    result = look(*display)
+    b.run("keys send delete 4 - ( 2 enter")
+    check("huge: calculation with a finger", look(*display) == result, True)
+    touch(512, 575)
+    touch(610, 285)                                     # Mines
+    closed = look(*grid)
+    touch(500, 300, 900)
+    flagged = look(*grid)
+    check("huge: a long touch puts a flag", flagged != closed, True)
+    touch(500, 300)
+    check("huge: a flag stops a touch", look(*grid) == flagged, True)
+    touch(785, 70)                                      # the flags
+    touch(500, 300)
+    touch(785, 70)
+    check("huge: the flag removed with the other touch", look(*grid) == closed, True)
+    touch(500, 300)
+    check("huge: a touch digs", look(*grid) != closed, True)
+    touch(512, 575)
+
+    touch(500, 485)                                     # Terminal
+    b.run('keys send "echo typed > /data/h.txt" enter')
+    pause(1)
+    check("huge: terminal", b.run("cat /data/h.txt"), "typed")
+    b.run("rm /data/h.txt")
+    b.run('keys send "app run /sd/bin/snake.elf" enter')
+    pause(3)
+    s = b.screen()
+    check("huge: an app fills the display", (s(30, 300) != s(10, 300), s(30, 300) == s(992, 300)), (True, True))        # its walls
+    b.run("keys send back start")
+    touch(512, 575)
+    check("huge: home after an app", look(*icons) == first, True)
+
+
+def test_built_in(b):
+    """The calculator and the minesweeper with keys, on whatever size of display"""
+    def keys(*args, wait=1):
+        b.run("keys send " + " ".join(args))
+        pause(wait)
+
+    def look(top, bottom):
+        last = None
+        for _ in range(12):
+            s = b.screen()
+            now = [s(x, y) for y in range(top, bottom, 2) for x in range(0, s.width, 2)]
+            if now == last:
+                break
+            last = now
+            pause(0.6)
+        return now
+
+    s = b.screen()
+    # Under the status bar, and in the grid
+    display = (18, 36) if s.width < 200 else (28, 68)
+    grid = (40, 138) if s.width < 200 else (62, 210)
+    keys("start", "next", "ok")
+    keys("prev", "prev", "ok", wait=2)
+    keys("delete", "7")
+    seven = look(*display)
+    keys("delete", "ok")                                # the first key of the grid
+    check("calculator: a selected key", look(*display) == seven, True)
+    keys("delete", "3", "+", "4")
+    sum_ = look(*display)
+    keys("delete", "1", "+", "2", "enter", "+", "4")
+    check("calculator: goes on with a result", look(*display) == sum_ != seven, True)
+    keys("start")
+    keys("next", "ok", "prev", "prev", "ok", wait=2)
+    check("calculator: comes back as it was", look(*display) == sum_, True)
+    keys("backspace " * 3)
+    keys("backspace", wait=1.5)                         # nothing left to delete: leaves
+
+    keys("start", "next", "ok")
+    keys("prev", "ok", wait=2)
+    keys("n")
+    closed = look(*grid)
+    flag = "f" if s.width >= 480 else "back"            # the middle button held down, without a touch screen
+    keys(flag)
+    flagged = look(*grid)
+    keys("ok")
+    check("mines: a flag, that OK leaves", flagged != closed and look(*grid) == flagged, True)
+    keys(flag)
+    check("mines: the flag removed", look(*grid) == closed, True)
+    keys("down", "right", "ok")
+    opened = look(*grid)
+    check("mines: squares opened", opened != closed, True)
+    keys("start")
+    keys("next", "ok", "prev", "ok", wait=2)
+    check("mines: the game goes on", look(*grid) == opened, True)
+    keys("n", "ok", "back" if s.width >= 480 else "esc")
+    keys("start")
+
+
 def test_editor(b):
     """The files and the text editor of the screen, on whatever size of display"""
     def keys(*args, wait=1):
@@ -888,6 +1058,7 @@ def part_system(b, workdir):
     test_files(b)
     test_screen(b)
     test_navigation(b)
+    test_built_in(b)
     test_editor(b)
     test_editor_files(b)
     test_drawing(b)
@@ -928,6 +1099,7 @@ def part_displays(b, workdir):
         try:
             other.boot()
             test_navigation(other)
+            test_built_in(other)
             test_editor(other)
             test_gpio_screen(other)
             if size == "large":
@@ -935,6 +1107,18 @@ def part_displays(b, workdir):
                 test_portrait(other)
         finally:
             other.stop()
+
+    print("-- huge display")
+    huge = Board(workdir)
+    huge.flash = Path(workdir) / "huge.bin"
+    huge.make_flash(BUILD / "qemu_huge/os")
+    huge.size = (1024, 600)
+    huge.start()
+    try:
+        huge.boot()
+        test_huge(huge)
+    finally:
+        huge.stop()
 
     if (BUILD / "qemu/os-fr").exists():     # EOS_LANG=fr tools/build.sh os qemu: not built by the CI
         print("-- French")

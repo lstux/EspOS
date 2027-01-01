@@ -1,6 +1,10 @@
 if(CONFIG_EOS_DISPLAY)
     set(sources "eos_display.c" "eos_panel_lcd.c" "eos_panel_qemu.c" "eos_panel_dsi.c" "eos_gfx.c"
         "fonts/eos_font_text.c" "fonts/eos_font_big.c" "fonts/eos_font_mono.c" "fonts/eos_font_icons.c")
+    if(CONFIG_EOS_UI_HUGE)
+        list(APPEND sources "fonts/eos_font_text_huge.c" "fonts/eos_font_big_huge.c" "fonts/eos_font_clock_huge.c"
+            "fonts/eos_font_mono_huge.c" "fonts/eos_font_icons_huge.c")
+    endif()
 else()
     set(sources "eos_gfx_none.c")
 endif()

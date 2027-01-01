@@ -44,8 +44,9 @@ static void make_colors(void)
 static void apply(void)
 {
     make_colors();
+    eos_ui_wallpaper_make();
     lv_display_t *display = lv_display_get_default();
-    lv_display_set_theme(display, lv_theme_default_init(display, s_colors.accent, s_colors.accent, !s_light, &eos_font_text));
+    lv_display_set_theme(display, lv_theme_default_init(display, s_colors.accent, s_colors.accent, !s_light, eos_ui_layout()->text));
 }
 
 /* "dark" or "light", a colour's name or #RRGGBB. @return false when it is none of these */
@@ -139,13 +140,13 @@ static void switch_mode(lv_event_t *event)
 static void build_theme(lv_obj_t *content)
 {
     lv_obj_t *list = eos_ui_list(content);
-    lv_obj_t *grid = eos_ui_icon_grid(list, eos_ui_width());
+    lv_obj_t *grid = eos_ui_icon_grid(list, eos_ui_content_width());
     lv_obj_set_width(grid, lv_pct(100));
     lv_obj_set_style_pad_hor(grid, 0, 0);
     lv_obj_t *selected = NULL;
     for (size_t i = 0; i < PRESET_COUNT; i++) {
         const bool current = s_presets[i].accent == s_accent;
-        lv_obj_t *icon = eos_ui_icon(grid, current ? LV_SYMBOL_OK : "", &eos_font_text, lv_color_hex(s_presets[i].accent), NULL,
+        lv_obj_t *icon = eos_ui_icon(grid, current ? LV_SYMBOL_OK : "", eos_ui_layout()->text, lv_color_hex(s_presets[i].accent), NULL,
                                      s_labels[i], choose_color, (void *)(intptr_t)i);
         if (current) selected = icon;
     }
@@ -156,7 +157,7 @@ static void build_theme(lv_obj_t *content)
 
 void eos_ui_theme(void)
 {
-    static const eos_screen_t screen = { .title = TXT_COLOURS, .build = build_theme, .back = eos_ui_settings };
+    static const eos_screen_t screen = { .title = TXT_COLOURS, .pane = EOS_PANE_COLOURS, .build = build_theme, .back = eos_ui_leave_settings };
     s_focus_mode = false;
     eos_ui_show(&screen);
 }
