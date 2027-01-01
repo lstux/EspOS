@@ -101,6 +101,8 @@ The interface follows Android's: a status bar at the top (time, SD card, WiFi le
 
 ![The calculator and the minesweeper](docs/calculette-demineur.png)
 
+**Pictures.** On the large displays with PSRAM (the ESP32-P4 boards): the JPEG and BMP files of the SD card and of `/data`, fitted to the display, turned as the camera says. Swipe, touch a side or use the arrows for the next one, touch the middle to hide the name. Opening one from "Files" goes through those of its folder. Progressive JPEG and PNG files are not shown, nor files over 16 MB.
+
 **Paint.** A drawing board for the touch screens, in "Apps". It needs PSRAM for the picture (two copies, one for undo), so it only appears on the boards that have it, such as the ESP32-P4 ones. Nine colours, three brush sizes, an eraser, one level of undo, and "Clear" (which can be undone). "Save" writes a 24-bit BMP, `paint-YYYYMMDD-HHMMSS.bmp` (`paint-001.bmp`... when the clock isn't set), in `/sd/paint`, or in `/data/paint` without an SD card; the web page downloads it. The picture stays when the app is left, until the board restarts.
 
 Without a keyboard, OK on a text field opens an AZERTY keyboard on the screen. `screen 0` to `screen 100` sets the brightness.

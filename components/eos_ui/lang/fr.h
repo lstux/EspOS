@@ -133,6 +133,12 @@
 #define TXT_MINES_WON "Gagné"
 #define TXT_MINES_LOST "Perdu"
 
+/* Pictures */
+#define TXT_IMAGES "Images"
+#define TXT_IMAGES_NONE "Aucune image JPEG ou BMP sur la carte ou dans /data"
+#define TXT_IMAGES_LOADING "Chargement..."
+#define TXT_IMAGES_CANNOT "Impossible d'afficher cette image"
+
 /* Paint */
 #define TXT_PAINT "Dessin"
 #define TXT_PAINT_ERASER "Gomme"

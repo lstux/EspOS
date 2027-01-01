@@ -100,6 +100,9 @@ static const struct { const char *icon, *name; uint32_t color; void (*show)(void
     { EOS_ICON_CALCULATOR, TXT_CALCULATOR, 0x5B6B8C, eos_ui_calc, NULL },
     { EOS_ICON_MINES, TXT_MINES, 0xC2553D, eos_ui_mines, NULL },
     { EOS_ICON_PAINT, TXT_PAINT, 0x3D8F7A, eos_ui_paint, eos_ui_paint_available },
+#if CONFIG_EOS_UI_HUGE
+    { EOS_ICON_IMAGES, TXT_IMAGES, 0x7A5AA8, eos_ui_images, eos_ui_images_available },
+#endif
 };
 #define BUILT_IN_COUNT (int)(sizeof(s_built_in) / sizeof(s_built_in[0]))
 

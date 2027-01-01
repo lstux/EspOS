@@ -65,6 +65,13 @@ static void open_entry(lv_event_t *event)
     char path[EOS_PATH_MAX];
     if (!join(path, entry + 1)) return;
     if (entry[0] == 'f') {
+#if CONFIG_EOS_UI_HUGE
+        if (eos_ui_images_available() && eos_ui_images_accepts(path)) {
+            strlcpy(s_selected, entry + 1, sizeof(s_selected));
+            eos_ui_images_open(path);
+            return;
+        }
+#endif
         eos_ui_edit(path);
         return;
     }

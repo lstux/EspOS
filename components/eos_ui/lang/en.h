@@ -63,6 +63,20 @@
 #define TXT_MINES_LOST "Lost"
 #endif
 
+/* Pictures */
+#ifndef TXT_IMAGES
+#define TXT_IMAGES "Pictures"
+#endif
+#ifndef TXT_IMAGES_NONE
+#define TXT_IMAGES_NONE "No JPEG or BMP picture on the card or in /data"
+#endif
+#ifndef TXT_IMAGES_LOADING
+#define TXT_IMAGES_LOADING "Loading..."
+#endif
+#ifndef TXT_IMAGES_CANNOT
+#define TXT_IMAGES_CANNOT "Cannot show this picture"
+#endif
+
 /* Paint */
 #ifndef TXT_PAINT
 #define TXT_PAINT "Paint"
