@@ -63,6 +63,7 @@ bool eos_ui_touching(void);
 #define EOS_ICON_MINES "\xEF\x87\xA2"
 #define EOS_ICON_PAINT "\xEF\x87\xBC"
 /* Only in the huge ones */
+#define EOS_ICON_MUSIC "\xEF\x80\x81"
 #define EOS_ICON_IMAGES "\xEF\x80\xBE"
 #define EOS_ICON_BLUETOOTH "\xEF\x8A\x93"
 #define EOS_ICON_COLOURS "\xEF\x94\xBF"
@@ -126,6 +127,10 @@ void eos_ui_mines(void);
 void eos_ui_paint(void);
 /** False without a touch screen, or without the PSRAM for the picture: the app is then not listed */
 bool eos_ui_paint_available(void);
+/** Music, on the boards with sound */
+void eos_ui_music(void);
+/** Plays this file, and lists those of its folder */
+void eos_ui_music_open(const char *path);
 /** Pictures, on huge displays with PSRAM */
 void eos_ui_images(void);
 /** Shows this picture, then the others of its folder. Back returns to the files. */

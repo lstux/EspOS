@@ -193,6 +193,8 @@ Le bouton BOOT ramène à l'accueil. La caméra, le micro, l'Ethernet, le RS485 
 | `sound tone 440 1000` | un ton de test, en Hz et en ms |
 | `sound play /sd/musique.mp3` | lit un fichier MP3, ou WAV PCM 16 bits. Ctrl+C ou Échap arrête |
 
+**Musique.** Dans « Apps » : les fichiers MP3 et WAV de la carte SD et de `/data`, avec précédent, lecture ou pause, arrêt, suivant et le volume. La lecture continue quand on quitte l'app, et passe au fichier suivant à la fin. Ouvrir un tel fichier depuis « Fichiers » le joue.
+
 ## Compiler
 
 Avec ESP-IDF 5.5 activé (`. $IDF_PATH/export.sh`) :

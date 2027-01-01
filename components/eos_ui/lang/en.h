@@ -63,6 +63,20 @@
 #define TXT_MINES_LOST "Lost"
 #endif
 
+/* Music */
+#ifndef TXT_MUSIC
+#define TXT_MUSIC "Music"
+#endif
+#ifndef TXT_MUSIC_NONE
+#define TXT_MUSIC_NONE "No MP3 or WAV file on the card or in /data"
+#endif
+#ifndef TXT_MUSIC_CHOOSE
+#define TXT_MUSIC_CHOOSE "Choose a file"
+#endif
+#ifndef TXT_MUSIC_CANNOT
+#define TXT_MUSIC_CANNOT "Cannot play this file"
+#endif
+
 /* Pictures */
 #ifndef TXT_IMAGES
 #define TXT_IMAGES "Pictures"

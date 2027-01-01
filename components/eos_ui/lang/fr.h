@@ -135,6 +135,12 @@
 
 #define TXT_VOLUME "Volume"
 
+/* Music */
+#define TXT_MUSIC "Musique"
+#define TXT_MUSIC_NONE "Aucun fichier MP3 ou WAV sur la carte ou dans /data"
+#define TXT_MUSIC_CHOOSE "Choisir un fichier"
+#define TXT_MUSIC_CANNOT "Impossible de lire ce fichier"
+
 /* Pictures */
 #define TXT_IMAGES "Images"
 #define TXT_IMAGES_NONE "Aucune image JPEG ou BMP sur la carte ou dans /data"

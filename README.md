@@ -195,6 +195,8 @@ The BOOT button goes back to the home screen. Camera, microphone, Ethernet, RS48
 | `sound tone 440 1000` | a test tone, in Hz and ms |
 | `sound play /sd/music.mp3` | plays an MP3 or a 16-bit PCM WAV file. Ctrl+C or Esc stops |
 
+**Music.** In "Apps": the MP3 and WAV files of the SD card and of `/data`, with previous, play or pause, stop, next and the volume. It goes on when the app is left, and to the next file at the end of one. Opening such a file from "Files" plays it.
+
 ## Build
 
 With ESP-IDF 5.5 active (`. $IDF_PATH/export.sh`):

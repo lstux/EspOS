@@ -3,6 +3,7 @@
 #include "eos_ui_text.h"
 #include "eos.h"
 #include "eos_apps.h"
+#include "eos_audio.h"
 #include "eos_board.h"
 #include "eos_display.h"
 #include "eos_term.h"
@@ -100,6 +101,9 @@ static const struct { const char *icon, *name; uint32_t color; void (*show)(void
     { EOS_ICON_CALCULATOR, TXT_CALCULATOR, 0x5B6B8C, eos_ui_calc, NULL },
     { EOS_ICON_MINES, TXT_MINES, 0xC2553D, eos_ui_mines, NULL },
     { EOS_ICON_PAINT, TXT_PAINT, 0x3D8F7A, eos_ui_paint, eos_ui_paint_available },
+#if CONFIG_EOS_AUDIO
+    { EOS_ICON_MUSIC, TXT_MUSIC, 0xB8702A, eos_ui_music, eos_audio_present },
+#endif
 #if CONFIG_EOS_UI_HUGE
     { EOS_ICON_IMAGES, TXT_IMAGES, 0x7A5AA8, eos_ui_images, eos_ui_images_available },
 #endif
