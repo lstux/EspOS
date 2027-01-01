@@ -14,6 +14,8 @@ esp_err_t eos_panel_dsi_init(lv_display_t *display);
  */
 typedef void (*eos_panel_write_t)(const lv_area_t *area, const uint8_t *pixels);
 extern eos_panel_write_t eos_panel_write;
+/** eos_gfx_frame() of the panel, NULL when it has none */
+extern esp_err_t (*eos_panel_frame)(const uint16_t *pixels, int columns, int rows);
 /** Waits until LVGL's buffer is no longer being sent */
 extern void (*eos_panel_wait)(void);
 /** True when the panel wants the high byte of each pixel first */

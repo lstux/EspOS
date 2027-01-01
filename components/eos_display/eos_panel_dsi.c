@@ -10,6 +10,7 @@
 #if SOC_MIPI_DSI_SUPPORTED
 #include <string.h>
 #include "driver/gpio.h"
+#include "driver/ppa.h"
 #include "eos_board.h"
 #include "eos_display.h"
 #include "eos_turn.h"
@@ -28,6 +29,7 @@
 
 static const char *TAG = "eos_panel";
 static uint16_t *s_frame;
+static int s_width, s_height;           /* of the panel itself */
 
 typedef struct { uint8_t command, size, delay_ms; uint8_t data[16]; } step_t;
 
@@ -217,6 +219,29 @@ static void write_pixels(const lv_area_t *area, const uint8_t *pixels)
 
 static void no_wait(void) {}
 
+/* A picture stored by columns, turned and enlarged to the frame by the pixel accelerator */
+static esp_err_t draw_frame(const uint16_t *pixels, int columns, int rows)
+{
+    static ppa_client_handle_t ppa;
+    /* Landscape panels only, as they are mounted */
+    if (eos_screen_width() != s_width || s_width < s_height) return ESP_ERR_NOT_SUPPORTED;
+    const int times = columns > 0 ? s_width / columns : 0;
+    if (!times || columns * times != s_width || rows * times != s_height) return ESP_ERR_INVALID_SIZE;
+    if (!ppa) {
+        const ppa_client_config_t client = { .oper_type = PPA_OPERATION_SRM };
+        ESP_RETURN_ON_ERROR(ppa_register_client(&client, &ppa), TAG, "ppa");
+    }
+    const ppa_srm_oper_config_t operation = {
+        /* As stored, it is rows wide and columns high */
+        .in = { .buffer = pixels, .pic_w = rows, .pic_h = columns, .block_w = rows, .block_h = columns, .srm_cm = PPA_SRM_COLOR_MODE_RGB565 },
+        .out = { .buffer = s_frame, .buffer_size = (uint32_t)s_width * s_height * sizeof(*s_frame), .pic_w = s_width, .pic_h = s_height, .srm_cm = PPA_SRM_COLOR_MODE_RGB565 },
+        .rotation_angle = eos_display_flipped() ? PPA_SRM_ROTATION_ANGLE_270 : PPA_SRM_ROTATION_ANGLE_90,
+        .scale_x = times, .scale_y = times,
+        .mode = PPA_TRANS_MODE_BLOCKING,
+    };
+    return ppa_do_scale_rotate_mirror(ppa, &operation);
+}
+
 static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
 {
     write_pixels(area, pixels);
@@ -292,6 +317,9 @@ esp_err_t eos_panel_dsi_init(lv_display_t *display)
     ESP_RETURN_ON_ERROR(send_steps(io, panel->steps, panel->count), TAG, "panel");
     ESP_RETURN_ON_ERROR(send_steps(io, last, sizeof(last) / sizeof(last[0])), TAG, "panel");
 
+    s_width = panel->timing.h_size;
+    s_height = panel->timing.v_size;
+    eos_panel_frame = draw_frame;
     eos_panel_write = write_pixels;
     eos_panel_wait = no_wait;
     eos_panel_swapped = false;

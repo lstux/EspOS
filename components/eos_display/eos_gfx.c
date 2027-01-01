@@ -93,6 +93,12 @@ void eos_gfx_bitmap(int x, int y, int width, int height, const eos_color_t *pixe
     }
 }
 
+esp_err_t eos_gfx_frame(const eos_color_t *pixels, int columns, int rows)
+{
+    if (!allowed() || !eos_panel_frame) return ESP_ERR_NOT_SUPPORTED;
+    return eos_panel_frame(pixels, columns, rows);
+}
+
 /* ---- Shapes ---- */
 
 void eos_gfx_rect(int x, int y, int width, int height, eos_color_t color)

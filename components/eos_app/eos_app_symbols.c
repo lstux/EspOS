@@ -90,6 +90,7 @@ static const struct esp_elfsym s_symbols[] = {
     ESP_ELFSYM_EXPORT(eos_gfx_text_width),
     ESP_ELFSYM_EXPORT(eos_gfx_text_height),
     ESP_ELFSYM_EXPORT(eos_gfx_bitmap),
+    ESP_ELFSYM_EXPORT(eos_gfx_frame),
     ESP_ELFSYM_EXPORT(eos_jpeg_decode),
     ESP_ELFSYM_EXPORT(eos_http_get),
     ESP_ELFSYM_EXPORT(eos_http_download),
