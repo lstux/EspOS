@@ -1,7 +1,9 @@
 /*
  * Orol ("eagle"): flying over mountains. For now the landscape alone, to see how fast it can be: a height map drawn
  * column by column from near to far, as in the old "voxel" simulators, and enlarged to the display by the pixel
- * accelerator of the ESP32-P4 (eos_gfx_frame()).
+ * accelerator of the ESP32-P4 (eos_gfx_frame()). Against jagged and flickering pictures: the heights and the light are
+ * blended between the cells, the far ground is read in a smaller map, and the top edge of each slope is softened.
+ * Both cores of the chip draw, taking columns in turns.
  *
  * Touch: left or right of the middle to turn, above or below to dive or climb. The top right corner, Esc or B: quit.
  */
@@ -26,9 +28,11 @@
 #define SHADES 32               /* of fog */
 #define COLOURS 256
 #define LAKE 58                 /* height of the water */
+#define LEVELS 3                /* of the map: whole, half, quarter */
+#define CHUNK 16                /* columns that a core takes at a time */
 
 /* A cell: the height above, the colour below */
-static uint16_t *s_map;
+static uint16_t *s_map[LEVELS];
 static uint16_t s_palette[SHADES][COLOURS];
 static uint16_t s_sky[HEIGHT * 2];      /* from far below the horizon to far above */
 static uint16_t *s_frame;
@@ -122,10 +126,24 @@ static bool make_map(void)
             if (kind == FOREST || kind == DARK_FOREST) light += (int)(random_at(x, y, 5) * 10) - 5;
             if (kind == WATER) light = 15 + (int)(noise(x, y, 8, 9) * 6);
             light = light < 0 ? 0 : light > 31 ? 31 : light;
-            s_map[y * MAP + x] = (uint16_t)(h << 8 | kind << 5 | light);
+            s_map[0][y * MAP + x] = (uint16_t)(h << 8 | kind << 5 | light);
         }
     }
     free(heights);
+    /* Each smaller map: the heights and the light of four cells averaged, the ground of one of them */
+    for (int level = 1; level < LEVELS; level++) {
+        const int side = MAP >> level;
+        const uint16_t *fine = s_map[level - 1];
+        for (int y = 0; y < side; y++) {
+            for (int x = 0; x < side; x++) {
+                const uint16_t *from = fine + 2 * y * 2 * side + 2 * x;
+                const unsigned a = from[0], b = from[1], c = from[2 * side], d = from[2 * side + 1];
+                const unsigned h = ((a >> 8) + (b >> 8) + (c >> 8) + (d >> 8)) / 4;
+                const unsigned light = ((a & 31) + (b & 31) + (c & 31) + (d & 31)) / 4;
+                s_map[level][y * side + x] = (uint16_t)(h << 8 | (a & 0xE0) | light);
+            }
+        }
+    }
     return true;
 }
 
@@ -133,57 +151,134 @@ static bool make_map(void)
 
 typedef struct { float x, y, height, heading, pitch, roll; } eagle_t;
 
+/* @a alpha of 32 parts of @a over on @a under, the three colours of a pixel at once */
+static inline uint16_t mix(uint16_t under, uint16_t over, unsigned alpha)
+{
+    const uint32_t a = (under | (uint32_t)under << 16) & 0x07E0F81F, b = (over | (uint32_t)over << 16) & 0x07E0F81F;
+    const uint32_t m = ((a * (32 - alpha) + b * alpha) >> 5) & 0x07E0F81F;
+    return (uint16_t)(m | m >> 16);
+}
+
 /* Column by column, from near to far: each only adds what rises above what is already there */
+static void render_column(const eagle_t *eagle, int x, float sine, float cosine)
+{
+    const float focal = WIDTH * 0.62f;
+    uint16_t *column = s_frame + x * HEIGHT;        /* from the bottom up */
+    const float side = (x - WIDTH / 2) / focal;
+    const float dx = cosine - sine * side, dy = sine + cosine * side;
+    /* The horizon from the bottom: it leans when the eagle turns. Heights in 256ths of a pixel */
+    const int horizon = (int)((HEIGHT / 2 + eagle->pitch + eagle->roll * (x - WIDTH / 2)) * 256);
+    int drawn = 0;
+    unsigned edge = 0;              /* how much of the pixel at drawn the slope below covers, of 32 */
+    uint16_t edge_colour = 0;
+    float step = 0.8f;
+    for (float z = 3; z < FAR && drawn < HEIGHT; z += step, step += 0.011f) {
+        const int level = z < 130 ? 0 : z < 260 ? 1 : 2;
+        const int cells = MAP >> level, mask = cells - 1;
+        /* The place in the map of this level, with 8 bits of fraction */
+        const int px = (int)((eagle->x + dx * z) * (256 >> level)), py = (int)((eagle->y + dy * z) * (256 >> level));
+        const int mx = (px >> 8) & mask, my = (py >> 8) & mask, fx = px & 255, fy = py & 255;
+        const uint16_t *map = s_map[level];
+        const uint16_t *row = map + my * cells, *next = map + ((my + 1) & mask) * cells;
+        const unsigned a = row[mx], b = row[(mx + 1) & mask], c = next[mx], d = next[(mx + 1) & mask];
+        const int top_h = (int)(a >> 8) * (256 - fx) + (int)(b >> 8) * fx, low_h = (int)(c >> 8) * (256 - fx) + (int)(d >> 8) * fx;
+        const float height = (top_h * (256 - fy) + low_h * fy) / 65536.0f;
+        const int top = horizon + (int)((height - eagle->height) * (focal * 0.55f * 256) / z);
+        if ((top >> 8) < drawn || (top >> 8) == drawn) continue;
+        const int top_light = (int)(a & 31) * (256 - fx) + (int)(b & 31) * fx, low_light = (int)(c & 31) * (256 - fx) + (int)(d & 31) * fx;
+        const unsigned light = (unsigned)(top_light * (256 - fy) + low_light * fy) >> 16;
+        const unsigned kind = (fy < 128 ? (fx < 128 ? a : b) : (fx < 128 ? c : d)) & 0xE0;
+        const float far = z / FAR;
+        const uint16_t colour = s_palette[(int)(far * far * (SHADES - 1))][kind | light];
+        int last = top >> 8;
+        if (last > HEIGHT) last = HEIGHT;
+        int k = drawn;
+        if (edge) column[k] = mix(colour, edge_colour, edge), k++;
+        while (k < last) column[k++] = colour;
+        drawn = last;
+        edge = (top >> 3) & 31;
+        edge_colour = colour;
+    }
+    if (drawn < HEIGHT) {
+        int from = drawn - (horizon >> 8) + HEIGHT;        /* into the sky's colours */
+        from = from < 0 ? 0 : from > HEIGHT ? HEIGHT : from;
+        memcpy(column + drawn, s_sky + from, (HEIGHT - drawn) * sizeof(*column));
+        if (edge) column[drawn] = mix(column[drawn], edge_colour, edge);
+    }
+}
+
+/* ---- Both cores ---- */
+
+static const eagle_t *s_view;
+static float s_sine, s_cosine;
+static int s_column;                /* the next to be taken */
+static TaskHandle_t s_helper, s_main;
+static volatile bool s_stop;
+
+static void draw_columns(void)
+{
+    int from;
+    while ((from = __atomic_fetch_add(&s_column, CHUNK, __ATOMIC_RELAXED)) < WIDTH) {
+        for (int x = from; x < from + CHUNK && x < WIDTH; x++) render_column(s_view, x, s_sine, s_cosine);
+    }
+}
+
+static void helper(void *arg)
+{
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        if (s_stop) break;
+        draw_columns();
+        xTaskNotifyGive(s_main);
+    }
+    xTaskNotifyGive(s_main);        /* the code is about to be unloaded: says that it has left it */
+    vTaskDelete(NULL);
+}
+
 static void render(const eagle_t *eagle)
 {
-    const float sine = sinf(eagle->heading), cosine = cosf(eagle->heading);
-    const float focal = WIDTH * 0.62f;
-    for (int x = 0; x < WIDTH; x++) {
-        uint16_t *column = s_frame + x * HEIGHT;        /* from the bottom up */
-        const float side = (x - WIDTH / 2) / focal;
-        const float dx = cosine - sine * side, dy = sine + cosine * side;
-        /* The horizon from the bottom: it leans when the eagle turns */
-        const int horizon = HEIGHT / 2 + (int)(eagle->pitch + eagle->roll * (x - WIDTH / 2));
-        int drawn = 0;
-        float step = 1.0f;
-        for (float z = 4; z < FAR && drawn < HEIGHT; z += step, step += 0.012f) {
-            const int mx = (int)(eagle->x + dx * z) & MASK, my = (int)(eagle->y + dy * z) & MASK;
-            const unsigned cell = s_map[my * MAP + mx];
-            int top = horizon + (int)(((int)(cell >> 8) - eagle->height) * focal * 0.55f / z);
-            if (top <= drawn) continue;
-            if (top > HEIGHT) top = HEIGHT;
-            const float far = z / FAR;
-            const uint16_t colour = s_palette[(int)(far * far * (SHADES - 1))][cell & 255];
-            for (int k = drawn; k < top; k++) column[k] = colour;
-            drawn = top;
-        }
-        if (drawn < HEIGHT) {
-            int from = drawn - horizon + HEIGHT;        /* into the sky's colours */
-            from = from < 0 ? 0 : from > HEIGHT ? HEIGHT : from;
-            memcpy(column + drawn, s_sky + from, (HEIGHT - drawn) * sizeof(*column));
-        }
+    s_view = eagle;
+    s_sine = sinf(eagle->heading);
+    s_cosine = cosf(eagle->heading);
+    s_column = 0;
+    if (s_helper) xTaskNotifyGive(s_helper);
+    draw_columns();
+    if (s_helper) ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+}
+
+static void free_all(void)
+{
+    for (int level = 0; level < LEVELS; level++) {
+        free(s_map[level]);
+        s_map[level] = NULL;
     }
+    free(s_frame);
 }
 
 static int orol_main(int argc, char **argv)
 {
-    s_map = malloc(MAP * MAP * sizeof(*s_map));
-    s_frame = malloc(WIDTH * HEIGHT * sizeof(*s_frame));
-    if (!s_map || !s_frame) {
+    bool memory = (s_frame = malloc(WIDTH * HEIGHT * sizeof(*s_frame))) != NULL;
+    for (int level = 0; level < LEVELS; level++) {
+        s_map[level] = malloc((MAP >> level) * (MAP >> level) * sizeof(uint16_t));
+        memory &= s_map[level] != NULL;
+    }
+    if (!memory) {
         printf("orol: not enough memory\n");
-        free(s_map);
-        free(s_frame);
+        free_all();
         return 1;
     }
     make_colours();
     printf("orol: making the mountains...\n");
     if (!make_map() || eos_gfx_begin() != ESP_OK) {
         printf("orol: no memory, or no display\n");
-        free(s_map);
-        free(s_frame);
+        free_all();
         return 1;
     }
     eagle_t eagle = { .x = 100, .y = 100, .height = 150 };
+    s_main = xTaskGetCurrentTaskHandle();
+    s_stop = false;
+    s_helper = NULL;
+    xTaskCreatePinnedToCore(helper, "orol", 4096, NULL, uxTaskPriorityGet(NULL), &s_helper, 1 - xPortGetCoreID());
     float turn = 0, climb = 0;
     int64_t last = esp_timer_get_time(), since = last, touched = 0;
     int frames = 0;
@@ -216,7 +311,7 @@ static int orol_main(int argc, char **argv)
         eagle.y += sinf(eagle.heading) * 42 * elapsed;
         eagle.height += climb * 70 * elapsed;
         /* Never into the ground */
-        const float ground = s_map[((int)eagle.y & MASK) * MAP + ((int)eagle.x & MASK)] >> 8;
+        const float ground = s_map[0][((int)eagle.y & MASK) * MAP + ((int)eagle.x & MASK)] >> 8;
         if (eagle.height < ground + 14) eagle.height += (ground + 14 - eagle.height) * ease * 3;
         if (eagle.height > 320) eagle.height = 320;
 
@@ -239,9 +334,14 @@ static int orol_main(int argc, char **argv)
         }
         vTaskDelay(1);
     }
+    if (s_helper) {
+        s_stop = true;
+        xTaskNotifyGive(s_helper);
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        vTaskDelay(pdMS_TO_TICKS(20));
+    }
     eos_gfx_end();
-    free(s_map);
-    free(s_frame);
+    free_all();
     return 0;
 }
 
