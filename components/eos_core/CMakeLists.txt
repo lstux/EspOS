@@ -10,3 +10,6 @@ idf_component_register(
 foreach(fn fopen open stat mkdir rename remove unlink rmdir chdir getcwd opendir readdir closedir)
     target_link_options(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=${fn}")
 endforeach()
+
+# eos_fs.c tries a failed writing to the SD card again
+target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=sdmmc_write_sectors")
