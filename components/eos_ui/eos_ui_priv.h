@@ -191,6 +191,12 @@ lv_obj_t *eos_ui_list(lv_obj_t *parent);
 /** A line of a list, with an icon of the text font. @param detail a second line, or NULL */
 lv_obj_t *eos_ui_button(lv_obj_t *list, const char *icon, const char *text, const char *detail, lv_event_cb_t clicked, void *data);
 void eos_ui_button_set_detail(lv_obj_t *button, const char *detail);
+/* Pictures of stations and podcasts (eos_ui_art.c, boards with sound): key names the thumbnail kept, source is the
+ * address or the file to make it from, which may be empty; instead is hidden once the picture shows, or NULL */
+lv_obj_t *eos_ui_art(lv_obj_t *parent, const char *key, const char *source, int side, lv_obj_t *instead);
+void eos_ui_art_fetch(const char *key, const char *source, int side);
+void eos_ui_art_button(lv_obj_t *button, const char *key, const char *source);
+int eos_ui_art_row_side(void);
 lv_obj_t *eos_ui_text(lv_obj_t *list, const char *text);
 
 /**

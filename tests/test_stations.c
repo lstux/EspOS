@@ -22,6 +22,10 @@ int main(void)
     check("comment", !eos_station_parse("# http://a.b", &s));
     check("empty", !eos_station_parse("   \n", &s));
     check("no address", !eos_station_parse("FIP | fip.mp3", &s));
+    check("picture", eos_station_parse("FIP | http://a.b/f | https://a.b/i.png\n", &s) && !strcmp(s.url, "http://a.b/f") && !strcmp(s.image, "https://a.b/i.png"));
+    check("picture file", eos_station_parse("FIP|http://a|/sd/i.jpg", &s) && !strcmp(s.image, "/sd/i.jpg"));
+    check("no picture", eos_station_parse("FIP | http://a", &s) && !s.image[0]);
+    check("not a picture", eos_station_parse("FIP | http://a | none", &s) && !s.image[0] && !strcmp(s.url, "http://a"));
     char line[400] = "http://";
     memset(line + 7, 'a', 300);
     check("too long", !eos_station_parse(line, &s));

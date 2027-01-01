@@ -19,12 +19,23 @@ bool eos_station_parse(const char *line, eos_station_t *out)
     if (start == end || *start == '#') return false;
     const char *bar = memchr(start, '|', end - start);
     const char *name = start, *name_end = bar ? bar : end, *url = bar ? bar + 1 : start, *url_end = end;
+    const char *second = bar ? memchr(url, '|', end - url) : NULL, *image = end, *image_end = end;
+    if (second) {
+        url_end = second;
+        image = second + 1;
+    }
+    trim(&image, &image_end);
     trim(&name, &name_end);
     trim(&url, &url_end);
     const size_t url_size = url_end - url;
     if (url_size >= sizeof(out->url)) return false;
     if (strncasecmp(url, "http://", 7) != 0 && strncasecmp(url, "https://", 8) != 0) return false;
     snprintf(out->url, sizeof(out->url), "%.*s", (int)url_size, url);
+    const size_t image_size = image_end - image;
+    out->image[0] = 0;
+    if (image_size < sizeof(out->image) && (strncasecmp(image, "http://", 7) == 0 || strncasecmp(image, "https://", 8) == 0 || *image == '/')) {
+        snprintf(out->image, sizeof(out->image), "%.*s", (int)image_size, image);
+    }
     if (name == name_end) { name = url; name_end = url_end; }
     size_t size = name_end - name;
     if (size >= sizeof(out->name)) {

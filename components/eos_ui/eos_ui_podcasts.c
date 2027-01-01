@@ -27,10 +27,10 @@
 #define AGAIN 5             /* seconds heard again when taken up */
 
 static const char *const s_built_in[] = {
-    "La Science, CQFD | https://radiofrance-podcast.net/podcast09/podcast_423b51d8-3f44-4b9a-b906-e0d14bdf0516.xml",
-    "La Terre au carré | https://radiofrance-podcast.net/podcast09/podcast_5e238698-941a-4afc-8883-dbecfda89821.xml",
-    "Le Cours de l'histoire | https://radiofrance-podcast.net/podcast09/podcast_c951e8a9-6121-4400-a3ef-5f9c958d36c3.xml",
-    "Les Odyssées | https://radiofrance-podcast.net/podcast09/podcast_c361798b-d6e3-4282-ba0a-ebb051b9e424.xml",
+    "La Science, CQFD | https://radiofrance-podcast.net/podcast09/podcast_423b51d8-3f44-4b9a-b906-e0d14bdf0516.xml | https://www.radiofrance.fr/pikapi/images/fb6bde0d-ad13-4c59-85ac-12c714d0bf49/1400x1400.jpg?1798823976774",
+    "La Terre au carré | https://radiofrance-podcast.net/podcast09/podcast_5e238698-941a-4afc-8883-dbecfda89821.xml | https://www.radiofrance.fr/pikapi/images/786780d7-1273-4959-894c-52009150c1d2/1400x1400.jpg?1798811092897",
+    "Le Cours de l'histoire | https://radiofrance-podcast.net/podcast09/podcast_c951e8a9-6121-4400-a3ef-5f9c958d36c3.xml | https://www.radiofrance.fr/pikapi/images/d8dd4d3d-0d36-4b42-acf1-e99d7b29be8e/1400x1400.jpg?1798787714506",
+    "Les Odyssées | https://radiofrance-podcast.net/podcast09/podcast_c361798b-d6e3-4282-ba0a-ebb051b9e424.xml | https://www.radiofrance.fr/pikapi/images/2bab1da1-f313-4183-88f3-d31acfdb9079/1400x1400.jpg?1798799584624",
 };
 
 static eos_station_t *s_feeds;
@@ -69,7 +69,7 @@ static void read_list(void)
     FILE *file = fopen("/sd/podcasts.txt", "r");
     if (!file) file = fopen("/data/podcasts.txt", "r");
     if (file) {
-        char line[300];
+        char line[600];
         while (fgets(line, sizeof(line), file)) add(line);
         fclose(file);
     }
@@ -279,7 +279,11 @@ static void episode_chosen(lv_event_t *event)
 static void build_feeds(lv_obj_t *content)
 {
     lv_obj_t *list = build_page(content, "");
-    for (int i = 0; i < s_count; i++) eos_ui_button(list, LV_SYMBOL_AUDIO, s_feeds[i].name, NULL, feed_chosen, (void *)(intptr_t)i);
+    for (int i = 0; i < s_count; i++) {
+        lv_obj_t *button = eos_ui_button(list, LV_SYMBOL_AUDIO, s_feeds[i].name, NULL, feed_chosen, (void *)(intptr_t)i);
+        /* Without a picture in the list, that of the feed, once it was read */
+        eos_ui_art_button(button, s_feeds[i].url, s_feeds[i].image);
+    }
 }
 
 static void build_episodes(lv_obj_t *content)
@@ -289,6 +293,11 @@ static void build_episodes(lv_obj_t *content)
         eos_ui_text(list, s_fetching || !s_failed ? TXT_PODCASTS_LOADING : TXT_PODCASTS_FAILED);
         return;
     }
+    lv_obj_t *cover = lv_obj_create(list);
+    lv_obj_remove_style_all(cover);
+    lv_obj_set_size(cover, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_t *image = eos_ui_art(cover, s_feeds[s_chosen].url, s_feeds[s_chosen].image[0] ? s_feeds[s_chosen].image : s_episodes->image, eos_ui_px(120), NULL);
+    lv_obj_align(image, LV_ALIGN_TOP_MID, 0, 0);
     for (int i = 0; i < s_episodes->count; i++) {
         const eos_episode_t *e = &s_episodes->episodes[i];
         char detail[96], resume[32] = "";
@@ -338,6 +347,7 @@ static void watch(lv_timer_t *timer)
     if (!s_failed) {
         s_episodes = s_incoming;
         s_incoming = NULL;
+        eos_ui_art_fetch(s_feeds[s_chosen].url, s_episodes->image, eos_ui_art_row_side());       /* for the list of shows */
     }
     show_episodes();
 }
