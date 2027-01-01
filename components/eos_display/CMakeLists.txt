@@ -3,7 +3,8 @@ if(CONFIG_EOS_DISPLAY)
         "fonts/eos_font_text.c" "fonts/eos_font_big.c" "fonts/eos_font_mono.c" "fonts/eos_font_icons.c")
     if(CONFIG_EOS_UI_HUGE)
         list(APPEND sources "fonts/eos_font_text_huge.c" "fonts/eos_font_big_huge.c" "fonts/eos_font_clock_huge.c"
-            "fonts/eos_font_mono_huge.c" "fonts/eos_font_icons_huge.c")
+            "fonts/eos_font_mono_huge.c" "fonts/eos_font_icons_huge.c"
+            "eos_lv.c")
     endif()
 else()
     set(sources "eos_gfx_none.c")

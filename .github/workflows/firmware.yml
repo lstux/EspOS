@@ -45,6 +45,7 @@ jobs:
           tools/build.sh elf ${{ matrix.board }} apps/hello
           tools/build.sh elf ${{ matrix.board }} apps/keys
           tools/build.sh elf ${{ matrix.board }} apps/snake
+          if [ "${{ matrix.board }}" = jc1060p470_rev3 ]; then tools/build.sh elf ${{ matrix.board }} apps/slovingo; fi     # LVGL lent to apps
           tools/build.sh standalone ${{ matrix.board }} apps/hello
       - name: Prépare les fichiers à flasher
         env:
