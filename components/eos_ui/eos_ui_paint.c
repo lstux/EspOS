@@ -74,7 +74,10 @@ static void redraw(const eos_paint_rect_t *part)
     if (!part) {
         lv_obj_invalidate(s_image);
     } else if (part->x2 >= part->x1) {
-        const lv_area_t area = { part->x1, part->y1, part->x2, part->y2 };
+        /* LVGL wants the area on the display, not in the image */
+        lv_area_t origin;
+        lv_obj_get_coords(s_image, &origin);
+        const lv_area_t area = { origin.x1 + part->x1, origin.y1 + part->y1, origin.x1 + part->x2, origin.y1 + part->y2 };
         lv_obj_invalidate_area(s_image, &area);
     }
 }
@@ -266,6 +269,7 @@ static void build(lv_obj_t *content)
     const int cell = layout->title_height - 2, gap = eos_ui_px(6);
     s_image = s_note = NULL;
     s_drawing = false;
+    lv_obj_set_scrollable(content, false);      /* a stroke must not scroll the screen */
 
     lv_obj_t *bar = lv_obj_create(content);
     lv_obj_remove_style_all(bar);
