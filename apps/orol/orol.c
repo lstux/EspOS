@@ -20,12 +20,13 @@
 #include "freertos/task.h"
 
 #define RINGS 12
-#define RADIUS 9.0f             /* of a ring, in cells */
+#define RADIUS 13.0f             /* of a ring, in cells */
 #define AHEAD 12.0f             /* Orol flies this far in front of the eye */
 #define BELOW 6.0f              /* and this far below it */
 #define SPEED 30.0f             /* cells a second, flying level */
 #define BEST "orol_best"
 #define CONTROLS "orol_keys"
+#define UPDOWN "orol_updown"
 #define TRAVEL 60.0f            /* pixels of the picture from where the finger landed to the stick's end */
 
 typedef struct { float x, y, height; } ring_t;
@@ -37,7 +38,7 @@ static state_t s_state;
 static int s_next, s_missed, s_points, s_best;
 static float s_time, s_turn, s_climb, s_flap, s_hit, s_message_time;
 static char s_message[24];
-static bool s_one_finger;
+static bool s_one_finger = true, s_inverted;      /* inverted: a push forward dives, as in a plane */
 /* The two sticks: the left one, or the only one, then the right one */
 static struct { bool down; int x, y, from_x, from_y; } s_stick[2];
 
@@ -47,19 +48,25 @@ static void make_course(void)
     float x = 100, y = 100, heading = 0.6f;
     for (int i = 0; i < RINGS; i++) {
         float best = 1e9f, chosen = heading;
-        for (int k = -3; k <= 3; k++) {
-            const float to = heading + k * 0.25f;
-            float rough = fabsf((float)k) * 3 + (esp_random() % 12);
-            for (int d = 20; d <= 70; d += 10) rough += land_height(x + cosf(to) * d, y + sinf(to) * d) / 6.0f;
+        for (int k = -2; k <= 2; k++) {
+            const float to = heading + k * 0.18f;
+            float rough = fabsf((float)k) * 5 + (esp_random() % 10);
+            for (int d = 20; d <= 80; d += 10) rough += land_height(x + cosf(to) * d, y + sinf(to) * d) / 7.0f;
             if (rough < best) {
                 best = rough;
                 chosen = to;
             }
         }
         heading = chosen;
-        x += cosf(heading) * 70;
-        y += sinf(heading) * 70;
-        s_rings[i] = (ring_t){ x, y, land_height(x, y) + 16 };
+        x += cosf(heading) * 80;
+        y += sinf(heading) * 80;
+        /* Seen from the one before: above the ground of the last half of the way, too */
+        float top = 0;
+        for (int back = 0; back <= 40; back += 5) {
+            const float h = land_height(x - cosf(heading) * back, y - sinf(heading) * back);
+            if (h > top) top = h;
+        }
+        s_rings[i] = (ring_t){ x, y, top + 17 };
     }
 }
 
@@ -127,13 +134,13 @@ static void fly(float want_turn, float want_climb, float elapsed)
         const float up = (ring->height - eagle) * 0.55f;
         const float away = sqrtf(side * side + up * up);
         /* Help: a ring that is nearly in line draws the eagle to its middle */
-        if (forward > 0 && forward < 45 && away < RADIUS * 2.5f) {
-            const float pull = 1.6f * elapsed;
+        if (forward > 0 && forward < 60 && away < RADIUS * 2.8f) {
+            const float pull = 2.2f * elapsed;
             s_view.x += -sinf(s_view.heading) * side * pull;
             s_view.y += cosf(s_view.heading) * side * pull;
             s_view.height += (ring->height - eagle) * pull;
         }
-        const bool through = fabsf(forward) < 3 && away < RADIUS;
+        const bool through = fabsf(forward) < 3 && away < RADIUS * 1.15f;
         if (through || (forward < -3 && fabsf(side) < 40)) {
             if (through) {
                 s_points += 100;
@@ -165,7 +172,7 @@ static void fly(float want_turn, float want_climb, float elapsed)
 
 /* ---- The picture ---- */
 
-typedef struct { float x, y, depth, radius; uint16_t colour; } mark_t;
+typedef struct { float x, y, depth, radius; uint16_t colour; bool next; } mark_t;
 
 static void picture(void)
 {
@@ -184,7 +191,7 @@ static void picture(void)
         const float y = HEIGHT / 2 + s_view.pitch + s_view.roll * (x - WIDTH / 2) + (s_rings[i].height - s_view.height) * FOCAL_UP / depth;
         const float radius = RADIUS * FOCAL / depth;
         if (i == s_next) next_seen = x > 0 && x < WIDTH;
-        marks[count] = (mark_t){ x, y, depth, radius, i == s_next ? EOS_RGB(255, 196, 40) : EOS_RGB(232, 240, 255) };
+        marks[count] = (mark_t){ x, y, depth, radius, i == s_next ? EOS_RGB(255, 196, 40) : EOS_RGB(232, 240, 255), i == s_next };
         count++;
     }
     /* From the nearest */
@@ -198,6 +205,7 @@ static void picture(void)
     for (int i = 0; i < count; i++) depths[i] = marks[i].depth;
     land_render(&s_view, depths, count);
     for (int i = count - 1; i >= 0; i--) {
+        if (marks[i].next) draw_ring(marks[i].x, marks[i].y, marks[i].radius * 0.94f, marks[i].radius * 0.94f - 2, EOS_RGB(255, 226, 140), NULL);
         draw_ring(marks[i].x, marks[i].y, marks[i].radius, marks[i].radius * 0.82f - 1, marks[i].colour, g_hidden[i]);
     }
 
@@ -216,7 +224,7 @@ static void centred(int y, int size, uint16_t colour, const char *text) { draw_t
 static void stopwatch(char *out, size_t size, int hundredths) { snprintf(out, size, "%d:%02d.%02d", hundredths / 6000, hundredths / 100 % 60, hundredths % 100); }
 
 /* The buttons of the title and of the end, in pixels of the picture from its top */
-static const struct { int x, y, w, h; } s_left = { 46, 176, 200, 48 }, s_right = { 266, 176, 200, 48 }, s_controls = { 96, 238, 320, 30 };
+static const struct { int x, y, w, h; } s_left = { 46, 176, 200, 48 }, s_right = { 266, 176, 200, 48 }, s_controls = { 46, 236, 200, 30 }, s_updown = { 266, 236, 200, 30 };
 
 static void button(int which, const char *text)
 {
@@ -236,7 +244,9 @@ static void words(int rate)
         button(0, "CHRONO");
         button(1, "VOL LIBRE");
         draw_shade(s_controls.x, s_controls.y, s_controls.w, s_controls.h);
-        centred(s_controls.y + 8, 2, gold, s_one_finger ? "COMMANDES: 1 DOIGT" : "COMMANDES: 2 POUCES");
+        draw_text(s_controls.x + s_controls.w / 2 - text_width(2, s_one_finger ? "1 DOIGT" : "2 POUCES") / 2, s_controls.y + 8, 2, gold, s_one_finger ? "1 DOIGT" : "2 POUCES");
+        draw_shade(s_updown.x, s_updown.y, s_updown.w, s_updown.h);
+        draw_text(s_updown.x + s_updown.w / 2 - text_width(2, s_inverted ? "HAUT: PIQUE" : "HAUT: MONTE") / 2, s_updown.y + 8, 2, gold, s_inverted ? "HAUT: PIQUE" : "HAUT: MONTE");
         if (s_best) {
             stopwatch(time, sizeof(time), s_best);
             snprintf(text, sizeof(text), "RECORD %s", time);
@@ -316,7 +326,8 @@ static int orol_main(int argc, char **argv)
     draw_to(frame);
     char kept[12];
     s_best = eos_config_get(BEST, kept, sizeof(kept)) == ESP_OK ? atoi(kept) : 0;
-    s_one_finger = eos_config_get(CONTROLS, kept, sizeof(kept)) == ESP_OK && kept[0] == '1';
+    s_one_finger = !(eos_config_get(CONTROLS, kept, sizeof(kept)) == ESP_OK && kept[0] == '2');
+    s_inverted = eos_config_get(UPDOWN, kept, sizeof(kept)) == ESP_OK && kept[0] == '1';
     start(TITLE);
 
     int64_t last = esp_timer_get_time(), since = last, touched = 0;
@@ -360,7 +371,7 @@ static int orol_main(int argc, char **argv)
         const bool flying = s_state == RACE || s_state == FREE;
         for (int side = 0; side < 2; side++) stick(side, flying && on[side], at_x[side], at_y[side]);
         if (s_stick[0].down) {
-            want_climb = -curve(s_stick[0].from_y, s_stick[0].y);       /* up is up */
+            want_climb = (s_inverted ? 1 : -1) * curve(s_stick[0].from_y, s_stick[0].y);       /* picture y goes down */
             if (s_one_finger) want_turn = curve(s_stick[0].from_x, s_stick[0].x);
         }
         if (s_stick[1].down) want_turn = curve(s_stick[1].from_x, s_stick[1].x);
@@ -374,6 +385,9 @@ static int orol_main(int argc, char **argv)
             if (s_state == TITLE && px >= s_controls.x && px < s_controls.x + s_controls.w && py >= s_controls.y && py < s_controls.y + s_controls.h) {
                 s_one_finger = !s_one_finger;
                 eos_config_set(CONTROLS, s_one_finger ? "1" : "2");
+            } else if (s_state == TITLE && px >= s_updown.x && px < s_updown.x + s_updown.w && py >= s_updown.y && py < s_updown.y + s_updown.h) {
+                s_inverted = !s_inverted;
+                eos_config_set(UPDOWN, s_inverted ? "1" : "0");
             } else if (in(px, py, 0)) start(RACE);
             else if (in(px, py, 1)) start(s_state == TITLE ? FREE : TITLE);
         }

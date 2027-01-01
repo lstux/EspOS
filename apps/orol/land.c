@@ -21,7 +21,10 @@
 /* A cell: the height above, the colour below */
 static uint16_t *s_map[LEVELS];
 static uint16_t s_palette[SHADES][COLOURS];
-static uint16_t s_sky[HEIGHT * 2];      /* from far below the horizon to far above */
+/* All round the eagle, column by column from far below the horizon to far above */
+#define AZIMUTHS 1024
+#define SKY_ROWS (HEIGHT * 2)
+static uint16_t *s_sky;
 static struct { float z, scale; uint8_t level, shade; } s_steps[STEPS];
 static int s_step_count;
 static uint8_t s_round[256];
@@ -80,12 +83,6 @@ static void make_colours(void)
             s_palette[shade][i] = (uint16_t)rgb(c[0], c[1], c[2]);
         }
     }
-    /* Deeper blue upwards, the haze at the horizon (index HEIGHT) and below */
-    for (int i = 0; i < HEIGHT * 2; i++) {
-        float up = (i - HEIGHT) / 220.0f;
-        up = up < 0 ? 0 : up > 1 ? 1 : up;
-        s_sky[i] = (uint16_t)rgb(s_haze[0] + (52 - s_haze[0]) * up, s_haze[1] + (108 - s_haze[1]) * up, s_haze[2] + (196 - s_haze[2]) * up);
-    }
 }
 
 static void make_steps(void)
@@ -101,6 +98,41 @@ static void make_steps(void)
         s_step_count++;
     }
     for (int i = 0; i < 256; i++) s_round[i] = (uint8_t)(smooth(i / 256.0f) * 256);
+}
+
+/* Blue getting deeper upwards, drifts of cloud, and the sun where the light of the ground comes from */
+static void make_sky(void)
+{
+    const float sun_az = AZIMUTHS * 0.625f, sun_up = 118;
+    for (int az = 0; az < AZIMUTHS; az++) {
+        float to_sun = fabsf(az - sun_az);
+        if (to_sun > AZIMUTHS / 2) to_sun = AZIMUTHS - to_sun;
+        to_sun *= 2 * 3.14159f / AZIMUTHS * FOCAL;          /* in pixels */
+        for (int row = 0; row < SKY_ROWS; row++) {
+            const float above = row - HEIGHT;               /* pixels over the horizon */
+            float up = above / 220.0f;
+            up = up < 0 ? 0 : up > 1 ? 1 : up;
+            float c[3] = { s_haze[0] + (46 - s_haze[0]) * up, s_haze[1] + (100 - s_haze[1]) * up, s_haze[2] + (196 - s_haze[2]) * up };
+            if (above > 8) {
+                /* Flat, long clouds, thinner near the horizon */
+                const int y = (int)above * 2 & MASK, x = az & MASK;
+                float cloud = 0.64f * noise(x, y, 64, 301) + 0.31f * noise(x, y, 32, 302) + 0.05f * noise(x, y, 8, 303);
+                cloud = (cloud - 0.52f) * 3.2f;
+                cloud = cloud < 0 ? 0 : cloud > 1 ? 1 : cloud;
+                if (above < 60) cloud *= (above - 8) / 52;
+                const float white[3] = { 252, 250, 246 };
+                for (int k = 0; k < 3; k++) c[k] += (white[k] - c[k]) * cloud * 0.9f;
+            }
+            const float away = sqrtf(to_sun * to_sun + (above - sun_up) * (above - sun_up));
+            if (away < 130) {
+                const float glow = away < 14 ? 1 : (1 - (away - 14) / 116) * (1 - (away - 14) / 116) * 0.6f;
+                c[0] += (255 - c[0]) * glow;
+                c[1] += (244 - c[1]) * glow;
+                c[2] += (206 - c[2]) * glow;
+            }
+            s_sky[az * SKY_ROWS + row] = (uint16_t)rgb(c[0], c[1], c[2]);
+        }
+    }
 }
 
 static bool make_map(void)
@@ -226,7 +258,8 @@ static void render_column(const view_t *eagle, int x, float sine, float cosine)
     if (drawn < HEIGHT) {
         int from = drawn - (horizon >> 8) + HEIGHT;        /* into the sky's colours */
         from = from < 0 ? 0 : from > HEIGHT ? HEIGHT : from;
-        memcpy(column + drawn, s_sky + from, (HEIGHT - drawn) * sizeof(*column));
+        const int az = (int)((eagle->heading + atan2f(side, 1)) * (AZIMUTHS / (2 * 3.14159265f))) & (AZIMUTHS - 1);
+        memcpy(column + drawn, s_sky + az * SKY_ROWS + from, (HEIGHT - drawn) * sizeof(*column));
         if (edge) column[drawn] = mix(column[drawn], edge_colour, edge);
     }
 }
@@ -283,8 +316,10 @@ bool land_start(uint16_t *frame)
         s_map[level] = malloc((MAP >> level) * (MAP >> level) * sizeof(uint16_t));
         memory &= s_map[level] != NULL;
     }
-    if (!memory) return false;
+    s_sky = malloc(AZIMUTHS * SKY_ROWS * sizeof(*s_sky));
+    if (!memory || !s_sky) return false;
     make_colours();
+    make_sky();
     make_steps();
     if (!make_map()) return false;
     s_main = xTaskGetCurrentTaskHandle();
@@ -307,6 +342,8 @@ void land_end(void)
         free(s_map[level]);
         s_map[level] = NULL;
     }
+    free(s_sky);
+    s_sky = NULL;
 }
 
 float land_height(float x, float y) { return s_map[0][((int)y & MASK) * MAP + ((int)x & MASK)] >> 8; }
