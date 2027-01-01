@@ -1,5 +1,6 @@
 /*
- * Plays MP3 and WAV files, and MP3 streams (web radios) in the background, through eos_audio.h. One at a time.
+ * Plays MP3, AAC (.aac, .m4a) and WAV files, and MP3 or AAC addresses (web radios, podcasts) in the background,
+ * through eos_audio.h. One at a time.
  * The decoder runs in a task of the system: the caller only starts, pauses, stops and asks where it is.
  */
 #pragma once
@@ -24,7 +25,7 @@ typedef struct {
     char path[512];         /* the last file or address that was started, empty at first */
 } eos_player_status_t;
 
-/** True for what it plays: .mp3, .wav, and http or https addresses (of MP3) */
+/** True for what it plays: .mp3, .m4a, .aac, .wav, and http or https addresses */
 bool eos_player_accepts(const char *path);
 
 /**

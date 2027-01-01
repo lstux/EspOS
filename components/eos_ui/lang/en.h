@@ -94,7 +94,7 @@
 #define TXT_RADIO_LOST "No answer, or connection lost"
 #endif
 #ifndef TXT_RADIO_FORMAT
-#define TXT_RADIO_FORMAT "Only MP3 streams can be played"
+#define TXT_RADIO_FORMAT "This format cannot be played"
 #endif
 
 /* Podcasts */

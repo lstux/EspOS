@@ -110,6 +110,8 @@ jobs:
               tests/test_stations.c components/eos_ui/eos_stations.c -o /tmp/test_stations && /tmp/test_stations
           cc -Wall -Wextra -fsanitize=address,undefined -I components/eos_ui \
               tests/test_rss.c components/eos_ui/eos_rss.c -o /tmp/test_rss && /tmp/test_rss
+          cc -Wall -Wextra -fsanitize=address,undefined -I components/eos_audio \
+              tests/test_mp4.c components/eos_audio/eos_mp4.c -o /tmp/test_mp4 && /tmp/test_mp4
           SLOW=2 python tests/test_qemu.py parallel
 
   emulator_s3:

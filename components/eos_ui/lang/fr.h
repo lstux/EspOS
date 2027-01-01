@@ -147,7 +147,7 @@
 #define TXT_RADIO_CONNECTING "Connexion..."
 #define TXT_RADIO_LIVE "En direct"
 #define TXT_RADIO_LOST "Pas de réponse, ou connexion perdue"
-#define TXT_RADIO_FORMAT "Seuls les flux MP3 peuvent être lus"
+#define TXT_RADIO_FORMAT "Ce format ne peut pas être lu"
 
 /* Podcasts */
 #define TXT_PODCASTS "Podcasts"
