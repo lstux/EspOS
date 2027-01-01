@@ -13,6 +13,8 @@
 #include "sd_pwr_ctrl_by_on_chip_ldo.h"
 #endif
 #include "sdmmc_cmd.h"
+#include "freertos/task.h"
+#include "freertos/FreeRTOS.h"
 
 #define DATA_LABEL "data"
 
@@ -23,6 +25,23 @@ static eos_mount_t s_mounts[MOUNT_COUNT] = {
     [MOUNT_SD] = { "/sd", "fat", false },
 };
 static sdmmc_card_t *s_card;
+
+/*
+ * A writing was seen to fail now and then with a CRC error (0x109) on the JC1060P470, and to pass when done again:
+ * the cause is not known. The link (--wrap, CMakeLists.txt) puts this in front of the function of ESP-IDF.
+ */
+esp_err_t __real_sdmmc_write_sectors(sdmmc_card_t *card, const void *src, size_t start_block, size_t block_count);
+
+esp_err_t __wrap_sdmmc_write_sectors(sdmmc_card_t *card, const void *src, size_t start_block, size_t block_count)
+{
+    esp_err_t err = __real_sdmmc_write_sectors(card, src, start_block, block_count);
+    for (int turn = 2; turn <= 3 && (err == ESP_ERR_INVALID_CRC || err == ESP_ERR_TIMEOUT); turn++) {
+        vTaskDelay(pdMS_TO_TICKS(20));
+        err = __real_sdmmc_write_sectors(card, src, start_block, block_count);
+        ESP_LOGW("eos_fs", "SD writing of %u blocks at %u, try %d: %s", (unsigned)block_count, (unsigned)start_block, turn, esp_err_to_name(err));
+    }
+    return err;
+}
 
 size_t eos_fs_mounts(const eos_mount_t **out)
 {
