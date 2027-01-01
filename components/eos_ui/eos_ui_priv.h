@@ -142,6 +142,10 @@ typedef struct {
 /** The tabs and the bar of what plays. @return the list between them */
 lv_obj_t *eos_ui_media_page(lv_obj_t *content, eos_media_t tab);
 void eos_ui_media_leave(void);
+/** A picture that moves with the sound (eos_ui_visual.c): 0 the spectrum, then the others */
+lv_obj_t *eos_ui_visual(lv_obj_t *parent, int width, int height, int style);
+void eos_ui_visual_style(lv_obj_t *visual, int style);
+#define EOS_VISUAL_STYLES 4
 /** Says what was just started */
 void eos_ui_media_playing(const eos_media_source_t *source, const char *path);
 

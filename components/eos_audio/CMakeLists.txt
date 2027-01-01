@@ -1,5 +1,5 @@
 if(CONFIG_EOS_AUDIO)
-    set(srcs "eos_audio.c" "eos_player.c" "eos_mp4.c")
+    set(srcs "eos_audio.c" "eos_player.c" "eos_mp4.c" "eos_spectrum.c")
 endif()
 idf_component_register(
     SRCS ${srcs}
