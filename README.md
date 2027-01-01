@@ -199,9 +199,11 @@ MP3 is decoded by [minimp3](https://github.com/lieff/minimp3) (CC0), AAC by [FAA
 
 **Music.** In "Apps": the MP3 and WAV files of the SD card and of `/data`, with previous, play or pause, stop, next and the volume. It goes on when the app is left, and to the next file at the end of one. Opening such a file from "Files" plays it.
 
-**Web radios.** "Radio" in "Apps": MP3 streams, with stop and a volume slider. It goes on when the app is left. The stations are those of `radios.txt` on the SD card (or in `/data`), one `name | address | icon` a line (the icon is optional: an address or a file, JPEG, PNG or GIF); without it, a few public ones from Radio France and from the Slovak radio. MP3 and AAC streams; HLS and playlists are not followed. In the shell, `sound play http://...` does the same.
+**Audio.** "Audio" in "Apps" holds three tabs, the music of the card, the web radios and the podcasts, over one bar: what plays, previous, play and pause, stop, next, volume. It goes on when the app is left.
 
-**Podcasts.** "Podcasts" in "Apps": the feeds of `podcasts.txt` on the SD card (or in `/data`), one `name | address of the RSS feed` a line, with `| cover` after it if wanted (without the file, a few from Radio France; a cover not given is that of the feed, once it was opened). The icons and covers are kept, reduced, in `/sd/.cache/art`, then the 30 latest episodes, played as they download (MP3, or AAC in .m4a as Radio France publishes them). Play and pause, stop, volume. An episode left before its end is taken up where it was (MP3 and .m4a), and a button starts it over.
+**Web radios.** In the "Radio" tab: MP3 streams, with stop and a volume slider. It goes on when the app is left. The stations are those of `radios.txt` on the SD card (or in `/data`), one `name | address | icon` a line (the icon is optional: an address or a file, JPEG, PNG or GIF); without it, a few public ones from Radio France and from the Slovak radio. MP3 and AAC streams; HLS and playlists are not followed. In the shell, `sound play http://...` does the same.
+
+**Podcasts.** In the "Podcasts" tab: the feeds of `podcasts.txt` on the SD card (or in `/data`), one `name | address of the RSS feed` a line, with `| cover` after it if wanted (without the file, a few from Radio France; a cover not given is that of the feed, once it was opened). The icons and covers are kept, reduced, in `/sd/.cache/art`, then the 30 latest episodes, played as they download (MP3, or AAC in .m4a as Radio France publishes them). Play and pause, stop, volume. An episode left before its end is taken up where it was (MP3 and .m4a), and a button starts it over.
 
 ## Build
 
