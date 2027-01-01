@@ -130,6 +130,21 @@ void eos_ui_paint(void);
 /** False without a touch screen, or without the PSRAM for the picture: the app is then not listed */
 bool eos_ui_paint_available(void);
 /** Music, on the boards with sound */
+/* The audio app (eos_ui_media.c): what its bar asks of the tab that started what plays */
+typedef enum { EOS_MEDIA_MUSIC, EOS_MEDIA_RADIO, EOS_MEDIA_PODCASTS } eos_media_t;
+typedef struct {
+    const char *(*title)(void);
+    void (*step)(int by);       /* -1, 1: the previous or next one; 0: the same again */
+    void (*tick)(void);         /* twice a second, whatever the screen. Can be NULL */
+    void (*stopping)(void);     /* the user is about to stop or pause. Can be NULL */
+    bool live;                  /* without a duration, it is a live broadcast */
+} eos_media_source_t;
+/** The tabs and the bar of what plays. @return the list between them */
+lv_obj_t *eos_ui_media_page(lv_obj_t *content, eos_media_t tab);
+void eos_ui_media_leave(void);
+/** Says what was just started */
+void eos_ui_media_playing(const eos_media_source_t *source, const char *path);
+
 void eos_ui_music(void);
 /** Plays this file, and lists those of its folder */
 void eos_ui_music_open(const char *path);

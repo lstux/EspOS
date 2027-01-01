@@ -76,6 +76,8 @@ esp_err_t eos_input_start(void);
  * Android. False, as in apps: the left and right ones repeat, the middle one is EOS_KEY_BACK.
  */
 void eos_buttons_navigate(bool navigate);
+/** The interface keeps the touch screen while an app has the keys: for an app that builds its screen with LVGL */
+void eos_touch_keep_pointer(bool keep);
 /** Like eos_touch_read(), without the touches that an app gets or that started in one. */
 bool eos_touch_pointer(int *x, int *y);
 /** True on a resistive touch screen, whose readings have to be matched to the pixels */

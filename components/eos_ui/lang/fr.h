@@ -149,6 +149,9 @@
 #define TXT_RADIO_LOST "Pas de réponse, ou connexion perdue"
 #define TXT_RADIO_FORMAT "Ce format ne peut pas être lu"
 
+#define TXT_AUDIO "Audio"
+#define TXT_MEDIA_NOTHING "Choisissez quoi écouter"
+
 /* Podcasts */
 #define TXT_PODCASTS "Podcasts"
 #define TXT_PODCASTS_RESUME "reprise à"

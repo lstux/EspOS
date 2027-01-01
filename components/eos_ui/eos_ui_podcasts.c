@@ -7,7 +7,6 @@
 #include "eos_ui_priv.h"
 #include "eos_ui_text.h"
 #include "eos.h"
-#include "eos_audio.h"
 #include "eos_player.h"
 #include "eos_rss.h"
 #include "eos_stations.h"
@@ -44,11 +43,10 @@ static char s_url[EOS_STATION_URL];
 static int s_incoming_feed;
 static volatile bool s_failed;
 static bool s_waiting;                      /* for the feed of the screen */
-static bool s_started;                      /* an episode, whose failure is then to be said */
+static char s_name[EOS_RSS_TITLE];          /* of that episode */
 static char s_episode[EOS_RSS_URL];         /* the address of the last one started here, empty once it was heard */
 static uint32_t s_kept_at;
 
-static lv_obj_t *s_title;                   /* only while a screen is shown */
 static lv_timer_t *s_watch;
 
 static void show_feeds(void);
@@ -159,102 +157,70 @@ static void keep_position(void)
     }
 }
 
-static void play_episode(const char *url, int from)
+/* The episode of the list that was started last, or -1 */
+static int current(void)
 {
-    strlcpy(s_episode, url, sizeof(s_episode));
+    for (int i = 0; s_episodes && i < s_episodes->count; i++) {
+        if (strcmp(s_episodes->episodes[i].url, s_episode) == 0) return i;
+    }
+    return -1;
+}
+
+static void play(const char *url, const char *name, int from);
+
+static const char *title(void) { return s_name; }
+
+static void play_entry(int i)
+{
+    const char *url = s_episodes->episodes[i].url;
+    keep_position();                        /* of the one that it replaces */
+    const int from = position_of(url);
+    play(url, s_episodes->episodes[i].title, from > AGAIN ? from - AGAIN : 0);
+}
+
+/* Back starts the episode over, forward goes to the next of the list, the same takes it up */
+static void step(int by)
+{
+    static char url[EOS_RSS_URL];
+    strlcpy(url, s_episode, sizeof(url));
+    if (by < 0 && url[0]) {
+        char key[12];
+        key_of(url, key);
+        eos_config_erase(key);
+        play(url, s_name, 0);
+    } else if (by == 0 && url[0]) {
+        const int from = position_of(url);
+        play(url, s_name, from > AGAIN ? from - AGAIN : 0);
+    } else if (by > 0) {
+        const int i = current();
+        if (i >= 0 && i + 1 < s_episodes->count) play_entry(i + 1);
+    }
+}
+
+static void tick(void)
+{
+    static eos_player_status_t now;
+    eos_player_status(&now);
+    if (now.ended || lv_tick_elaps(s_kept_at) >= KEEP_MS) {
+        s_kept_at = lv_tick_get();
+        keep_position();
+    }
+}
+
+static const eos_media_source_t s_source = { .title = title, .step = step, .tick = tick, .stopping = keep_position };
+
+static void play(const char *url, const char *name, int from)
+{
+    static char kept[EOS_RSS_TITLE];
+    strlcpy(kept, name, sizeof(kept));      /* it may be s_name itself */
+    strlcpy(s_name, kept, sizeof(s_name));
+    if (url != s_episode) strlcpy(s_episode, url, sizeof(s_episode));
     s_kept_at = lv_tick_get();
-    s_started = eos_player_play_from(url, from) == ESP_OK;
+    eos_player_play_from(s_episode, from);
+    eos_ui_media_playing(&s_source, s_episode);
 }
 
 /* ---- Screens ---- */
-
-static void set_volume(int percent, bool keep)
-{
-    if (keep) eos_audio_set_volume(percent);
-    else eos_audio_preview_volume(percent);
-}
-
-static void play_pause(lv_event_t *event)
-{
-    eos_player_status_t status;
-    eos_player_status(&status);
-    if (status.playing) eos_player_pause(!status.paused);
-    keep_position();
-}
-
-static void stop(lv_event_t *event)
-{
-    keep_position();
-    eos_player_stop();
-}
-
-static void from_start(lv_event_t *event)
-{
-    static eos_player_status_t status;
-    eos_player_status(&status);
-    if (!s_episode[0] || strcmp(status.path, s_episode) != 0) return;
-    char key[12];
-    key_of(s_episode, key);
-    eos_config_erase(key);
-    static char url[EOS_RSS_URL];
-    strlcpy(url, s_episode, sizeof(url));
-    play_episode(url, 0);
-}
-
-static void add_button(lv_obj_t *bar, const char *text, lv_event_cb_t clicked)
-{
-    lv_obj_t *button = lv_button_create(bar);
-    lv_group_remove_obj(button);
-    lv_obj_remove_style_all(button);
-    lv_obj_set_size(button, eos_ui_px(60), lv_pct(100));
-    lv_obj_set_style_radius(button, eos_ui_px(12), 0);
-    lv_obj_set_style_bg_color(button, EOS_COLOR_SURFACE, 0);
-    lv_obj_set_style_bg_opa(button, LV_OPA_COVER, 0);
-    lv_obj_add_event_cb(button, clicked, LV_EVENT_CLICKED, NULL);
-    lv_obj_t *label = lv_label_create(button);
-    lv_label_set_text(label, text);
-    lv_obj_center(label);
-}
-
-/* A list above the controls of what plays. @return the list */
-static lv_obj_t *build_page(lv_obj_t *content, const char *title)
-{
-    const int width = eos_ui_width(), total = lv_obj_get_style_height(content, 0), gap = eos_ui_px(6);
-    const int line = lv_font_get_line_height(eos_ui_layout()->text);
-    const int bar_height = line + eos_ui_px(44) + 3 * gap;
-    lv_obj_set_scrollable(content, false);
-
-    lv_obj_t *top = lv_obj_create(content);
-    lv_obj_remove_style_all(top);
-    lv_obj_set_size(top, width, total - bar_height);
-
-    lv_obj_t *bar = lv_obj_create(content);
-    lv_obj_remove_style_all(bar);
-    lv_obj_set_size(bar, width, bar_height);
-    lv_obj_set_pos(bar, 0, total - bar_height);
-    lv_obj_set_scrollable(bar, false);
-    s_title = lv_label_create(bar);
-    lv_obj_set_width(s_title, width - 4 * gap);
-    lv_label_set_long_mode(s_title, LV_LABEL_LONG_DOT);
-    lv_obj_set_style_text_align(s_title, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align(s_title, LV_ALIGN_TOP_MID, 0, gap);
-    lv_label_set_text(s_title, title);
-
-    lv_obj_t *controls = lv_obj_create(bar);
-    lv_obj_remove_style_all(controls);
-    lv_obj_set_size(controls, width - 2 * gap, eos_ui_px(44));
-    lv_obj_align(controls, LV_ALIGN_BOTTOM_MID, 0, -gap);
-    lv_obj_set_flex_flow(controls, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_pad_column(controls, gap, 0);
-    lv_obj_set_scrollable(controls, false);
-    add_button(controls, LV_SYMBOL_PREV, from_start);
-    add_button(controls, LV_SYMBOL_PLAY " " LV_SYMBOL_PAUSE, play_pause);
-    add_button(controls, LV_SYMBOL_STOP, stop);
-    lv_obj_t *slider = eos_ui_slider(controls, LV_SYMBOL_VOLUME_MAX, 0, eos_audio_volume(), set_volume);
-    lv_obj_set_width(slider, 0);
-    lv_obj_set_flex_grow(slider, 1);
-    return eos_ui_list(top);
-}
 
 static void feed_chosen(lv_event_t *event)
 {
@@ -266,19 +232,11 @@ static void feed_chosen(lv_event_t *event)
     show_episodes();
 }
 
-static void episode_chosen(lv_event_t *event)
-{
-    const int i = (intptr_t)lv_event_get_user_data(event);
-    const char *url = s_episodes->episodes[i].url;
-    keep_position();                        /* of the one that it replaces */
-    const int from = position_of(url);
-    play_episode(url, from > AGAIN ? from - AGAIN : 0);
-    if (s_started && s_title) lv_label_set_text(s_title, s_episodes->episodes[i].title);
-}
+static void episode_chosen(lv_event_t *event) { play_entry((intptr_t)lv_event_get_user_data(event)); }
 
 static void build_feeds(lv_obj_t *content)
 {
-    lv_obj_t *list = build_page(content, "");
+    lv_obj_t *list = eos_ui_media_page(content, EOS_MEDIA_PODCASTS);
     for (int i = 0; i < s_count; i++) {
         lv_obj_t *button = eos_ui_button(list, LV_SYMBOL_AUDIO, s_feeds[i].name, NULL, feed_chosen, (void *)(intptr_t)i);
         /* Without a picture in the list, that of the feed, once it was read */
@@ -288,7 +246,8 @@ static void build_feeds(lv_obj_t *content)
 
 static void build_episodes(lv_obj_t *content)
 {
-    lv_obj_t *list = build_page(content, s_feeds[s_chosen].name);
+    lv_obj_t *list = eos_ui_media_page(content, EOS_MEDIA_PODCASTS);
+    eos_ui_text(list, s_feeds[s_chosen].name);
     if (!s_episodes) {
         eos_ui_text(list, s_fetching || !s_failed ? TXT_PODCASTS_LOADING : TXT_PODCASTS_FAILED);
         return;
@@ -309,35 +268,19 @@ static void build_episodes(lv_obj_t *content)
     }
 }
 
-static void leave(void) { s_title = NULL; }
-
 static void show_feeds(void)
 {
-    static const eos_screen_t screen = { .build = build_feeds, .back = eos_ui_home, .leave = leave };
+    static const eos_screen_t screen = { .build = build_feeds, .back = eos_ui_home, .leave = eos_ui_media_leave };
     eos_ui_show(&screen);
 }
 
-static const eos_screen_t s_episodes_screen = { .build = build_episodes, .back = show_feeds, .leave = leave };
+static const eos_screen_t s_episodes_screen = { .build = build_episodes, .back = show_feeds, .leave = eos_ui_media_leave };
 
 static void show_episodes(void) { eos_ui_show(&s_episodes_screen); }
 
 /* The feed arrived, or failed: redraws the screen of the episodes, once */
 static void watch(lv_timer_t *timer)
 {
-    static eos_player_status_t now;
-    eos_player_status(&now);
-    if (now.ended || lv_tick_elaps(s_kept_at) >= KEEP_MS) {
-        s_kept_at = lv_tick_get();
-        keep_position();
-    }
-    if (s_started && s_title) {
-        eos_player_status_t status;
-        eos_player_status(&status);
-        if (!status.playing && status.error != ESP_OK) {
-            lv_label_set_text(s_title, status.error == ESP_ERR_NOT_SUPPORTED ? TXT_RADIO_FORMAT : TXT_RADIO_LOST);
-            s_started = false;
-        }
-    }
     if (!s_waiting || s_fetching || !s_incoming || eos_ui_current() != &s_episodes_screen) return;
     if (s_incoming_feed != s_chosen) {
         start_fetch(s_chosen);          /* another one was chosen while it was on its way */

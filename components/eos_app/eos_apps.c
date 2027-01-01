@@ -11,6 +11,9 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#if CONFIG_EOS_UI_HUGE
+#include "eos_lv.h"
+#endif
 #include "esp_app_format.h"
 #include "esp_elf.h"
 #include "esp_ota_ops.h"
@@ -24,6 +27,9 @@
 
 esp_err_t eos_apps_init(void)
 {
+#if CONFIG_EOS_UI_HUGE
+    if (eos_app_symbols_lv_register() != 0) return ESP_FAIL;
+#endif
     return eos_app_symbols_register() == 0 ? ESP_OK : ESP_FAIL;
 }
 
@@ -86,6 +92,9 @@ esp_err_t eos_apps_run_elf(const char *path, int argc, char **argv, int *ret)
         /* Called directly, because esp_elf_request() drops the return value */
         *ret = elf.entry(argc, argv);
         eos_gfx_end();
+#if CONFIG_EOS_UI_HUGE
+        eos_lv_end();
+#endif
         eos_key_grab(false);
     }
     esp_elf_deinit(&elf);

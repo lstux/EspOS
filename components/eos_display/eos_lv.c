@@ -1,0 +1,32 @@
+#include "eos_lv.h"
+#include "eos_input.h"
+
+static lv_obj_t *s_screen, *s_before;
+
+lv_obj_t *eos_lv_begin(void)
+{
+    if (s_screen) return s_screen;
+    if (eos_display_start() != ESP_OK) return NULL;
+    eos_display_lock();
+    s_before = lv_screen_active();
+    s_screen = lv_obj_create(NULL);
+    if (s_screen) lv_screen_load(s_screen);
+    eos_display_unlock();
+    if (s_screen) {
+        eos_touch_keep_pointer(true);       /* the keys are the app's, the touch screen stays LVGL's */
+        eos_key_grab(true);
+    }
+    return s_screen;
+}
+
+void eos_lv_end(void)
+{
+    if (!s_screen) return;
+    eos_display_lock();
+    lv_screen_load(s_before);
+    lv_obj_delete(s_screen);        /* with it, the callbacks that lead into the app */
+    s_screen = NULL;
+    eos_display_unlock();
+    eos_key_grab(false);
+    eos_touch_keep_pointer(false);
+}

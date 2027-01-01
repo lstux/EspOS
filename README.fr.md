@@ -197,9 +197,11 @@ Le MP3 est décodé par [minimp3](https://github.com/lieff/minimp3) (CC0), l'AAC
 
 **Musique.** Dans « Apps » : les fichiers MP3 et WAV de la carte SD et de `/data`, avec précédent, lecture ou pause, arrêt, suivant et le volume. La lecture continue quand on quitte l'app, et passe au fichier suivant à la fin. Ouvrir un tel fichier depuis « Fichiers » le joue.
 
-**Webradios.** « Radio » dans « Apps » : des flux MP3, avec arrêt et un curseur de volume. La lecture continue quand on quitte l'app. Les stations sont celles de `radios.txt` sur la carte SD (ou dans `/data`), une ligne `nom | adresse | icône` chacune (l'icône est facultative : une adresse ou un fichier, JPEG, PNG ou GIF) ; sans ce fichier, quelques stations publiques de Radio France et de la radio slovaque. Flux MP3 et AAC ; le HLS et les listes de lecture ne sont pas suivis. Dans le shell, `sound play http://...` fait de même.
+**Audio.** « Audio » dans « Apps » réunit trois onglets, la musique de la carte, les webradios et les podcasts, au-dessus d'une seule barre : ce qui est lu, précédent, lecture et pause, arrêt, suivant, volume. La lecture continue quand on quitte l'app.
 
-**Podcasts.** « Podcasts » dans « Apps » : les flux de `podcasts.txt` sur la carte SD (ou dans `/data`), une ligne `nom | adresse du flux RSS` chacun, suivie de `| pochette` si on veut (sans le fichier, quelques émissions de Radio France ; une pochette non donnée est celle du flux, une fois ouvert). Les icônes et pochettes sont gardées, réduites, dans `/sd/.cache/art`, puis les 30 derniers épisodes, lus pendant qu'ils se téléchargent (MP3, ou AAC en .m4a comme les publie Radio France). Lecture et pause, arrêt, volume. Un épisode quitté avant la fin reprend où il en était (MP3 et .m4a), et un bouton le recommence.
+**Webradios.** Dans l'onglet « Radio » : des flux MP3, avec arrêt et un curseur de volume. La lecture continue quand on quitte l'app. Les stations sont celles de `radios.txt` sur la carte SD (ou dans `/data`), une ligne `nom | adresse | icône` chacune (l'icône est facultative : une adresse ou un fichier, JPEG, PNG ou GIF) ; sans ce fichier, quelques stations publiques de Radio France et de la radio slovaque. Flux MP3 et AAC ; le HLS et les listes de lecture ne sont pas suivis. Dans le shell, `sound play http://...` fait de même.
+
+**Podcasts.** Dans l'onglet « Podcasts » : les flux de `podcasts.txt` sur la carte SD (ou dans `/data`), une ligne `nom | adresse du flux RSS` chacun, suivie de `| pochette` si on veut (sans le fichier, quelques émissions de Radio France ; une pochette non donnée est celle du flux, une fois ouvert). Les icônes et pochettes sont gardées, réduites, dans `/sd/.cache/art`, puis les 30 derniers épisodes, lus pendant qu'ils se téléchargent (MP3, ou AAC en .m4a comme les publie Radio France). Lecture et pause, arrêt, volume. Un épisode quitté avant la fin reprend où il en était (MP3 et .m4a), et un bouton le recommence.
 
 ## Compiler
 
@@ -226,6 +228,8 @@ Voir `apps/hello/hello.c`. Le même source donne les deux formes :
 `apps/keys/keys.c` montre comment lire les touches et le gamepad (`eos_input.h`). Une app affiche du texte, avec `printf`, dans le terminal d'où elle est lancée.
 
 ![Le jeu Snake](docs/snake.png)
+
+**LVGL dans une application.** Sur les cartes à grand écran, une application peut construire son écran avec LVGL : `eos_lv.h` lui en donne un, affiché et touché par le système, qui prête le code (les fonctions listées dans `components/eos_app/eos_app_symbols_lv.c`, avec cJSON pour les données). `apps/lvgl/lvgl.c` en est le plus petit exemple. Une application apporte ses polices quand il lui faut d'autres lettres.
 
 **Dessiner à l'écran.** `apps/snake/snake.c` est un jeu complet, jouable aux boutons, au clavier et au gamepad. Les fonctions sont dans `eos_gfx.h` : rectangles, lignes, cercles, texte en trois tailles et images.
 

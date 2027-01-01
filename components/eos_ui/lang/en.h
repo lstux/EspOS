@@ -97,6 +97,13 @@
 #define TXT_RADIO_FORMAT "This format cannot be played"
 #endif
 
+#ifndef TXT_AUDIO
+#define TXT_AUDIO "Audio"
+#endif
+#ifndef TXT_MEDIA_NOTHING
+#define TXT_MEDIA_NOTHING "Choose something to hear"
+#endif
+
 /* Podcasts */
 #ifndef TXT_PODCASTS
 #define TXT_PODCASTS "Podcasts"
