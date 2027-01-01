@@ -1,4 +1,5 @@
 #include "eos_ui_priv.h"
+#include "eos_audio.h"
 #include "eos_ui_text.h"
 #include "eos_display.h"
 #include "eos_wifi.h"
@@ -177,4 +178,76 @@ int eos_ui_next_brightness(void)
     }
     eos_display_set_brightness(next);
     return eos_display_brightness();
+}
+
+static void slider_moved(lv_event_t *event)
+{
+    lv_obj_t *slider = lv_event_get_current_target(event);
+    void (*set)(int, bool) = (void (*)(int, bool))lv_event_get_user_data(event);
+    const int value = lv_slider_get_value(slider);
+    lv_label_set_text_fmt(lv_obj_get_child(lv_obj_get_parent(slider), 2), "%d %%", value);
+    set(value, lv_event_get_code(event) == LV_EVENT_RELEASED);
+}
+
+lv_obj_t *eos_ui_slider(lv_obj_t *parent, const char *icon, int least, int value, void (*set)(int percent, bool keep))
+{
+    lv_obj_t *row = lv_obj_create(parent);
+    lv_obj_remove_style_all(row);
+    lv_obj_set_size(row, lv_pct(100), eos_ui_px(44));
+    lv_obj_set_style_radius(row, eos_ui_px(12), 0);
+    lv_obj_set_style_bg_color(row, EOS_COLOR_SURFACE, 0);
+    lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_hor(row, eos_ui_px(12), 0);
+    lv_obj_set_style_pad_column(row, eos_ui_px(16), 0);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_scrollable(row, false);
+
+    lv_obj_t *image = lv_label_create(row);
+    lv_label_set_text(image, icon);
+    lv_obj_set_width(image, eos_ui_px(16));
+
+    lv_obj_t *slider = lv_slider_create(row);
+    lv_group_remove_obj(slider);
+    lv_obj_set_flex_grow(slider, 1);
+    lv_obj_set_height(slider, eos_ui_px(8));
+    lv_obj_set_ext_click_area(slider, eos_ui_px(14));          /* a finger is larger than the bar */
+    lv_obj_set_style_bg_color(slider, EOS_COLOR_MUTED, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(slider, LV_OPA_50, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(slider, EOS_COLOR_ACCENT, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(slider, EOS_COLOR_ACCENT, LV_PART_KNOB);
+    lv_obj_set_style_pad_all(slider, eos_ui_px(7), LV_PART_KNOB);
+    lv_slider_set_range(slider, least, 100);
+    lv_slider_set_value(slider, value, LV_ANIM_OFF);
+    lv_obj_add_event_cb(slider, slider_moved, LV_EVENT_VALUE_CHANGED, (void *)set);
+    lv_obj_add_event_cb(slider, slider_moved, LV_EVENT_RELEASED, (void *)set);
+
+    lv_obj_t *text = lv_label_create(row);
+    lv_label_set_text_fmt(text, "%d %%", value);
+    lv_obj_set_width(text, eos_ui_px(40));
+    lv_obj_set_style_text_align(text, LV_TEXT_ALIGN_RIGHT, 0);
+    return row;
+}
+
+static void set_brightness(int percent, bool keep)
+{
+    if (keep) eos_display_set_brightness(percent);
+    else eos_display_preview_brightness(percent);
+}
+
+#if CONFIG_EOS_AUDIO
+static void set_volume(int percent, bool keep)
+{
+    if (keep) eos_audio_set_volume(percent);
+    else eos_audio_preview_volume(percent);
+}
+#endif
+
+void eos_ui_sliders(lv_obj_t *parent)
+{
+    /* Not down to 0: the screen would be dark, with the slider on it */
+    eos_ui_slider(parent, LV_SYMBOL_EYE_OPEN, 10, eos_display_brightness(), set_brightness);
+#if CONFIG_EOS_AUDIO
+    if (eos_audio_present()) eos_ui_slider(parent, LV_SYMBOL_VOLUME_MAX, 0, eos_audio_volume(), set_volume);
+#endif
 }

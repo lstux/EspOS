@@ -61,7 +61,10 @@ bool eos_ui_touching(void);
 #define EOS_ICON_CHIP "\xEF\x8B\x9B"
 #define EOS_ICON_CALCULATOR "\xEF\x87\xAC"
 #define EOS_ICON_MINES "\xEF\x87\xA2"
+#define EOS_ICON_PAINT "\xEF\x87\xBC"
 /* Only in the huge ones */
+#define EOS_ICON_MUSIC "\xEF\x80\x81"
+#define EOS_ICON_IMAGES "\xEF\x80\xBE"
 #define EOS_ICON_BLUETOOTH "\xEF\x8A\x93"
 #define EOS_ICON_COLOURS "\xEF\x94\xBF"
 
@@ -121,6 +124,19 @@ const char *eos_ui_edit_unsaved(void);
 void eos_ui_edit_start(void);
 void eos_ui_calc(void);
 void eos_ui_mines(void);
+void eos_ui_paint(void);
+/** False without a touch screen, or without the PSRAM for the picture: the app is then not listed */
+bool eos_ui_paint_available(void);
+/** Music, on the boards with sound */
+void eos_ui_music(void);
+/** Plays this file, and lists those of its folder */
+void eos_ui_music_open(const char *path);
+/** Pictures, on huge displays with PSRAM */
+void eos_ui_images(void);
+/** Shows this picture, then the others of its folder. Back returns to the files. */
+void eos_ui_images_open(const char *path);
+bool eos_ui_images_available(void);
+bool eos_ui_images_accepts(const char *path);
 /** The choice of the colours */
 void eos_ui_theme(void);
 
@@ -171,6 +187,13 @@ lv_obj_t *eos_ui_button(lv_obj_t *list, const char *icon, const char *text, cons
 void eos_ui_button_set_detail(lv_obj_t *button, const char *detail);
 lv_obj_t *eos_ui_text(lv_obj_t *list, const char *text);
 
+/**
+ * For touch screens: a line with an icon of the text font, a slider and its value.
+ * @param set called with keep false while the finger moves, then true when it lets go
+ */
+lv_obj_t *eos_ui_slider(lv_obj_t *parent, const char *icon, int least, int value, void (*set)(int percent, bool keep));
+/** Brightness, and volume on the boards with sound */
+void eos_ui_sliders(lv_obj_t *parent);
 /** Launcher icons, as many per line as fit in @a width pixels */
 lv_obj_t *eos_ui_icon_grid(lv_obj_t *parent, int width);
 int eos_ui_icon_columns(int width);

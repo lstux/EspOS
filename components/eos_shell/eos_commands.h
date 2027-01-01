@@ -10,3 +10,10 @@ int cmd_timezone(int argc, char **argv);
 
 /* eos_commands_wget.c */
 int cmd_wget(int argc, char **argv);
+
+/* eos_commands_sound.c */
+int cmd_sound(int argc, char **argv);
+
+/* eos_commands_net.c */
+int cmd_ping(int argc, char **argv);
+int cmd_nmap(int argc, char **argv);

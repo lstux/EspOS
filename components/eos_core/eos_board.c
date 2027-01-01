@@ -70,6 +70,8 @@ static const eos_board_t s_board = {
  * mipi_dsi component, https://github.com/pupmeister/JC1060P470C-I-W-Y and https://github.com/ultramcu/guition-jc4880p4-bsp.
  */
 #define PIN(n) (1ULL << (n))
+/* Common to both boards: the SD card, the ESP32-C6, and the I2S port of the codec (its data from the codec, for the microphone, differs) */
+#define P4_PINS (PIN(40) | PIN(41) | PIN(42) | PIN(14) | PIN(15) | PIN(16) | PIN(17) | PIN(18) | PIN(19) | PIN(54) | PIN(9) | PIN(10) | PIN(12) | PIN(13))
 static const eos_board_t s_board = {
     .spi_mosi = -1, .spi_miso = -1, .spi_sclk = -1,
     .sd = EOS_SD_SDMMC, .sd_cs = -1, .sd_clk = 43, .sd_cmd = 44, .sd_d0 = 39, .sd_ldo = 4,
@@ -77,18 +79,21 @@ static const eos_board_t s_board = {
     .name = "Guition JC1060P470C",
     .display = { EOS_DISPLAY_JD9165, 1024, 600, .cs = -1, .dc = -1, .reset = 0, .backlight = 23 },
     .touch_reset = 22, .touch_irq = 21,
+    /* A schematic that circulates for this board has the amplifier on GPIO 20: on the board, nothing is there, and
+     * nothing was heard until GPIO 11 was driven */
+    .speaker = 11,                  /* PA_CTRL of the amplifier */
+    .other_pins = P4_PINS | PIN(48) | PIN(11),      /* and the data from the codec, for the microphone, and the amplifier */
 #else
     .name = "Guition JC4880P443C",
     .display = { EOS_DISPLAY_ST7701, 800, 480, .cs = -1, .dc = -1, .reset = 5, .backlight = 23, .portrait = true },
     .touch_reset = 3, .touch_irq = -1,
+    .speaker = 11,                  /* PA_CTRL of the amplifier */
+    .other_pins = P4_PINS | PIN(48) | PIN(11),      /* and the data from the codec, for the microphone, and the amplifier */
 #endif
     .buttons = { -1, 35, -1 },      /* BOOT */
     .i2c_sda = 7, .i2c_scl = 8, .face_irq = -1,
     .touch = EOS_TOUCH_GT911,
-    .speaker = 11,                  /* switches the amplifier on */
-    .other_pins = PIN(40) | PIN(41) | PIN(42)                                               /* SD card */
-                | PIN(14) | PIN(15) | PIN(16) | PIN(17) | PIN(18) | PIN(19) | PIN(54)       /* ESP32-C6 */
-                | PIN(9) | PIN(10) | PIN(12) | PIN(13) | PIN(48),                           /* sound */
+    .audio = { .codec = true, .mclk = 13, .bclk = 12, .ws = 10, .dout = 9 },    /* ES8311, from the schematics of both boards */
 };
 #elif CONFIG_EOS_BOARD_QEMU
 #if CONFIG_EOS_QEMU_TOUCH

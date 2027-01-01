@@ -1,6 +1,6 @@
 # EspOS
 
-A reusable base for ESP32, ESP32-S3 and ESP32-P4: a Unix-like shell over USB and on the screen, WiFi, a web page, a graphical interface, Bluetooth LE keyboards, mice and gamepads, and apps run from the flash or the SD card. Version 0.15.0.
+A reusable base for ESP32, ESP32-S3 and ESP32-P4: a Unix-like shell over USB and on the screen, WiFi, a web page, a graphical interface, Bluetooth LE keyboards, mice and gamepads, and apps run from the flash or the SD card. Version 0.16.0.
 
 *Français : [README.fr.md](README.fr.md). The interface is in English; see [Languages](#languages).*
 
@@ -72,6 +72,8 @@ It is also at `http://espos.local/`, unless the name has been changed. The time 
 | `gpio 26 off` | releases the pin; a restart releases them all |
 | `wget https://example.org/file.txt` | downloads the file into the current directory, over http or https, with the certificate checked. Ctrl+C or Esc stops. Not in the 4 MB M5Stack firmware |
 | `wget -O /data/bin/game.elf URL`, `wget -O - URL` | chooses the file, or prints the content |
+| `ping example.org`, `ping -c 10 192.168.1.1` | tests that a host answers (4 tries by default, `-c 0` until stopped, `-W` sets the timeout in ms). Ctrl+C or Esc stops |
+| `nmap`, `nmap -p 22,80,443` | lists the hosts of the local network (ARP, so also those that ignore ping), with their MAC address; `-p` also tests TCP ports on each one (at most 16). The /24 around the board's address at most |
 | `hostname lounge` | changes the name: `http://lounge.local/` |
 | `ntp SERVER`, `ntp off` | changes the time server, or stops the synchronisation |
 | `timezone CET-1CEST,M3.5.0,M10.5.0/3` | changes the time zone (Paris by default) |
@@ -98,6 +100,10 @@ The interface follows Android's: a status bar at the top (time, SD card, WiFi le
 - Minesweeper ("Mines"): the grid fills the screen, in three levels. The first square is never next to a mine. With a finger, a touch opens a square and a long touch puts a flag; with the flag button on, a short touch puts flags too. With the buttons, left and right move, OK opens, and OK held down puts a flag, or leaves the game from an open square. With a keyboard, `F` puts a flag and `N` starts again. OK on an open number whose flags are all there opens the squares around it.
 
 ![The calculator and the minesweeper](docs/calculette-demineur.png)
+
+**Pictures.** On the large displays with PSRAM (the ESP32-P4 boards): the JPEG and BMP files of the SD card and of `/data`, fitted to the display, turned as the camera says. Swipe, touch a side or use the arrows for the next one, touch the middle to hide the name. Opening one from "Files" goes through those of its folder. Progressive JPEG and PNG files are not shown, nor files over 16 MB.
+
+**Paint.** A drawing board for the touch screens, in "Apps". It needs PSRAM for the picture (two copies, one for undo), so it only appears on the boards that have it, such as the ESP32-P4 ones. Nine colours, three brush sizes, an eraser, one level of undo, and "Clear" (which can be undone). "Save" writes a 24-bit BMP, `paint-YYYYMMDD-HHMMSS.bmp` (`paint-001.bmp`... when the clock isn't set), in `/sd/paint`, or in `/data/paint` without an SD card; the web page downloads it. The picture stays when the app is left, until the board restarts.
 
 Without a keyboard, OK on a text field opens an AZERTY keyboard on the screen. `screen 0` to `screen 100` sets the brightness.
 
@@ -179,7 +185,17 @@ For "revision v1.3", or anything below 3.0, build the firmware yourself with `jc
 | `screen flip` | turns the image and the touch upside down. `screen portrait` also works on both boards |
 | `info` | the "WiFi chip" line gives the version of ESP-Hosted in the ESP32-C6, or "no answer" |
 
-The BOOT button goes back to the home screen. Sound, camera, Ethernet, RS485 and the battery level are not used yet.
+The BOOT button goes back to the home screen. Camera, microphone, Ethernet, RS485 and the battery level are not used yet.
+
+**Sound.** The speaker goes through the ES8311 codec. The volume has a slider in the quick settings (swipe down from the top) and in the settings, next to the brightness, and is kept. In the shell:
+
+| Command | Effect |
+|---|---|
+| `sound`, `sound volume 40` | shows the state, sets the volume (0 to 100) |
+| `sound tone 440 1000` | a test tone, in Hz and ms |
+| `sound play /sd/music.mp3` | plays an MP3 or a 16-bit PCM WAV file. Ctrl+C or Esc stops |
+
+**Music.** In "Apps": the MP3 and WAV files of the SD card and of `/data`, with previous, play or pause, stop, next and the volume. It goes on when the app is left, and to the next file at the end of one. Opening such a file from "Files" plays it.
 
 ## Build
 

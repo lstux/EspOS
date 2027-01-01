@@ -63,7 +63,64 @@
 #define TXT_MINES_LOST "Lost"
 #endif
 
+/* Music */
+#ifndef TXT_MUSIC
+#define TXT_MUSIC "Music"
+#endif
+#ifndef TXT_MUSIC_NONE
+#define TXT_MUSIC_NONE "No MP3 or WAV file on the card or in /data"
+#endif
+#ifndef TXT_MUSIC_CHOOSE
+#define TXT_MUSIC_CHOOSE "Choose a file"
+#endif
+#ifndef TXT_MUSIC_CANNOT
+#define TXT_MUSIC_CANNOT "Cannot play this file"
+#endif
+
+/* Pictures */
+#ifndef TXT_IMAGES
+#define TXT_IMAGES "Pictures"
+#endif
+#ifndef TXT_IMAGES_NONE
+#define TXT_IMAGES_NONE "No JPEG or BMP picture on the card or in /data"
+#endif
+#ifndef TXT_IMAGES_LOADING
+#define TXT_IMAGES_LOADING "Loading..."
+#endif
+#ifndef TXT_IMAGES_CANNOT
+#define TXT_IMAGES_CANNOT "Cannot show this picture"
+#endif
+
+/* Paint */
+#ifndef TXT_PAINT
+#define TXT_PAINT "Paint"
+#endif
+#ifndef TXT_PAINT_ERASER
+#define TXT_PAINT_ERASER "Eraser"
+#endif
+#ifndef TXT_PAINT_UNDO
+#define TXT_PAINT_UNDO "Undo"
+#endif
+#ifndef TXT_PAINT_CLEAR
+#define TXT_PAINT_CLEAR "Clear"
+#endif
+#ifndef TXT_PAINT_SAVE
+#define TXT_PAINT_SAVE "Save"
+#endif
+#ifndef TXT_PAINT_SAVED
+#define TXT_PAINT_SAVED "Saved in %s"
+#endif
+#ifndef TXT_PAINT_NOT_SAVED
+#define TXT_PAINT_NOT_SAVED "Not saved: no room left, or no folder"
+#endif
+#ifndef TXT_PAINT_NO_MEMORY
+#define TXT_PAINT_NO_MEMORY "Not enough memory"
+#endif
+
 /* Settings */
+#ifndef TXT_VOLUME
+#define TXT_VOLUME "Volume"
+#endif
 #ifndef TXT_BOARD
 #define TXT_BOARD "Board"
 #endif

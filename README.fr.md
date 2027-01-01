@@ -2,7 +2,7 @@
 
 *Cette documentation en français correspond à une compilation en français : `EOS_LANG=fr tools/build.sh os …` (voir [README.md](README.md), section « Languages »). Les versions publiées sur GitHub sont en anglais.*
 
-Socle réutilisable pour ESP32, ESP32-S3 et ESP32-P4 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.15.0.
+Socle réutilisable pour ESP32, ESP32-S3 et ESP32-P4 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.16.0.
 
 ![L'interface dans l'émulateur](docs/ecran.png)
 
@@ -72,6 +72,8 @@ Elle est aussi à l'adresse `http://espos.local/`, sauf si le nom a été chang�
 | `gpio 26 off` | libère la broche ; un redémarrage les libère toutes |
 | `wget https://example.org/fichier.txt` | télécharge le fichier dans le dossier courant, en http ou https, certificat vérifié. Ctrl+C ou Échap arrête. Absent du firmware M5Stack 4 Mo |
 | `wget -O /data/bin/jeu.elf URL`, `wget -O - URL` | choisit le fichier, ou affiche le contenu |
+| `ping example.org`, `ping -c 10 192.168.1.1` | teste qu'une machine répond (4 essais par défaut, `-c 0` jusqu'à l'arrêt, `-W` fixe le délai en ms). Ctrl+C ou Échap arrête |
+| `nmap`, `nmap -p 22,80,443` | liste les machines du réseau local (par ARP, donc aussi celles qui ignorent le ping), avec leur adresse MAC ; `-p` teste aussi des ports TCP sur chacune (16 au plus). Au plus le /24 autour de l'adresse de la carte |
 | `hostname salon` | change le nom : `http://salon.local/` |
 | `ntp SERVEUR`, `ntp off` | change le serveur de temps, ou arrête la synchronisation |
 | `timezone CET-1CEST,M3.5.0,M10.5.0/3` | change le fuseau horaire (celui de Paris par défaut) |
@@ -96,6 +98,10 @@ L'interface suit celle d'Android : barre d'état en haut (heure, carte SD, nivea
 - Démineur : la grille remplit l'écran, avec trois niveaux. La première case n'est jamais à côté d'une mine. Au doigt, un toucher ouvre une case et un toucher long pose un drapeau ; le bouton au drapeau fait poser les drapeaux d'un toucher court. Avec les boutons, gauche et droite se déplacent, OK ouvre, et OK maintenu pose un drapeau, ou quitte le jeu depuis une case ouverte. Au clavier, `F` pose un drapeau et `N` recommence. OK sur un chiffre dont tous les drapeaux sont posés ouvre les cases autour.
 
 ![La calculette et le démineur](docs/calculette-demineur.png)
+
+**Images.** Sur les grands écrans avec PSRAM (les cartes ESP32-P4) : les fichiers JPEG et BMP de la carte SD et de `/data`, ajustés à l'écran et tournés comme l'indique l'appareil photo. Glisser, toucher un côté ou utiliser les flèches pour passer à la suivante, toucher le milieu pour cacher le nom. En ouvrir une depuis « Fichiers » fait défiler celles de son dossier. Les JPEG progressifs, les PNG et les fichiers de plus de 16 Mo ne sont pas affichés.
+
+**Dessin.** Une planche à dessiner pour les écrans tactiles, dans « Apps ». Elle a besoin de PSRAM pour l'image (deux copies, dont une pour annuler) : elle n'apparaît donc que sur les cartes qui en ont, comme les ESP32-P4. Neuf couleurs, trois tailles de pinceau, une gomme, un niveau d'annulation, et « Effacer » (qu'on peut annuler). « Enregistrer » écrit un BMP en 24 bits, `paint-AAAAMMJJ-HHMMSS.bmp` (`paint-001.bmp`... si l'heure n'est pas réglée), dans `/sd/paint`, ou dans `/data/paint` sans carte SD ; la page web le télécharge. Le dessin reste quand on quitte l'app, jusqu'au redémarrage de la carte.
 
 Sans clavier, OK sur un champ de texte ouvre un clavier AZERTY à l'écran. `screen 0` à `screen 100` règle la luminosité.
 
@@ -177,7 +183,17 @@ Pour « revision v1.3 », ou toute révision avant 3.0, compiler soi-même le fi
 | `screen flip` | retourne l'image et le tactile. `screen portrait` marche aussi sur les deux cartes |
 | `info` | la ligne « WiFi chip » donne la version d'ESP-Hosted dans l'ESP32-C6, ou « no answer » |
 
-Le bouton BOOT ramène à l'accueil. Le son, la caméra, l'Ethernet, le RS485 et le niveau de batterie ne sont pas encore utilisés.
+Le bouton BOOT ramène à l'accueil. La caméra, le micro, l'Ethernet, le RS485 et le niveau de batterie ne sont pas encore utilisés.
+
+**Son.** Le haut-parleur passe par le codec ES8311. Le volume a un curseur dans les réglages rapides (glisser depuis le haut) et dans les réglages, à côté de la luminosité, et il est gardé. Dans le shell :
+
+| Commande | Effet |
+|---|---|
+| `sound`, `sound volume 40` | montre l'état, règle le volume (0 à 100) |
+| `sound tone 440 1000` | un ton de test, en Hz et en ms |
+| `sound play /sd/musique.mp3` | lit un fichier MP3, ou WAV PCM 16 bits. Ctrl+C ou Échap arrête |
+
+**Musique.** Dans « Apps » : les fichiers MP3 et WAV de la carte SD et de `/data`, avec précédent, lecture ou pause, arrêt, suivant et le volume. La lecture continue quand on quitte l'app, et passe au fichier suivant à la fin. Ouvrir un tel fichier depuis « Fichiers » le joue.
 
 ## Compiler
 

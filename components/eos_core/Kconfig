@@ -73,4 +73,10 @@ menu "EspOS"
         help
             About 130 KB of firmware. Without it, eos_http_get() returns ESP_ERR_NOT_SUPPORTED.
 
+    config EOS_AUDIO
+        bool "Sound: the ES8311 codec and the speaker of the ESP32-P4 boards"
+        default n
+        help
+            The I2S driver and the codec's, about 40 KB of firmware. Without it, the sound commands and functions are absent.
+
 endmenu

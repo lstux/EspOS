@@ -8,6 +8,8 @@ esp_err_t eos_display_start(void);
 /** LVGL is not thread-safe: hold this lock around every lv_* call made outside its own callbacks. Can be nested. */
 void eos_display_lock(void);
 void eos_display_unlock(void);
+/** Applies it without keeping it: while a slider moves */
+void eos_display_preview_brightness(int percent);
 /** 0 to 100 %. Saved. */
 esp_err_t eos_display_set_brightness(int percent);
 int eos_display_brightness(void);

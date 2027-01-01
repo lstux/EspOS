@@ -133,6 +133,30 @@
 #define TXT_MINES_WON "Gagné"
 #define TXT_MINES_LOST "Perdu"
 
+#define TXT_VOLUME "Volume"
+
+/* Music */
+#define TXT_MUSIC "Musique"
+#define TXT_MUSIC_NONE "Aucun fichier MP3 ou WAV sur la carte ou dans /data"
+#define TXT_MUSIC_CHOOSE "Choisir un fichier"
+#define TXT_MUSIC_CANNOT "Impossible de lire ce fichier"
+
+/* Pictures */
+#define TXT_IMAGES "Images"
+#define TXT_IMAGES_NONE "Aucune image JPEG ou BMP sur la carte ou dans /data"
+#define TXT_IMAGES_LOADING "Chargement..."
+#define TXT_IMAGES_CANNOT "Impossible d'afficher cette image"
+
+/* Paint */
+#define TXT_PAINT "Dessin"
+#define TXT_PAINT_ERASER "Gomme"
+#define TXT_PAINT_UNDO "Annuler"
+#define TXT_PAINT_CLEAR "Effacer"
+#define TXT_PAINT_SAVE "Enregistrer"
+#define TXT_PAINT_SAVED "Enregistré dans %s"
+#define TXT_PAINT_NOT_SAVED "Non enregistré : plus de place, ou pas de dossier"
+#define TXT_PAINT_NO_MEMORY "Pas assez de mémoire"
+
 /* Files and text editor */
 #define TXT_FILES "Fichiers"
 #define TXT_NEW_FILE "Nouveau fichier texte"
