@@ -244,6 +244,36 @@ static void render_column(const eagle_t *eagle, int x, float sine, float cosine)
     }
 }
 
+/* ---- Figures on the picture ---- */
+
+/* 3 x 5 dots of each figure, line by line from the top, the left dot in the higher bit */
+static const uint16_t s_figures[10] = { 0x7B6F, 0x2C97, 0x73E7, 0x73CF, 0x5BC9, 0x79CF, 0x79EF, 0x7249, 0x7BEF, 0x7BCF };
+
+/* A dot is a square on the display, whatever the number of columns. @param x, y dots from the top left, of 512 x 300 */
+static void dot(int x, int y, uint16_t colour)
+{
+    const int wide = s_width / 512;
+    for (int i = 0; i < 2 * wide; i++) {
+        for (int j = 0; j < 2; j++) s_frame[(x * wide + i) * HEIGHT + HEIGHT - 1 - y - j] = colour;
+    }
+}
+
+/* @return where the next one goes */
+static int number(int x, int y, int value)
+{
+    int digits = 1;
+    for (int rest = value; rest >= 10; rest /= 10) digits++;
+    for (int d = digits - 1, rest = value; d >= 0; d--, rest /= 10) {
+        for (int bit = 0; bit < 15; bit++) {
+            if (!(s_figures[rest % 10] & 1 << (14 - bit))) continue;
+            const int px = x + d * 8 + bit % 3 * 2, py = y + bit / 3 * 2;
+            dot(px + 1, py + 1, EOS_BLACK);         /* its shadow, to be read on the sky and on snow */
+            dot(px, py, EOS_WHITE);
+        }
+    }
+    return x + digits * 8;
+}
+
 /* ---- Both cores ---- */
 
 static const eagle_t *s_view;
@@ -319,7 +349,7 @@ static int orol_main(int argc, char **argv)
     xTaskCreatePinnedToCore(helper, "orol", 4096, NULL, uxTaskPriorityGet(NULL), &s_helper, 1 - xPortGetCoreID());
     float turn = 0, climb = 0;
     int64_t last = esp_timer_get_time(), since = last, touched = 0;
-    int frames = 0;
+    int frames = 0, rate = 0;
     bool corner = false;        /* the finger is still in the top left corner */
     int64_t drawing = 0, showing = 0;
     for (;;) {
@@ -369,6 +399,8 @@ static int orol_main(int argc, char **argv)
         const int64_t start = esp_timer_get_time();
         render(&eagle);
         const int64_t drawn = esp_timer_get_time();
+        const int after = number(8, 8, s_width);            /* columns, then images a second */
+        if (rate) number(after + 10, 8, rate);
         if (eos_gfx_frame(s_frame, s_width, HEIGHT) != ESP_OK) {
             printf("orol: this display cannot be filled this way\n");
             break;
@@ -376,8 +408,9 @@ static int orol_main(int argc, char **argv)
         drawing += drawn - start;
         showing += esp_timer_get_time() - drawn;
         frames++;
-        if (now - since >= 2000000) {
-            printf("orol: %d columns, %d images/s, drawing %d ms, enlarging %d ms\n", s_width, (int)(frames * 1000000LL / (now - since)),
+        if (now - since >= 1000000) {
+            rate = (int)(frames * 1000000LL / (now - since));
+            printf("orol: %d columns, %d images/s, drawing %d ms, enlarging %d ms\n", s_width, rate,
                    (int)(drawing / frames / 1000), (int)(showing / frames / 1000));
             since = now;
             frames = 0;
