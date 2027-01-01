@@ -102,6 +102,8 @@ jobs:
               tests/test_calc.c components/eos_ui/eos_calc.c -lm -o /tmp/test_calc && /tmp/test_calc
           cc -Wall -Wextra -fsanitize=address,undefined -I components/eos_ui \
               tests/test_mines.c components/eos_ui/eos_mines.c -o /tmp/test_mines && /tmp/test_mines
+          cc -Wall -Wextra -fsanitize=address,undefined -I components/eos_ui \
+              tests/test_paint.c components/eos_ui/eos_paint.c -lm -o /tmp/test_paint && /tmp/test_paint
           SLOW=2 python tests/test_qemu.py parallel
 
   emulator_s3:

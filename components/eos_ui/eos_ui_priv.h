@@ -61,6 +61,7 @@ bool eos_ui_touching(void);
 #define EOS_ICON_CHIP "\xEF\x8B\x9B"
 #define EOS_ICON_CALCULATOR "\xEF\x87\xAC"
 #define EOS_ICON_MINES "\xEF\x87\xA2"
+#define EOS_ICON_PAINT "\xEF\x87\xBC"
 /* Only in the huge ones */
 #define EOS_ICON_BLUETOOTH "\xEF\x8A\x93"
 #define EOS_ICON_COLOURS "\xEF\x94\xBF"
@@ -121,6 +122,9 @@ const char *eos_ui_edit_unsaved(void);
 void eos_ui_edit_start(void);
 void eos_ui_calc(void);
 void eos_ui_mines(void);
+void eos_ui_paint(void);
+/** False without a touch screen, or without the PSRAM for the picture: the app is then not listed */
+bool eos_ui_paint_available(void);
 /** The choice of the colours */
 void eos_ui_theme(void);
 

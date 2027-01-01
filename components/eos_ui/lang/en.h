@@ -63,6 +63,32 @@
 #define TXT_MINES_LOST "Lost"
 #endif
 
+/* Paint */
+#ifndef TXT_PAINT
+#define TXT_PAINT "Paint"
+#endif
+#ifndef TXT_PAINT_ERASER
+#define TXT_PAINT_ERASER "Eraser"
+#endif
+#ifndef TXT_PAINT_UNDO
+#define TXT_PAINT_UNDO "Undo"
+#endif
+#ifndef TXT_PAINT_CLEAR
+#define TXT_PAINT_CLEAR "Clear"
+#endif
+#ifndef TXT_PAINT_SAVE
+#define TXT_PAINT_SAVE "Save"
+#endif
+#ifndef TXT_PAINT_SAVED
+#define TXT_PAINT_SAVED "Saved in %s"
+#endif
+#ifndef TXT_PAINT_NOT_SAVED
+#define TXT_PAINT_NOT_SAVED "Not saved: no room left, or no folder"
+#endif
+#ifndef TXT_PAINT_NO_MEMORY
+#define TXT_PAINT_NO_MEMORY "Not enough memory"
+#endif
+
 /* Settings */
 #ifndef TXT_BOARD
 #define TXT_BOARD "Board"

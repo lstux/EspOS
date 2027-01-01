@@ -133,6 +133,16 @@
 #define TXT_MINES_WON "Gagné"
 #define TXT_MINES_LOST "Perdu"
 
+/* Paint */
+#define TXT_PAINT "Dessin"
+#define TXT_PAINT_ERASER "Gomme"
+#define TXT_PAINT_UNDO "Annuler"
+#define TXT_PAINT_CLEAR "Effacer"
+#define TXT_PAINT_SAVE "Enregistrer"
+#define TXT_PAINT_SAVED "Enregistré dans %s"
+#define TXT_PAINT_NOT_SAVED "Non enregistré : plus de place, ou pas de dossier"
+#define TXT_PAINT_NO_MEMORY "Pas assez de mémoire"
+
 /* Files and text editor */
 #define TXT_FILES "Fichiers"
 #define TXT_NEW_FILE "Nouveau fichier texte"

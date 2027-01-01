@@ -1,6 +1,6 @@
 # EspOS
 
-A reusable base for ESP32, ESP32-S3 and ESP32-P4: a Unix-like shell over USB and on the screen, WiFi, a web page, a graphical interface, Bluetooth LE keyboards, mice and gamepads, and apps run from the flash or the SD card. Version 0.15.0.
+A reusable base for ESP32, ESP32-S3 and ESP32-P4: a Unix-like shell over USB and on the screen, WiFi, a web page, a graphical interface, Bluetooth LE keyboards, mice and gamepads, and apps run from the flash or the SD card. Version 0.16.0.
 
 *Français : [README.fr.md](README.fr.md). The interface is in English; see [Languages](#languages).*
 
@@ -100,6 +100,8 @@ The interface follows Android's: a status bar at the top (time, SD card, WiFi le
 - Minesweeper ("Mines"): the grid fills the screen, in three levels. The first square is never next to a mine. With a finger, a touch opens a square and a long touch puts a flag; with the flag button on, a short touch puts flags too. With the buttons, left and right move, OK opens, and OK held down puts a flag, or leaves the game from an open square. With a keyboard, `F` puts a flag and `N` starts again. OK on an open number whose flags are all there opens the squares around it.
 
 ![The calculator and the minesweeper](docs/calculette-demineur.png)
+
+**Paint.** A drawing board for the touch screens, in "Apps". It needs PSRAM for the picture (two copies, one for undo), so it only appears on the boards that have it, such as the ESP32-P4 ones. Nine colours, three brush sizes, an eraser, one level of undo, and "Clear" (which can be undone). "Save" writes a 24-bit BMP, `paint-YYYYMMDD-HHMMSS.bmp` (`paint-001.bmp`... when the clock isn't set), in `/sd/paint`, or in `/data/paint` without an SD card; the web page downloads it. The picture stays when the app is left, until the board restarts.
 
 Without a keyboard, OK on a text field opens an AZERTY keyboard on the screen. `screen 0` to `screen 100` sets the brightness.
 

@@ -96,11 +96,14 @@ static void add_app(lv_obj_t *grid, const char *path)
 }
 
 /* The apps that are part of the system */
-static const struct { const char *icon, *name; uint32_t color; void (*show)(void); } s_built_in[] = {
-    { EOS_ICON_CALCULATOR, TXT_CALCULATOR, 0x5B6B8C, eos_ui_calc },
-    { EOS_ICON_MINES, TXT_MINES, 0xC2553D, eos_ui_mines },
+static const struct { const char *icon, *name; uint32_t color; void (*show)(void); bool (*available)(void); } s_built_in[] = {
+    { EOS_ICON_CALCULATOR, TXT_CALCULATOR, 0x5B6B8C, eos_ui_calc, NULL },
+    { EOS_ICON_MINES, TXT_MINES, 0xC2553D, eos_ui_mines, NULL },
+    { EOS_ICON_PAINT, TXT_PAINT, 0x3D8F7A, eos_ui_paint, eos_ui_paint_available },
 };
 #define BUILT_IN_COUNT (int)(sizeof(s_built_in) / sizeof(s_built_in[0]))
+
+static bool built_in_shown(int i) { return !s_built_in[i].available || s_built_in[i].available(); }
 
 static void add_built_in(lv_obj_t *grid, int i)
 {
@@ -115,7 +118,7 @@ static void build_apps(lv_obj_t *content)
     lv_obj_set_height(grid, lv_pct(100));
     eos_apps_list(visit_app, grid);
     const bool none = lv_obj_get_child_count(grid) == 0;
-    for (int i = 0; i < BUILT_IN_COUNT; i++) add_built_in(grid, i);
+    for (int i = 0; i < BUILT_IN_COUNT; i++) if (built_in_shown(i)) add_built_in(grid, i);
     if (none) eos_ui_text(grid, TXT_NO_APPS);
 }
 
@@ -198,7 +201,7 @@ static void add_all_icons(lv_obj_t *content, int x, int y, int width)
     add_files_icon(grid);
     s_icons_left = LV_MAX(eos_ui_icon_columns(width) * (height / (eos_ui_icon_height() + 2)) - (int)lv_obj_get_child_count(grid), 0);
     eos_apps_list(visit_home_app, grid);
-    for (int i = 0; i < BUILT_IN_COUNT && s_icons_left; i++, s_icons_left--) add_built_in(grid, i);
+    for (int i = 0; i < BUILT_IN_COUNT && s_icons_left; i++) if (built_in_shown(i)) { add_built_in(grid, i); s_icons_left--; }
 }
 
 /*
@@ -220,7 +223,7 @@ static void build_standard_home(lv_obj_t *content)
     add_files_icon(apps);
     s_icons_left = eos_ui_icon_columns(eos_ui_width()) - 1;
     eos_apps_list(visit_home_app, apps);
-    for (int i = 0; i < BUILT_IN_COUNT && s_icons_left; i++, s_icons_left--) add_built_in(apps, i);
+    for (int i = 0; i < BUILT_IN_COUNT && s_icons_left; i++) if (built_in_shown(i)) { add_built_in(apps, i); s_icons_left--; }
     lv_obj_t *dock = eos_ui_icon_grid(content, eos_ui_width());
     lv_obj_align(dock, LV_ALIGN_BOTTOM_MID, 0, 0);
     add_system_icons(dock);
@@ -348,7 +351,7 @@ static void build_huge_home(lv_obj_t *content)
     for (size_t i = 0; i < sizeof(tools) / sizeof(tools[0]); i++) {
         eos_ui_icon(next_place(&pages), tools[i].icon, eos_ui_layout()->icons, lv_color_hex(tools[i].color), NULL, tools[i].name, open_screen, tools[i].show);
     }
-    for (int i = 0; i < BUILT_IN_COUNT; i++) add_built_in(next_place(&pages), i);
+    for (int i = 0; i < BUILT_IN_COUNT; i++) if (built_in_shown(i)) add_built_in(next_place(&pages), i);
     eos_apps_list(visit_page_app, &pages);
 
     s_dots = lv_obj_create(content);

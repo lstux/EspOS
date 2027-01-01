@@ -2,7 +2,7 @@
 
 *Cette documentation en français correspond à une compilation en français : `EOS_LANG=fr tools/build.sh os …` (voir [README.md](README.md), section « Languages »). Les versions publiées sur GitHub sont en anglais.*
 
-Socle réutilisable pour ESP32, ESP32-S3 et ESP32-P4 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.15.0.
+Socle réutilisable pour ESP32, ESP32-S3 et ESP32-P4 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.16.0.
 
 ![L'interface dans l'émulateur](docs/ecran.png)
 
@@ -98,6 +98,8 @@ L'interface suit celle d'Android : barre d'état en haut (heure, carte SD, nivea
 - Démineur : la grille remplit l'écran, avec trois niveaux. La première case n'est jamais à côté d'une mine. Au doigt, un toucher ouvre une case et un toucher long pose un drapeau ; le bouton au drapeau fait poser les drapeaux d'un toucher court. Avec les boutons, gauche et droite se déplacent, OK ouvre, et OK maintenu pose un drapeau, ou quitte le jeu depuis une case ouverte. Au clavier, `F` pose un drapeau et `N` recommence. OK sur un chiffre dont tous les drapeaux sont posés ouvre les cases autour.
 
 ![La calculette et le démineur](docs/calculette-demineur.png)
+
+**Dessin.** Une planche à dessiner pour les écrans tactiles, dans « Apps ». Elle a besoin de PSRAM pour l'image (deux copies, dont une pour annuler) : elle n'apparaît donc que sur les cartes qui en ont, comme les ESP32-P4. Neuf couleurs, trois tailles de pinceau, une gomme, un niveau d'annulation, et « Effacer » (qu'on peut annuler). « Enregistrer » écrit un BMP en 24 bits, `paint-AAAAMMJJ-HHMMSS.bmp` (`paint-001.bmp`... si l'heure n'est pas réglée), dans `/sd/paint`, ou dans `/data/paint` sans carte SD ; la page web le télécharge. Le dessin reste quand on quitte l'app, jusqu'au redémarrage de la carte.
 
 Sans clavier, OK sur un champ de texte ouvre un clavier AZERTY à l'écran. `screen 0` à `screen 100` règle la luminosité.
 
