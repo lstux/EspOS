@@ -79,8 +79,10 @@ static const eos_board_t s_board = {
     .name = "Guition JC1060P470C",
     .display = { EOS_DISPLAY_JD9165, 1024, 600, .cs = -1, .dc = -1, .reset = 0, .backlight = 23 },
     .touch_reset = 22, .touch_irq = 21,
-    .speaker = 20,                  /* PA_CTRL of the amplifier. 11 is the data from the codec here */
-    .other_pins = P4_PINS | PIN(11) | PIN(20),      /* and the data from the codec, for the microphone, and the amplifier */
+    /* A schematic that circulates for this board has the amplifier on GPIO 20: on the board, nothing is there, and
+     * nothing was heard until GPIO 11 was driven */
+    .speaker = 11,                  /* PA_CTRL of the amplifier */
+    .other_pins = P4_PINS | PIN(48) | PIN(11),      /* and the data from the codec, for the microphone, and the amplifier */
 #else
     .name = "Guition JC4880P443C",
     .display = { EOS_DISPLAY_ST7701, 800, 480, .cs = -1, .dc = -1, .reset = 5, .backlight = 23, .portrait = true },
