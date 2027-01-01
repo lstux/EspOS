@@ -13,6 +13,7 @@
 #include "esp_crt_bundle.h"
 #include "esp_heap_caps.h"
 #include "esp_http_client.h"
+#include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -113,16 +114,26 @@ static bool make(picture_t *picture)
     if (!picture->source[0]) return false;
     size_t size = 0;
     uint8_t *data = picture->source[0] == '/' ? read_file(picture->source, &size) : receive(picture->source, &size);
+    if (!data && picture->source[0] != '/') {           /* the network has its bad moments */
+        vTaskDelay(pdMS_TO_TICKS(1000));
+        data = receive(picture->source, &size);
+    }
     const bool ok = data && eos_art_thumbnail(data, size, picture->side, picture->pixels) == 0;
+    const bool received = data != NULL;
     heap_caps_free(data);
     if (ok) {
         mkdir("/sd/.cache", 0755);
         mkdir(FOLDER, 0755);
-        file = fopen(kept, "wb");
-        if (file) {
+        /* Twice: the first writing after a quiet time was seen to fail on the card */
+        for (int turn = 0; turn < 2; turn++) {
+            file = fopen(kept, "wb");
+            if (!file) break;
             const bool whole = fwrite(picture->pixels, 1, bytes, file) == bytes;
-            if (fclose(file) != 0 || !whole) remove(kept);
+            if (fclose(file) == 0 && whole) break;
+            remove(kept);
         }
+    } else {
+        ESP_LOGW("art", "%s: %s", picture->source, received ? "not a picture that can be shown" : "not received");
     }
     return ok;
 }
@@ -179,7 +190,7 @@ static picture_t *want(const char *key, const char *source, int side)
     for (int i = 0; i < s_count; i++) {
         picture_t *p = &s_pictures[i];
         if (p->key != hash || p->side != side) continue;
-        if (p->state == FAILED && !p->source[0] && source[0]) {      /* its address is known now */
+        if (p->state == FAILED && source[0]) {          /* asked again: tries again */
             strlcpy(p->source, source, sizeof(p->source));
             p->state = WANTED;
         }
