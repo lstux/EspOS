@@ -1,6 +1,6 @@
 /*
  * A trial for Slovingo as an app of the SD card: a screen made with LVGL (eos_lv.h), and fonts of its own for the
- * Slovak letters. A few words, four answers to choose from. "Quitter", Esc or B to leave.
+ * Slovak letters. A few words, four answers to choose from, ten questions a series. "Quitter", Esc or B to leave.
  */
 #include <stdio.h>
 #include <string.h>
@@ -23,6 +23,7 @@ static const char *const s_words[][2] = {
     { "Dobrú noc", "Bonne nuit" }, { "Koľko?", "Combien ?" },
 };
 #define WORDS (int)(sizeof(s_words) / sizeof(s_words[0]))
+#define SERIES 10
 
 static lv_obj_t *s_word, *s_score, *s_bar, *s_answers[4];
 static int s_asked, s_right, s_number;
@@ -31,8 +32,15 @@ static volatile bool s_quit;
 
 static void label_of(lv_obj_t *button, const char *text) { lv_label_set_text(lv_obj_get_child(button, 0), text); }
 
+static void show_progress(int question)
+{
+    lv_label_set_text_fmt(s_score, "Question %d / %d  ·  %d juste%s", question, SERIES, s_right, s_right > 1 ? "s" : "");
+}
+
 static void ask(void)
 {
+    show_progress(s_number + 1);
+    lv_bar_set_value(s_bar, s_number, LV_ANIM_OFF);
     s_asked = (s_asked + 1 + esp_random() % (WORDS - 1)) % WORDS;      /* never the same twice */
     lv_label_set_text(s_word, s_words[s_asked][0]);
     int choices[4], count = 1;
@@ -47,22 +55,39 @@ static void ask(void)
     for (int i = 0; i < 4; i++) {
         const int word = choices[(i + turn) % 4];
         label_of(s_answers[i], s_words[word][1]);
+        lv_obj_set_hidden(s_answers[i], false);
         lv_obj_set_style_bg_color(s_answers[i], CARD, 0);
-        lv_obj_remove_state(s_answers[i], LV_STATE_DISABLED);
     }
+}
+
+/* The end of a series: the score, and one button to start another */
+static void result(void)
+{
+    lv_label_set_text_fmt(s_word, "%d / %d", s_right, SERIES);
+    lv_label_set_text(s_score, "Série terminée");
+    lv_bar_set_value(s_bar, SERIES, LV_ANIM_OFF);
+    label_of(s_answers[0], "Recommencer");
+    lv_obj_set_style_bg_color(s_answers[0], CARD, 0);
+    for (int i = 1; i < 4; i++) lv_obj_set_hidden(s_answers[i], true);
 }
 
 static void next(lv_timer_t *timer)
 {
     lv_timer_delete(s_next);
     s_next = NULL;
-    ask();
+    if (s_number < SERIES) ask();
+    else result();
 }
 
 static void answered(lv_event_t *event)
 {
     if (s_next) return;
     lv_obj_t *button = lv_event_get_target_obj(event);
+    if (s_number == SERIES) {           /* "Recommencer" */
+        s_number = s_right = 0;
+        ask();
+        return;
+    }
     bool right = false;
     for (int i = 0; i < 4; i++) {
         lv_obj_t *label = lv_obj_get_child(s_answers[i], 0);
@@ -75,8 +100,8 @@ static void answered(lv_event_t *event)
     if (!right) lv_obj_set_style_bg_color(button, RED, 0);
     s_number++;
     s_right += right;
-    lv_label_set_text_fmt(s_score, "%d / %d", s_right, s_number);
-    lv_bar_set_value(s_bar, s_number % 11, LV_ANIM_OFF);
+    show_progress(s_number);
+    lv_bar_set_value(s_bar, s_number, LV_ANIM_OFF);
     s_next = lv_timer_create(next, right ? 700 : 1800, NULL);
 }
 
@@ -113,7 +138,6 @@ static void build(lv_obj_t *screen)
 
     lv_label_set_text(text(screen, &slovingo_text, LV_ALIGN_TOP_LEFT, gap, gap + 40), "Slovingo");
     s_score = text(screen, &slovingo_text, LV_ALIGN_TOP_MID, 0, gap + 40);
-    lv_label_set_text(s_score, "0 / 0");
     lv_obj_t *leave = button(screen, 150, 56, quit);
     lv_obj_align(leave, LV_ALIGN_TOP_RIGHT, -gap, gap + 28);
     label_of(leave, "Quitter");
@@ -121,7 +145,7 @@ static void build(lv_obj_t *screen)
     s_bar = lv_bar_create(screen);
     lv_obj_set_size(s_bar, width - 2 * gap, 10);
     lv_obj_align(s_bar, LV_ALIGN_TOP_MID, 0, gap + 100);
-    lv_bar_set_range(s_bar, 0, 10);
+    lv_bar_set_range(s_bar, 0, SERIES);
     lv_obj_set_style_bg_color(s_bar, GREEN, LV_PART_INDICATOR);
 
     s_word = text(screen, &slovingo_big, LV_ALIGN_TOP_MID, 0, gap + 140);
