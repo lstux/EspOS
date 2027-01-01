@@ -64,6 +64,8 @@ uint8_t eos_gamepad_state(void);
 
 /** Where the finger is, in pixels. @return false when nothing touches the screen, or it isn't a touch screen */
 bool eos_touch_read(int *x, int *y);
+/** A second finger at the same time, for games. @return false without one, or where the panel reads only one */
+bool eos_touch_read_second(int *x, int *y);
 
 /* ---- For the system ---- */
 

@@ -3,8 +3,8 @@
  * valleys, against the clock or not; flying low brings points, touching the ground costs time. The picture is made by
  * the app (land.c, draw.c, eagle.c) and enlarged to the display by the pixel accelerator (eos_gfx_frame()).
  *
- * Touch: left or right of the middle to turn, above or below to dive or climb. The top right corner, Esc or B: back
- * to the title, then out.
+ * The stick is where the finger lands: the movement from there steers. With two thumbs, the left one climbs (up) and
+ * dives, the right one turns; or one finger does both. The top right corner, Esc or B: back to the title, then out.
  */
 #include <math.h>
 #include <stdio.h>
@@ -20,11 +20,13 @@
 #include "freertos/task.h"
 
 #define RINGS 12
-#define RADIUS 7.0f             /* of a ring, in cells */
+#define RADIUS 9.0f             /* of a ring, in cells */
 #define AHEAD 12.0f             /* Orol flies this far in front of the eye */
 #define BELOW 6.0f              /* and this far below it */
-#define SPEED 38.0f             /* cells a second, flying level */
+#define SPEED 30.0f             /* cells a second, flying level */
 #define BEST "orol_best"
+#define CONTROLS "orol_keys"
+#define TRAVEL 60.0f            /* pixels of the picture from where the finger landed to the stick's end */
 
 typedef struct { float x, y, height; } ring_t;
 typedef enum { TITLE, RACE, FREE, DONE } state_t;
@@ -35,6 +37,9 @@ static state_t s_state;
 static int s_next, s_missed, s_points, s_best;
 static float s_time, s_turn, s_climb, s_flap, s_hit, s_message_time;
 static char s_message[24];
+static bool s_one_finger;
+/* The two sticks: the left one, or the only one, then the right one */
+static struct { bool down; int x, y, from_x, from_y; } s_stick[2];
 
 /* Each ring a little further, turned towards the lowest ground: the course follows the valleys */
 static void make_course(void)
@@ -75,10 +80,10 @@ static void say(const char *text)
 
 static void fly(float want_turn, float want_climb, float elapsed)
 {
-    const float ease = 1 - powf(0.02f, elapsed);
+    const float ease = 1 - powf(0.005f, elapsed);
     s_turn += (want_turn - s_turn) * ease;
     s_climb += (want_climb - s_climb) * ease;
-    s_view.heading += s_turn * 1.5f * elapsed;
+    s_view.heading += s_turn * 1.25f * elapsed;
     s_view.roll = s_turn * 0.24f;
     s_view.pitch = -s_climb * 55;
     /* Faster diving, slower climbing, slower still after a knock */
@@ -90,6 +95,8 @@ static void fly(float want_turn, float want_climb, float elapsed)
     const float x = s_view.x + cosf(s_view.heading) * AHEAD, y = s_view.y + sinf(s_view.heading) * AHEAD;
     const float eagle = s_view.height - BELOW, ground = land_height(x, y);
     const float clear = eagle - ground;
+    /* Help: lifts away from a slope that comes close, when nothing asks to dive */
+    if (clear < 9 && want_climb > -0.2f) s_view.height += (9 - clear) * 3 * elapsed;
     if (clear < 2) {
         s_view.height = ground + BELOW + 8;
         if (s_hit <= 0 && s_state != TITLE) {
@@ -119,6 +126,13 @@ static void fly(float want_turn, float want_climb, float elapsed)
         const float side = -dx * sinf(s_view.heading) + dy * cosf(s_view.heading);
         const float up = (ring->height - eagle) * 0.55f;
         const float away = sqrtf(side * side + up * up);
+        /* Help: a ring that is nearly in line draws the eagle to its middle */
+        if (forward > 0 && forward < 45 && away < RADIUS * 2.5f) {
+            const float pull = 1.6f * elapsed;
+            s_view.x += -sinf(s_view.heading) * side * pull;
+            s_view.y += cosf(s_view.heading) * side * pull;
+            s_view.height += (ring->height - eagle) * pull;
+        }
         const bool through = fabsf(forward) < 3 && away < RADIUS;
         if (through || (forward < -3 && fabsf(side) < 40)) {
             if (through) {
@@ -202,13 +216,13 @@ static void centred(int y, int size, uint16_t colour, const char *text) { draw_t
 static void stopwatch(char *out, size_t size, int hundredths) { snprintf(out, size, "%d:%02d.%02d", hundredths / 6000, hundredths / 100 % 60, hundredths % 100); }
 
 /* The buttons of the title and of the end, in pixels of the picture from its top */
-static const struct { int x, y, w, h; } s_left = { 46, 190, 200, 52 }, s_right = { 266, 190, 200, 52 };
+static const struct { int x, y, w, h; } s_left = { 46, 176, 200, 48 }, s_right = { 266, 176, 200, 48 }, s_controls = { 96, 238, 320, 30 };
 
 static void button(int which, const char *text)
 {
     const int x = which ? s_right.x : s_left.x;
     draw_shade(x, s_left.y, s_left.w, s_left.h);
-    draw_text(x + s_left.w / 2 - text_width(3, text) / 2, s_left.y + 16, 3, EOS_WHITE, text);
+    draw_text(x + s_left.w / 2 - text_width(3, text) / 2, s_left.y + 14, 3, EOS_WHITE, text);
 }
 
 static void words(int rate)
@@ -216,14 +230,17 @@ static void words(int rate)
     char text[40], time[16];
     const uint16_t gold = EOS_RGB(255, 204, 60);
     if (s_state == TITLE) {
-        centred(46, 10, gold, "OROL");
-        centred(126, 2, EOS_WHITE, "AU-DESSUS DES TATRAS");
+        centred(36, 10, gold, "OROL");
+        centred(116, 2, EOS_WHITE, "AU-DESSUS DES TATRAS");
+        centred(146, 1, EOS_WHITE, s_one_finger ? "GLISSE POUR PILOTER" : "GAUCHE: MONTER   DROITE: TOURNER");
         button(0, "CHRONO");
         button(1, "VOL LIBRE");
+        draw_shade(s_controls.x, s_controls.y, s_controls.w, s_controls.h);
+        centred(s_controls.y + 8, 2, gold, s_one_finger ? "COMMANDES: 1 DOIGT" : "COMMANDES: 2 POUCES");
         if (s_best) {
             stopwatch(time, sizeof(time), s_best);
             snprintf(text, sizeof(text), "RECORD %s", time);
-            centred(262, 2, EOS_WHITE, text);
+            centred(278, 2, EOS_WHITE, text);
         }
     } else if (s_state == DONE) {
         draw_shade(60, 30, 392, 140);
@@ -256,6 +273,36 @@ static bool in(int x, int y, int which)
     return x >= left && x < left + s_left.w && y >= s_left.y && y < s_left.y + s_left.h;
 }
 
+/* A dead middle, and gentle near it */
+static float curve(int from, int to)
+{
+    float v = (to - from) / TRAVEL;
+    v = v > 1 ? 1 : v < -1 ? -1 : v;
+    if (v > -0.08f && v < 0.08f) return 0;
+    return v * (0.45f + 0.55f * fabsf(v));
+}
+
+/* Each stick stays where its finger landed, until it leaves */
+static void stick(int which, bool down, int x, int y)
+{
+    if (down && !s_stick[which].down) {
+        s_stick[which].from_x = x;
+        s_stick[which].from_y = y;
+    }
+    s_stick[which].down = down;
+    s_stick[which].x = x;
+    s_stick[which].y = y;
+}
+
+static void show_sticks(void)
+{
+    for (int i = 0; i < 2; i++) {
+        if (!s_stick[i].down) continue;
+        draw_ring(s_stick[i].from_x, HEIGHT - s_stick[i].from_y, 22, 20, EOS_WHITE, NULL);
+        draw_ring(s_stick[i].x, HEIGHT - s_stick[i].y, 9, 0, EOS_RGB(255, 204, 60), NULL);
+    }
+}
+
 static int orol_main(int argc, char **argv)
 {
     uint16_t *frame = malloc(WIDTH * HEIGHT * sizeof(*frame));
@@ -269,6 +316,7 @@ static int orol_main(int argc, char **argv)
     draw_to(frame);
     char kept[12];
     s_best = eos_config_get(BEST, kept, sizeof(kept)) == ESP_OK ? atoi(kept) : 0;
+    s_one_finger = eos_config_get(CONTROLS, kept, sizeof(kept)) == ESP_OK && kept[0] == '1';
     start(TITLE);
 
     int64_t last = esp_timer_get_time(), since = last, touched = 0;
@@ -293,13 +341,29 @@ static int orol_main(int argc, char **argv)
             px = tx * WIDTH / eos_gfx_width();
             py = ty * HEIGHT / eos_gfx_height();
             if (px > WIDTH - 44 && py < 44) leave = tapped;
-            else {
-                want_turn = (px - WIDTH / 2) / (WIDTH / 2.6f);
-                want_climb = (py - HEIGHT / 2) / (HEIGHT / 2.6f);       /* pull down to climb */
-                want_turn = want_turn > 1 ? 1 : want_turn < -1 ? -1 : want_turn;
-                want_climb = want_climb > 1 ? 1 : want_climb < -1 ? -1 : want_climb;
-            }
         }
+        /* Which finger is on which side */
+        bool on[2] = { false, false };
+        int at_x[2] = { 0 }, at_y[2] = { 0 };
+        int more_x, more_y;
+        const bool second = eos_touch_read_second(&more_x, &more_y);
+        for (int finger = 0; finger < 2; finger++) {
+            if (finger ? !second : !touching) continue;
+            const int x = finger ? more_x * WIDTH / eos_gfx_width() : px, y = finger ? more_y * HEIGHT / eos_gfx_height() : py;
+            if (x > WIDTH - 44 && y < 44) continue;
+            const int side = s_one_finger ? 0 : x >= WIDTH / 2;
+            if (on[side]) continue;
+            on[side] = true;
+            at_x[side] = x;
+            at_y[side] = y;
+        }
+        const bool flying = s_state == RACE || s_state == FREE;
+        for (int side = 0; side < 2; side++) stick(side, flying && on[side], at_x[side], at_y[side]);
+        if (s_stick[0].down) {
+            want_climb = -curve(s_stick[0].from_y, s_stick[0].y);       /* up is up */
+            if (s_one_finger) want_turn = curve(s_stick[0].from_x, s_stick[0].x);
+        }
+        if (s_stick[1].down) want_turn = curve(s_stick[1].from_x, s_stick[1].x);
         eos_key_t key;
         /* A finger held down also sends this key: only a real button or key counts */
         if (eos_key_read(&key, 0) && key == EOS_KEY_BACK && now - touched > 500000) leave = true;
@@ -307,7 +371,10 @@ static int orol_main(int argc, char **argv)
             if (s_state == TITLE) break;
             start(TITLE);
         } else if (tapped && (s_state == TITLE || (s_state == DONE && s_message_time < 0))) {
-            if (in(px, py, 0)) start(RACE);
+            if (s_state == TITLE && px >= s_controls.x && px < s_controls.x + s_controls.w && py >= s_controls.y && py < s_controls.y + s_controls.h) {
+                s_one_finger = !s_one_finger;
+                eos_config_set(CONTROLS, s_one_finger ? "1" : "2");
+            } else if (in(px, py, 0)) start(RACE);
             else if (in(px, py, 1)) start(s_state == TITLE ? FREE : TITLE);
         }
         if (s_state == TITLE) {
@@ -320,6 +387,7 @@ static int orol_main(int argc, char **argv)
         s_flap += elapsed * (s_climb > 0.2f ? 11 : 5);
 
         picture();
+        show_sticks();
         words(rate);
         if (eos_gfx_frame(frame, WIDTH, HEIGHT) != ESP_OK) {
             printf("orol: this display cannot be filled this way\n");

@@ -161,6 +161,7 @@ static touch_t read_resistive(void)
     return from_landscape((touch_t){ x, y, true });
 }
 
+static touch_t s_second;       /* another finger, on the panels that tell */
 static volatile bool s_keep_pointer;
 
 void eos_touch_keep_pointer(bool keep) { s_keep_pointer = keep; }
@@ -201,7 +202,13 @@ void eos_touch_poll(void)
 {
     if (!eos_board()->touch) return;
     touch_t touch = eos_touch_can_calibrate() ? read_resistive() : eos_board()->touch == EOS_TOUCH_GT911 ? read_gt911() : read_cst826();
+    touch_t second = { 0 };
+    int x2, y2;
+    if (eos_board()->touch == EOS_TOUCH_GT911 && eos_gt911_second(&x2, &y2) && eos_turn_from_panel(eos_turn_board(), x2, y2, &x2, &y2)) {
+        second = (touch_t){ x2, y2, true };
+    }
     portENTER_CRITICAL(&s_mux);
+    s_second = second;
     if (!touch.down && eos_board()->touch != EOS_TOUCH_QEMU) touch = s_simulated;
     const bool pressed = touch.down && !s_touch.down;
     if (pressed) s_for_app = eos_key_grabbed() && !s_keep_pointer;
@@ -224,6 +231,17 @@ static bool read_touch(int *x, int *y, bool for_interface)
 }
 
 bool eos_touch_read(int *x, int *y) { return read_touch(x, y, false); }
+
+bool eos_touch_read_second(int *x, int *y)
+{
+    portENTER_CRITICAL(&s_mux);
+    const touch_t touch = s_second;
+    portEXIT_CRITICAL(&s_mux);
+    if (!touch.down) return false;
+    *x = touch.x;
+    *y = touch.y;
+    return true;
+}
 bool eos_touch_pointer(int *x, int *y) { return read_touch(x, y, true); }
 
 static void simulate(touch_t touch)
