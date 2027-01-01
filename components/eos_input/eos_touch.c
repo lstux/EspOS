@@ -161,6 +161,10 @@ static touch_t read_resistive(void)
     return from_landscape((touch_t){ x, y, true });
 }
 
+static volatile bool s_keep_pointer;
+
+void eos_touch_keep_pointer(bool keep) { s_keep_pointer = keep; }
+
 static void send_to_app(eos_key_t key)
 {
     if (eos_key_grabbed()) eos_key_send(key);       /* the app can end before the finger leaves */
@@ -200,7 +204,7 @@ void eos_touch_poll(void)
     portENTER_CRITICAL(&s_mux);
     if (!touch.down && eos_board()->touch != EOS_TOUCH_QEMU) touch = s_simulated;
     const bool pressed = touch.down && !s_touch.down;
-    if (pressed) s_for_app = eos_key_grabbed();
+    if (pressed) s_for_app = eos_key_grabbed() && !s_keep_pointer;
     s_touch = touch;
     const bool for_app = s_for_app;
     portEXIT_CRITICAL(&s_mux);

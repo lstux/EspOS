@@ -1,6 +1,17 @@
 # Builds the app in $EOS_APP_DIR as an ELF module. See tools/build.sh.
 cmake_minimum_required(VERSION 3.16)
 set(COMPONENTS main)
+# An app that builds its screen with LVGL (eos_lv.h) is compiled against it; the system lends the code
+file(GLOB app_sources "$ENV{EOS_APP_DIR}/*.c" "$ENV{EOS_APP_DIR}/*.h")
+foreach(source ${app_sources})
+    file(STRINGS ${source} uses_lvgl REGEX "eos_lv\\.h")
+    if(uses_lvgl)
+        set(ENV{EOS_APP_LVGL} 1)
+    endif()
+endforeach()
+if("$ENV{EOS_APP_LVGL}")
+    set(EXTRA_COMPONENT_DIRS ../../third_party/lvgl)
+endif()
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 get_filename_component(app_name $ENV{EOS_APP_DIR} NAME)
 project(${app_name})

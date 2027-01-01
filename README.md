@@ -245,6 +245,8 @@ See `apps/hello/hello.c`. The same source gives both forms:
 
 ![The Snake game](docs/snake.png)
 
+**LVGL in an app.** On the boards with a large display, an app can build its screen with LVGL instead: `eos_lv.h` gives it one, drawn and touched through the system, which lends the code (the functions listed in `components/eos_app/eos_app_symbols_lv.c`, with cJSON for data). `apps/lvgl/lvgl.c` is the smallest example. An app brings its own fonts when it needs other letters.
+
 **Drawing on the screen.** `apps/snake/snake.c` is a complete game, playable with the buttons, the keyboard and the gamepad. The functions are in `eos_gfx.h`: rectangles, lines, circles, text in three sizes and images.
 
     if (eos_gfx_begin() != ESP_OK) return 1;    // board without a screen
