@@ -197,6 +197,8 @@ Le bouton BOOT ramène à l'accueil. La caméra, le micro, l'Ethernet, le RS485 
 
 **Webradios.** « Radio » dans « Apps » : des flux MP3, avec arrêt et un curseur de volume. La lecture continue quand on quitte l'app. Les stations sont celles de `radios.txt` sur la carte SD (ou dans `/data`), une ligne `nom | adresse` chacune ; sans ce fichier, quelques stations publiques de Radio France et de la radio slovaque. Les flux AAC et HLS ne sont pas lus. Dans le shell, `sound play http://...` fait de même.
 
+**Podcasts.** « Podcasts » dans « Apps » : les flux de `podcasts.txt` sur la carte SD (ou dans `/data`), une ligne `nom | adresse du flux RSS` chacun (sans ce fichier, quelques émissions de Radio France), puis les 30 derniers épisodes, lus pendant qu'ils se téléchargent (MP3). Lecture et pause, arrêt, volume. L'endroit où l'on s'est arrêté dans un épisode n'est pas encore gardé.
+
 ## Compiler
 
 Avec ESP-IDF 5.5 activé (`. $IDF_PATH/export.sh`) :

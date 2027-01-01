@@ -97,6 +97,17 @@
 #define TXT_RADIO_FORMAT "Only MP3 streams can be played"
 #endif
 
+/* Podcasts */
+#ifndef TXT_PODCASTS
+#define TXT_PODCASTS "Podcasts"
+#endif
+#ifndef TXT_PODCASTS_LOADING
+#define TXT_PODCASTS_LOADING "Loading..."
+#endif
+#ifndef TXT_PODCASTS_FAILED
+#define TXT_PODCASTS_FAILED "The feed could not be read"
+#endif
+
 /* Pictures */
 #ifndef TXT_IMAGES
 #define TXT_IMAGES "Pictures"

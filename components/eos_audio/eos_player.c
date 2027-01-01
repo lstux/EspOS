@@ -38,7 +38,7 @@ static volatile int s_duration;
 static volatile uint32_t s_rate;
 static volatile int s_channels;
 static volatile esp_err_t s_error;
-static char s_path[256];
+static char s_path[512];     /* the addresses of podcasts can be long */
 static FILE *s_file;                    /* opened by the caller, closed by the task */
 /* A stream: a second task receives it, so that a slow moment of the network isn't heard */
 static StreamBufferHandle_t s_net;
@@ -143,7 +143,8 @@ static esp_err_t on_header(esp_http_client_event_t *event)
 {
     /* AAC and playlists are not decoded: said at once, rather than after looking for MP3 frames in them */
     if (event->event_id == HTTP_EVENT_ON_HEADER && strcasecmp(event->header_key, "Content-Type") == 0
-        && (strstr(event->header_value, "aac") || strstr(event->header_value, "mpegurl") || strstr(event->header_value, "scpls"))) {
+        && (strstr(event->header_value, "aac") || strstr(event->header_value, "mp4") || strstr(event->header_value, "m4a")
+            || strstr(event->header_value, "mpegurl") || strstr(event->header_value, "scpls"))) {
         s_net_error = ESP_ERR_NOT_SUPPORTED;
     }
     return ESP_OK;
@@ -224,7 +225,8 @@ static esp_err_t play_mp3(FILE *file)
     esp_err_t err = decoder && input && samples ? ESP_OK : ESP_ERR_NO_MEM;
     if (err == ESP_OK) mp3dec_init(decoder);
     size_t held = 0;
-    bool end = false, any = false;
+    bool end = false, any = false, tagged = file != NULL;
+    long skip = 0;          /* of the tag at the start of a stream, which can hold a large picture */
     while (err == ESP_OK && !s_stop) {
         if (!end && held < INPUT_SIZE / 2) {
             if (file) {
@@ -236,8 +238,24 @@ static esp_err_t play_mp3(FILE *file)
                 const size_t got = read_net(input + held, INPUT_SIZE - held);
                 held += got;
                 end = !s_reading && xStreamBufferIsEmpty(s_net);
-                if (!end && held < 2048) continue;
+                if (!end && held < 2048 && skip == 0) continue;
             }
+        }
+        if (!tagged && (held >= 10 || end)) {
+            tagged = true;
+            if (held >= 10 && memcmp(input, "ID3", 3) == 0) {
+                skip = 10 + ((long)(input[6] & 0x7F) << 21 | (input[7] & 0x7F) << 14 | (input[8] & 0x7F) << 7 | (input[9] & 0x7F));
+                if (input[5] & 0x10) skip += 10;
+            }
+        }
+        if (!tagged) continue;
+        if (skip > 0) {
+            const size_t dropped = (size_t)skip < held ? (size_t)skip : held;
+            held -= dropped;
+            memmove(input, input + dropped, held);
+            skip -= (long)dropped;
+            if (end && !held) break;
+            continue;
         }
         if (!held) break;
         mp3dec_frame_info_t info;

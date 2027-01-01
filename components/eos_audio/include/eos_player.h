@@ -21,7 +21,7 @@ typedef struct {
     uint32_t rate;
     int channels;
     esp_err_t error;        /* how the last one ended: ESP_OK at its end or when stopped */
-    char path[256];         /* the last file or address that was started, empty at first */
+    char path[512];         /* the last file or address that was started, empty at first */
 } eos_player_status_t;
 
 /** True for what it plays: .mp3, .wav, and http or https addresses (of MP3) */
