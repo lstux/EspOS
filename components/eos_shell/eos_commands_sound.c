@@ -18,7 +18,7 @@
 static const char *reason(esp_err_t err)
 {
     switch (err) {
-        case ESP_ERR_NOT_SUPPORTED: return "no sound on this board, or a rate that the codec doesn't do";
+        case ESP_ERR_NOT_SUPPORTED: return "only MP3 and WAV (not AAC), at a rate that the codec does";
         case ESP_ERR_NOT_FOUND: return "the codec doesn't answer on the I2C bus";
         default: return esp_err_to_name(err);
     }
