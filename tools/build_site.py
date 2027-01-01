@@ -84,6 +84,14 @@ def describe(version, **about):
     return {"id": version, **about, "devices": boards} if boards else None
 
 
+def drop_removed(version):
+    """Removes the boards that site/devices.json no longer lists, still held by a release or an older validation."""
+    known = {d["id"] for d in json.loads((ROOT / "site/devices.json").read_text())["devices"]}
+    for board in list((SITE / version).glob("*")):
+        if board.name not in known:
+            shutil.rmtree(board)
+
+
 def same_as_stable(board):
     stable = SITE / "stable" / board.name / "manifest.json"
     return stable.exists() and json.loads(stable.read_text())["version"] == json.loads((board / "manifest.json").read_text())["version"]
@@ -93,8 +101,10 @@ def from_github(repo):
     latest = release(repo)
     if not latest:
         return []
+    drop_removed("stable")
     versions = [describe("stable", name=f"{latest['name']} (stable)", url=latest["html_url"])]
     builds(repo, "main", "main", since=latest["published_at"])
+    drop_removed("main")
     for board in list((SITE / "main").glob("*")):
         if same_as_stable(board):
             shutil.rmtree(board)

@@ -34,27 +34,15 @@
       "note": "Started on the board: the screen works. The rest has not been tried in detail."
     },
     {
-      "id": "jc1060p470", "quick": true, "name": "Guition JC1060P470C · 7 inch touch screen · chip before revision 3.0",
-      "needs": "a Guition JC1060P470C board with an ESP32-P4 older than revision 3.0, and a USB-C data cable. 'esptool chip-id' shows the revision.",
-      "tip": "Nothing starts after the installation? The chip is probably of the other kind: choose the version for revision 3.0 or later. No port visible? Hold BOOT, press and release RESET, then release BOOT. White or noisy image? Type 'screen panel 1' then 'reboot' in the terminal.",
-      "note": "This version is built, but has never been tried on the board."
-    },
-    {
-      "id": "jc1060p470_rev3", "name": "Guition JC1060P470C · 7 inch touch screen · chip revision 3.0 or later",
+      "id": "jc1060p470_rev3", "quick": true, "name": "Guition JC1060P470C · 7 inch touch screen · chip revision 3.0 or later",
       "needs": "a Guition JC1060P470C board with an ESP32-P4 revision 3.0 or later, and a USB-C data cable. 'esptool chip-id' shows the revision.",
-      "tip": "Nothing starts after the installation? The chip is probably of the other kind: choose the version for revisions before 3.0. No port visible? Hold BOOT, press and release RESET, then release BOOT. White or noisy image? Type 'screen panel 1' then 'reboot' in the terminal.",
-      "note": "This version is built, but has never been tried on the board."
-    },
-    {
-      "id": "jc4880p443", "name": "Guition JC4880P443C · 4.3 inch touch screen · chip before revision 3.0",
-      "needs": "a Guition JC4880P443C board with an ESP32-P4 older than revision 3.0, and a USB-C data cable. 'esptool chip-id' shows the revision.",
-      "tip": "Nothing starts after the installation? The chip is probably of the other kind: choose the version for revision 3.0 or later. No port visible? Hold BOOT, press and release RESET, then release BOOT.",
+      "tip": "Nothing starts after the installation? The chip is probably older than revision 3.0, and needs a firmware that you build yourself: see the README. No port visible? Hold BOOT, press and release RESET, then release BOOT. White or noisy image? Type 'screen panel 1' then 'reboot' in the terminal.",
       "note": "This version is built, but has never been tried on the board."
     },
     {
       "id": "jc4880p443_rev3", "name": "Guition JC4880P443C · 4.3 inch touch screen · chip revision 3.0 or later",
       "needs": "a Guition JC4880P443C board with an ESP32-P4 revision 3.0 or later, and a USB-C data cable. 'esptool chip-id' shows the revision.",
-      "tip": "Nothing starts after the installation? The chip is probably of the other kind: choose the version for revisions before 3.0. No port visible? Hold BOOT, press and release RESET, then release BOOT.",
+      "tip": "Nothing starts after the installation? The chip is probably older than revision 3.0, and needs a firmware that you build yourself: see the README. No port visible? Hold BOOT, press and release RESET, then release BOOT.",
       "note": "This version is built, but has never been tried on the board."
     }
   ]
