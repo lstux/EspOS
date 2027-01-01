@@ -225,8 +225,8 @@ static esp_err_t draw_frame(const uint16_t *pixels, int columns, int rows)
     static ppa_client_handle_t ppa;
     /* Landscape panels only, as they are mounted */
     if (eos_screen_width() != s_width || s_width < s_height) return ESP_ERR_NOT_SUPPORTED;
-    const int times = columns > 0 ? s_width / columns : 0;
-    if (!times || columns * times != s_width || rows * times != s_height) return ESP_ERR_INVALID_SIZE;
+    const int wider = columns > 0 ? s_width / columns : 0, taller = rows > 0 ? s_height / rows : 0;
+    if (!wider || !taller || columns * wider != s_width || rows * taller != s_height) return ESP_ERR_INVALID_SIZE;
     if (!ppa) {
         const ppa_client_config_t client = { .oper_type = PPA_OPERATION_SRM };
         ESP_RETURN_ON_ERROR(ppa_register_client(&client, &ppa), TAG, "ppa");
@@ -236,7 +236,7 @@ static esp_err_t draw_frame(const uint16_t *pixels, int columns, int rows)
         .in = { .buffer = pixels, .pic_w = rows, .pic_h = columns, .block_w = rows, .block_h = columns, .srm_cm = PPA_SRM_COLOR_MODE_RGB565 },
         .out = { .buffer = s_frame, .buffer_size = (uint32_t)s_width * s_height * sizeof(*s_frame), .pic_w = s_width, .pic_h = s_height, .srm_cm = PPA_SRM_COLOR_MODE_RGB565 },
         .rotation_angle = eos_display_flipped() ? PPA_SRM_ROTATION_ANGLE_270 : PPA_SRM_ROTATION_ANGLE_90,
-        .scale_x = times, .scale_y = times,
+        .scale_x = taller, .scale_y = wider,    /* of the picture as stored, before it is turned */
         .mode = PPA_TRANS_MODE_BLOCKING,
     };
     return ppa_do_scale_rotate_mirror(ppa, &operation);

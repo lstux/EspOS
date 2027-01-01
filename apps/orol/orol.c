@@ -3,9 +3,11 @@
  * column by column from near to far, as in the old "voxel" simulators, and enlarged to the display by the pixel
  * accelerator of the ESP32-P4 (eos_gfx_frame()). Against jagged and flickering pictures: the heights and the light are
  * blended between the cells, the far ground is read in a smaller map, and the top edge of each slope is softened.
- * Both cores of the chip draw, taking columns in turns.
+ * Both cores of the chip draw, taking columns in turns. A slope is shaded from one sample to the next, and where
+ * two kinds of ground meet their colours are mixed.
  *
- * Touch: left or right of the middle to turn, above or below to dive or climb. The top right corner, Esc or B: quit.
+ * Touch: left or right of the middle to turn, above or below to dive or climb. The top left corner: 512 or 1024
+ * columns, to compare. The top right corner, Esc or B: quit.
  */
 #pragma GCC optimize("O3", "fast-math")
 
@@ -22,7 +24,8 @@
 
 #define MAP 512                 /* cells a side, which wrap round */
 #define MASK (MAP - 1)
-#define WIDTH 512
+#define WIDTH 1024              /* of the buffer; s_width of it are drawn */
+#define STEPS 320               /* samples along a column, at most */
 #define HEIGHT 300
 #define FAR 420.0f              /* cells seen */
 #define SHADES 32               /* of fog */
@@ -36,6 +39,11 @@ static uint16_t *s_map[LEVELS];
 static uint16_t s_palette[SHADES][COLOURS];
 static uint16_t s_sky[HEIGHT * 2];      /* from far below the horizon to far above */
 static uint16_t *s_frame;
+static int s_width = 512;
+/* The samples along a column are at the same distances for all: worked out once */
+static struct { float z, scale; uint8_t level, shade; } s_steps[STEPS];
+static int s_step_count;
+static uint8_t s_round[256];            /* smoothstep of a fraction: rounder mountains than straight blending */
 
 /* ---- The landscape ---- */
 
@@ -90,6 +98,21 @@ static void make_colours(void)
         up = up < 0 ? 0 : up > 1 ? 1 : up;
         s_sky[i] = (uint16_t)rgb(s_haze[0] + (52 - s_haze[0]) * up, s_haze[1] + (108 - s_haze[1]) * up, s_haze[2] + (196 - s_haze[2]) * up);
     }
+}
+
+static void make_steps(void)
+{
+    float step = 0.8f;
+    s_step_count = 0;
+    for (float z = 3; z < FAR && s_step_count < STEPS; z += step, step += 0.011f) {
+        const float far = z / FAR;
+        s_steps[s_step_count].z = z;
+        s_steps[s_step_count].scale = WIDTH / 2 * 0.62f * 0.55f * 256 / z;      /* of a view 512 wide */
+        s_steps[s_step_count].level = z < 130 ? 0 : z < 260 ? 1 : 2;
+        s_steps[s_step_count].shade = (uint8_t)(far * far * (SHADES - 1));
+        s_step_count++;
+    }
+    for (int i = 0; i < 256; i++) s_round[i] = (uint8_t)(smooth(i / 256.0f) * 256);
 }
 
 static bool make_map(void)
@@ -162,40 +185,54 @@ static inline uint16_t mix(uint16_t under, uint16_t over, unsigned alpha)
 /* Column by column, from near to far: each only adds what rises above what is already there */
 static void render_column(const eagle_t *eagle, int x, float sine, float cosine)
 {
-    const float focal = WIDTH * 0.62f;
     uint16_t *column = s_frame + x * HEIGHT;        /* from the bottom up */
-    const float side = (x - WIDTH / 2) / focal;
+    const float centred = x - s_width / 2, side = centred / (s_width * 0.62f);
     const float dx = cosine - sine * side, dy = sine + cosine * side;
     /* The horizon from the bottom: it leans when the eagle turns. Heights in 256ths of a pixel */
-    const int horizon = (int)((HEIGHT / 2 + eagle->pitch + eagle->roll * (x - WIDTH / 2)) * 256);
+    const int horizon = (int)((HEIGHT / 2 + eagle->pitch + eagle->roll * centred * (512.0f / s_width)) * 256);
+    const int height_of_eye = (int)(eagle->height * 256);
     int drawn = 0;
     unsigned edge = 0;              /* how much of the pixel at drawn the slope below covers, of 32 */
     uint16_t edge_colour = 0;
-    float step = 0.8f;
-    for (float z = 3; z < FAR && drawn < HEIGHT; z += step, step += 0.011f) {
-        const int level = z < 130 ? 0 : z < 260 ? 1 : 2;
-        const int cells = MAP >> level, mask = cells - 1;
+    int joined = -2;                /* the last sample that added something */
+    for (int i = 0; i < s_step_count && drawn < HEIGHT; i++) {
+        const float z = s_steps[i].z;
+        const int level = s_steps[i].level, cells = MAP >> level, mask = cells - 1;
         /* The place in the map of this level, with 8 bits of fraction */
         const int px = (int)((eagle->x + dx * z) * (256 >> level)), py = (int)((eagle->y + dy * z) * (256 >> level));
-        const int mx = (px >> 8) & mask, my = (py >> 8) & mask, fx = px & 255, fy = py & 255;
+        const int mx = (px >> 8) & mask, my = (py >> 8) & mask, fx = s_round[px & 255], fy = s_round[py & 255];
         const uint16_t *map = s_map[level];
         const uint16_t *row = map + my * cells, *next = map + ((my + 1) & mask) * cells;
         const unsigned a = row[mx], b = row[(mx + 1) & mask], c = next[mx], d = next[(mx + 1) & mask];
         const int top_h = (int)(a >> 8) * (256 - fx) + (int)(b >> 8) * fx, low_h = (int)(c >> 8) * (256 - fx) + (int)(d >> 8) * fx;
-        const float height = (top_h * (256 - fy) + low_h * fy) / 65536.0f;
-        const int top = horizon + (int)((height - eagle->height) * (focal * 0.55f * 256) / z);
-        if ((top >> 8) < drawn || (top >> 8) == drawn) continue;
+        const int height = (top_h * (256 - fy) + low_h * fy) >> 8;        /* in 256ths */
+        const int top = horizon + (int)((height - height_of_eye) * s_steps[i].scale) / 256;
+        if ((top >> 8) <= drawn) continue;
         const int top_light = (int)(a & 31) * (256 - fx) + (int)(b & 31) * fx, low_light = (int)(c & 31) * (256 - fx) + (int)(d & 31) * fx;
         const unsigned light = (unsigned)(top_light * (256 - fy) + low_light * fy) >> 16;
-        const unsigned kind = (fy < 128 ? (fx < 128 ? a : b) : (fx < 128 ? c : d)) & 0xE0;
-        const float far = z / FAR;
-        const uint16_t colour = s_palette[(int)(far * far * (SHADES - 1))][kind | light];
+        const uint16_t *shades = s_palette[s_steps[i].shade];
+        uint16_t colour;
+        if (level < 2 && (((a ^ b) | (a ^ c) | (a ^ d)) & 0xE0)) {      /* a border between two grounds */
+            colour = mix(mix(shades[(a & 0xE0) | light], shades[(b & 0xE0) | light], fx >> 3),
+                         mix(shades[(c & 0xE0) | light], shades[(d & 0xE0) | light], fx >> 3), fy >> 3);
+        } else {
+            colour = shades[(a & 0xE0) | light];
+        }
         int last = top >> 8;
         if (last > HEIGHT) last = HEIGHT;
         int k = drawn;
-        if (edge) column[k] = mix(colour, edge_colour, edge), k++;
-        while (k < last) column[k++] = colour;
+        const int span = last - k;
+        if (joined == i - 1 && span > 1) {
+            /* The same slope as the sample before: from its colour to this one */
+            unsigned part = 0;
+            const unsigned more = (32u << 8) / span;
+            for (; k < last; k++, part += more) column[k] = mix(edge_colour, colour, part >> 8);
+        } else {
+            if (edge) column[k] = mix(colour, edge_colour, edge), k++;
+            while (k < last) column[k++] = colour;
+        }
         drawn = last;
+        joined = i;
         edge = (top >> 3) & 31;
         edge_colour = colour;
     }
@@ -218,8 +255,8 @@ static volatile bool s_stop;
 static void draw_columns(void)
 {
     int from;
-    while ((from = __atomic_fetch_add(&s_column, CHUNK, __ATOMIC_RELAXED)) < WIDTH) {
-        for (int x = from; x < from + CHUNK && x < WIDTH; x++) render_column(s_view, x, s_sine, s_cosine);
+    while ((from = __atomic_fetch_add(&s_column, CHUNK, __ATOMIC_RELAXED)) < s_width) {
+        for (int x = from; x < from + CHUNK && x < s_width; x++) render_column(s_view, x, s_sine, s_cosine);
     }
 }
 
@@ -268,6 +305,7 @@ static int orol_main(int argc, char **argv)
         return 1;
     }
     make_colours();
+    make_steps();
     printf("orol: making the mountains...\n");
     if (!make_map() || eos_gfx_begin() != ESP_OK) {
         printf("orol: no memory, or no display\n");
@@ -282,6 +320,7 @@ static int orol_main(int argc, char **argv)
     float turn = 0, climb = 0;
     int64_t last = esp_timer_get_time(), since = last, touched = 0;
     int frames = 0;
+    bool corner = false;        /* the finger is still in the top left corner */
     int64_t drawing = 0, showing = 0;
     for (;;) {
         const int64_t now = esp_timer_get_time();
@@ -292,10 +331,22 @@ static int orol_main(int argc, char **argv)
         int tx, ty;
         float want_turn = 0, want_climb = 0;
         if (eos_touch_read(&tx, &ty)) {
+            if (tx < 100 && ty < 100) {
+                if (!corner) {
+                    s_width = s_width == 1024 ? 512 : 1024;
+                    printf("orol: %d columns\n", s_width);
+                }
+                corner = true;
+                touched = now;
+                tx = eos_gfx_width() / 2;       /* not a steering touch */
+                ty = eos_gfx_height() / 2;
+            }
             touched = now;
             if (tx > eos_gfx_width() - 100 && ty < 100) break;
             want_turn = (tx - eos_gfx_width() / 2) / (eos_gfx_width() / 2.0f);
             want_climb = (ty - eos_gfx_height() / 2) / (eos_gfx_height() / 2.0f);     /* pull down to climb */
+        } else {
+            corner = false;
         }
         eos_key_t key;
         /* A finger held down also sends this key: only a real button or key counts */
@@ -318,7 +369,7 @@ static int orol_main(int argc, char **argv)
         const int64_t start = esp_timer_get_time();
         render(&eagle);
         const int64_t drawn = esp_timer_get_time();
-        if (eos_gfx_frame(s_frame, WIDTH, HEIGHT) != ESP_OK) {
+        if (eos_gfx_frame(s_frame, s_width, HEIGHT) != ESP_OK) {
             printf("orol: this display cannot be filled this way\n");
             break;
         }
@@ -326,7 +377,7 @@ static int orol_main(int argc, char **argv)
         showing += esp_timer_get_time() - drawn;
         frames++;
         if (now - since >= 2000000) {
-            printf("orol: %d images/s, drawing %d ms, enlarging %d ms\n", (int)(frames * 1000000LL / (now - since)),
+            printf("orol: %d columns, %d images/s, drawing %d ms, enlarging %d ms\n", s_width, (int)(frames * 1000000LL / (now - since)),
                    (int)(drawing / frames / 1000), (int)(showing / frames / 1000));
             since = now;
             frames = 0;
