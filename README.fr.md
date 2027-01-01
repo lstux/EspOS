@@ -183,7 +183,15 @@ Pour « revision v1.3 », ou toute révision avant 3.0, compiler soi-même le fi
 | `screen flip` | retourne l'image et le tactile. `screen portrait` marche aussi sur les deux cartes |
 | `info` | la ligne « WiFi chip » donne la version d'ESP-Hosted dans l'ESP32-C6, ou « no answer » |
 
-Le bouton BOOT ramène à l'accueil. Le son, la caméra, l'Ethernet, le RS485 et le niveau de batterie ne sont pas encore utilisés.
+Le bouton BOOT ramène à l'accueil. La caméra, le micro, l'Ethernet, le RS485 et le niveau de batterie ne sont pas encore utilisés.
+
+**Son.** Le haut-parleur passe par le codec ES8311. Le volume est dans les réglages, et il est gardé. Dans le shell :
+
+| Commande | Effet |
+|---|---|
+| `sound`, `sound volume 40` | montre l'état, règle le volume (0 à 100) |
+| `sound tone 440 1000` | un ton de test, en Hz et en ms |
+| `sound play /sd/musique.mp3` | lit un fichier MP3, ou WAV PCM 16 bits. Ctrl+C ou Échap arrête |
 
 ## Compiler
 

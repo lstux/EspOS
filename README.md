@@ -185,7 +185,15 @@ For "revision v1.3", or anything below 3.0, build the firmware yourself with `jc
 | `screen flip` | turns the image and the touch upside down. `screen portrait` also works on both boards |
 | `info` | the "WiFi chip" line gives the version of ESP-Hosted in the ESP32-C6, or "no answer" |
 
-The BOOT button goes back to the home screen. Sound, camera, Ethernet, RS485 and the battery level are not used yet.
+The BOOT button goes back to the home screen. Camera, microphone, Ethernet, RS485 and the battery level are not used yet.
+
+**Sound.** The speaker goes through the ES8311 codec. The volume is in the settings, and is kept. In the shell:
+
+| Command | Effect |
+|---|---|
+| `sound`, `sound volume 40` | shows the state, sets the volume (0 to 100) |
+| `sound tone 440 1000` | a test tone, in Hz and ms |
+| `sound play /sd/music.mp3` | plays an MP3 or a 16-bit PCM WAV file. Ctrl+C or Esc stops |
 
 ## Build
 

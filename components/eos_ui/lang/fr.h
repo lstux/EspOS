@@ -133,6 +133,8 @@
 #define TXT_MINES_WON "Gagné"
 #define TXT_MINES_LOST "Perdu"
 
+#define TXT_VOLUME "Volume"
+
 /* Pictures */
 #define TXT_IMAGES "Images"
 #define TXT_IMAGES_NONE "Aucune image JPEG ou BMP sur la carte ou dans /data"

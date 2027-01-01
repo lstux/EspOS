@@ -37,3 +37,6 @@ CONFIG_BT_NIMBLE_LOG_LEVEL_WARNING=y
 
 # Apps are loaded in the PSRAM and run from there: from revision 3.0 on, this protection would forbid it
 CONFIG_SPIRAM_PRE_CONFIGURE_MEMORY_PROTECTION=n
+
+# The ES8311 codec and the speaker
+CONFIG_EOS_AUDIO=y

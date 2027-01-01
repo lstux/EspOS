@@ -104,6 +104,9 @@
 #endif
 
 /* Settings */
+#ifndef TXT_VOLUME
+#define TXT_VOLUME "Volume"
+#endif
 #ifndef TXT_BOARD
 #define TXT_BOARD "Board"
 #endif

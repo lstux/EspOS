@@ -8,4 +8,4 @@ endif()
 idf_component_register(
     SRCS ${sources}
     INCLUDE_DIRS "include"
-    PRIV_REQUIRES console eos_app eos_bt eos_core eos_display eos_gpio eos_input eos_net eos_shell esp_driver_gpio freertos)
+    PRIV_REQUIRES console eos_app eos_audio eos_bt eos_core eos_display eos_gpio eos_input eos_net eos_shell esp_driver_gpio freertos)

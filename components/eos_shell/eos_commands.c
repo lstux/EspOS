@@ -514,6 +514,9 @@ esp_err_t eos_commands_register(void)
 #if CONFIG_EOS_HTTP_CLIENT
         { .command = "wget", .help = "Download a file over http or https", .hint = "[-O file|-] <url>", .func = cmd_wget },
 #endif
+#if CONFIG_EOS_AUDIO
+        { .command = "sound", .help = "Volume, test tone, MP3 and WAV files", .hint = "[status|volume|tone|play]", .func = cmd_sound },
+#endif
         { .command = "ping", .help = "Test that a host answers", .hint = "[-c count] [-W ms] <host>", .func = cmd_ping },
         { .command = "nmap", .help = "List the hosts of the local network", .hint = "[-p ports]", .func = cmd_nmap },
         { .command = "hostname", .help = "Show or change the name of the board on the network", .hint = "[name]", .func = cmd_hostname },

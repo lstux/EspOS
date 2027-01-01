@@ -49,6 +49,8 @@ typedef struct {
     } battery;
     /** Input of the speaker amplifier. Held low from the start, because left floating it picks up the radio and hisses. -1 when there is none. */
     int speaker;
+    /** An ES8311 codec on the I2C bus (address 0x18) and the I2S port to it. The amplifier is the @a speaker pin, held high while playing. */
+    struct { bool codec; int mclk, bclk, ws, dout; } audio;
     /** Pins taken by something that has no field above, one bit each: not for `gpio` */
     uint64_t other_pins;
 } eos_board_t;
