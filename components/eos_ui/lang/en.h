@@ -77,6 +77,37 @@
 #define TXT_MUSIC_CANNOT "Cannot play this file"
 #endif
 
+/* Radio */
+#ifndef TXT_RADIO
+#define TXT_RADIO "Radio"
+#endif
+#ifndef TXT_RADIO_CHOOSE
+#define TXT_RADIO_CHOOSE "Choose a station"
+#endif
+#ifndef TXT_RADIO_CONNECTING
+#define TXT_RADIO_CONNECTING "Connecting..."
+#endif
+#ifndef TXT_RADIO_LIVE
+#define TXT_RADIO_LIVE "Live"
+#endif
+#ifndef TXT_RADIO_LOST
+#define TXT_RADIO_LOST "No answer, or connection lost"
+#endif
+#ifndef TXT_RADIO_FORMAT
+#define TXT_RADIO_FORMAT "This format cannot be played"
+#endif
+
+/* Podcasts */
+#ifndef TXT_PODCASTS
+#define TXT_PODCASTS "Podcasts"
+#endif
+#ifndef TXT_PODCASTS_LOADING
+#define TXT_PODCASTS_LOADING "Loading..."
+#endif
+#ifndef TXT_PODCASTS_FAILED
+#define TXT_PODCASTS_FAILED "The feed could not be read"
+#endif
+
 /* Pictures */
 #ifndef TXT_IMAGES
 #define TXT_IMAGES "Pictures"

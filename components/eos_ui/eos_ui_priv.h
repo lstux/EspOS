@@ -63,6 +63,8 @@ bool eos_ui_touching(void);
 #define EOS_ICON_MINES "\xEF\x87\xA2"
 #define EOS_ICON_PAINT "\xEF\x87\xBC"
 /* Only in the huge ones */
+#define EOS_ICON_RADIO "\xEF\x94\x99"
+#define EOS_ICON_PODCASTS "\xEF\x8B\x8E"
 #define EOS_ICON_MUSIC "\xEF\x80\x81"
 #define EOS_ICON_IMAGES "\xEF\x80\xBE"
 #define EOS_ICON_BLUETOOTH "\xEF\x8A\x93"
@@ -131,6 +133,10 @@ bool eos_ui_paint_available(void);
 void eos_ui_music(void);
 /** Plays this file, and lists those of its folder */
 void eos_ui_music_open(const char *path);
+/** Web radios, on the boards with sound */
+void eos_ui_radio(void);
+/** Podcasts, on the boards with sound */
+void eos_ui_podcasts(void);
 /** Pictures, on huge displays with PSRAM */
 void eos_ui_images(void);
 /** Shows this picture, then the others of its folder. Back returns to the files. */

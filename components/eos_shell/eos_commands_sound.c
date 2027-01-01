@@ -18,7 +18,7 @@
 static const char *reason(esp_err_t err)
 {
     switch (err) {
-        case ESP_ERR_NOT_SUPPORTED: return "no sound on this board, or a rate that the codec doesn't do";
+        case ESP_ERR_NOT_SUPPORTED: return "only MP3, AAC and WAV, at a rate that the codec does";
         case ESP_ERR_NOT_FOUND: return "the codec doesn't answer on the I2C bus";
         default: return esp_err_to_name(err);
     }
@@ -60,7 +60,7 @@ static int play(const char *path)
 {
     esp_err_t err = eos_player_play(path);
     if (err != ESP_OK) {
-        printf("sound: %s\n", err == ESP_ERR_NOT_FOUND ? "cannot open the file" : err == ESP_ERR_NOT_SUPPORTED ? "only .mp3 and .wav files" : esp_err_to_name(err));
+        printf("sound: %s\n", err == ESP_ERR_NOT_FOUND ? "cannot open the file" : err == ESP_ERR_NOT_SUPPORTED ? "only .mp3, .m4a, .aac and .wav files, or an http address" : esp_err_to_name(err));
         return 1;
     }
     eos_player_status_t status;
@@ -69,14 +69,17 @@ static int play(const char *path)
         vTaskDelay(pdMS_TO_TICKS(100));
         eos_player_status(&status);
         if (!told && status.rate) {
-            printf("%u Hz, %s, about %d:%02d. Ctrl+C or Esc to stop\n", (unsigned)status.rate, status.channels == 1 ? "mono" : "stereo",
-                   status.duration / 60, status.duration % 60);
+            if (status.duration) printf("%u Hz, %s, about %d:%02d. Ctrl+C or Esc to stop\n", (unsigned)status.rate, status.channels == 1 ? "mono" : "stereo",
+                                        status.duration / 60, status.duration % 60);
+            else printf("%u Hz, %s. Ctrl+C or Esc to stop\n", (unsigned)status.rate, status.channels == 1 ? "mono" : "stereo");
             told = true;
         }
         if (!status.playing) break;
         if (eos_shell_wants_stop()) eos_player_stop();
     }
-    if (status.error == ESP_ERR_INVALID_RESPONSE) printf("sound: not a file that can be played (MP3, or 16-bit PCM WAV)\n");
+    if (status.error == ESP_ERR_INVALID_RESPONSE) printf("sound: not a file that can be played (MP3, AAC, or 16-bit PCM WAV)\n");
+    else if (status.error == ESP_FAIL) printf("sound: no answer, or connection lost\n");
+    else if (status.error == ESP_ERR_NOT_FOUND) printf("sound: the server refused\n");
     else if (status.error != ESP_OK) printf("sound: %s\n", reason(status.error));
     return status.error == ESP_OK ? 0 : 1;
 }
@@ -103,7 +106,7 @@ int cmd_sound(int argc, char **argv)
     printf("usage: sound [status]\n"
            "       sound volume [0-100]\n"
            "       sound tone [hz] [ms]      a test tone, 440 Hz for 1 s by default\n"
-           "       sound play <file>         MP3, or 16-bit PCM WAV. Ctrl+C or Esc stops\n");
+           "       sound play <file|url>     MP3, AAC, 16-bit PCM WAV, or an address. Ctrl+C or Esc stops\n");
     return 2;
 }
 #endif
