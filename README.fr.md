@@ -72,6 +72,8 @@ Elle est aussi à l'adresse `http://espos.local/`, sauf si le nom a été chang�
 | `gpio 26 off` | libère la broche ; un redémarrage les libère toutes |
 | `wget https://example.org/fichier.txt` | télécharge le fichier dans le dossier courant, en http ou https, certificat vérifié. Ctrl+C ou Échap arrête. Absent du firmware M5Stack 4 Mo |
 | `wget -O /data/bin/jeu.elf URL`, `wget -O - URL` | choisit le fichier, ou affiche le contenu |
+| `ping example.org`, `ping -c 10 192.168.1.1` | teste qu'une machine répond (4 essais par défaut, `-c 0` jusqu'à l'arrêt, `-W` fixe le délai en ms). Ctrl+C ou Échap arrête |
+| `nmap`, `nmap -p 22,80,443` | liste les machines du réseau local (par ARP, donc aussi celles qui ignorent le ping), avec leur adresse MAC ; `-p` teste aussi des ports TCP sur chacune (16 au plus). Au plus le /24 autour de l'adresse de la carte |
 | `hostname salon` | change le nom : `http://salon.local/` |
 | `ntp SERVEUR`, `ntp off` | change le serveur de temps, ou arrête la synchronisation |
 | `timezone CET-1CEST,M3.5.0,M10.5.0/3` | change le fuseau horaire (celui de Paris par défaut) |

@@ -72,6 +72,8 @@ It is also at `http://espos.local/`, unless the name has been changed. The time 
 | `gpio 26 off` | releases the pin; a restart releases them all |
 | `wget https://example.org/file.txt` | downloads the file into the current directory, over http or https, with the certificate checked. Ctrl+C or Esc stops. Not in the 4 MB M5Stack firmware |
 | `wget -O /data/bin/game.elf URL`, `wget -O - URL` | chooses the file, or prints the content |
+| `ping example.org`, `ping -c 10 192.168.1.1` | tests that a host answers (4 tries by default, `-c 0` until stopped, `-W` sets the timeout in ms). Ctrl+C or Esc stops |
+| `nmap`, `nmap -p 22,80,443` | lists the hosts of the local network (ARP, so also those that ignore ping), with their MAC address; `-p` also tests TCP ports on each one (at most 16). The /24 around the board's address at most |
 | `hostname lounge` | changes the name: `http://lounge.local/` |
 | `ntp SERVER`, `ntp off` | changes the time server, or stops the synchronisation |
 | `timezone CET-1CEST,M3.5.0,M10.5.0/3` | changes the time zone (Paris by default) |
