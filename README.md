@@ -199,7 +199,7 @@ MP3 is decoded by [minimp3](https://github.com/lieff/minimp3) (CC0), AAC by [FAA
 
 **Music.** In "Apps": the MP3 and WAV files of the SD card and of `/data`, with previous, play or pause, stop, next and the volume. It goes on when the app is left, and to the next file at the end of one. Opening such a file from "Files" plays it.
 
-**Audio.** "Audio" in "Apps" holds three tabs, the music of the card, the web radios and the podcasts, over one bar: what plays, previous, play and pause, stop, next, volume. It goes on when the app is left. A spectrum moves with the sound above the bar: touch it for a large view, and touch again for the VU meter, the wave and the halo, then the list comes back.
+**Audio.** "Audio" in "Apps" holds three tabs, the music of the card, the web radios and the podcasts, over one bar: what plays, previous, play and pause, stop, next, volume. It goes on when the app is left. A spectrum moves with the sound above the bar: touch it for a large view, and touch again for the VU meter, flying stars and the halo, then the list comes back.
 
 **Web radios.** In the "Radio" tab: MP3 streams, with stop and a volume slider. It goes on when the app is left. The stations are those of `radios.txt` on the SD card (or in `/data`), one `name | address | icon` a line (the icon is optional: an address or a file, JPEG, PNG or GIF); without it, a few public ones from Radio France and from the Slovak radio. MP3 and AAC streams; HLS and playlists are not followed. In the shell, `sound play http://...` does the same.
 
