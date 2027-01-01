@@ -195,6 +195,8 @@ Le bouton BOOT ramène à l'accueil. La caméra, le micro, l'Ethernet, le RS485 
 
 **Musique.** Dans « Apps » : les fichiers MP3 et WAV de la carte SD et de `/data`, avec précédent, lecture ou pause, arrêt, suivant et le volume. La lecture continue quand on quitte l'app, et passe au fichier suivant à la fin. Ouvrir un tel fichier depuis « Fichiers » le joue.
 
+**Webradios.** « Radio » dans « Apps » : des flux MP3, avec arrêt et un curseur de volume. La lecture continue quand on quitte l'app. Les stations sont celles de `radios.txt` sur la carte SD (ou dans `/data`), une ligne `nom | adresse` chacune ; sans ce fichier, quelques stations publiques de Radio France et de la radio slovaque. Les flux AAC et HLS ne sont pas lus. Dans le shell, `sound play http://...` fait de même.
+
 ## Compiler
 
 Avec ESP-IDF 5.5 activé (`. $IDF_PATH/export.sh`) :

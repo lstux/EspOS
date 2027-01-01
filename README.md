@@ -197,6 +197,8 @@ The BOOT button goes back to the home screen. Camera, microphone, Ethernet, RS48
 
 **Music.** In "Apps": the MP3 and WAV files of the SD card and of `/data`, with previous, play or pause, stop, next and the volume. It goes on when the app is left, and to the next file at the end of one. Opening such a file from "Files" plays it.
 
+**Web radios.** "Radio" in "Apps": MP3 streams, with stop and a volume slider. It goes on when the app is left. The stations are those of `radios.txt` on the SD card (or in `/data`), one `name | address` a line; without it, a few public ones from Radio France and from the Slovak radio. AAC and HLS streams can't be played. In the shell, `sound play http://...` does the same.
+
 ## Build
 
 With ESP-IDF 5.5 active (`. $IDF_PATH/export.sh`):

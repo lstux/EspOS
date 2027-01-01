@@ -141,6 +141,14 @@
 #define TXT_MUSIC_CHOOSE "Choisir un fichier"
 #define TXT_MUSIC_CANNOT "Impossible de lire ce fichier"
 
+/* Radio */
+#define TXT_RADIO "Radio"
+#define TXT_RADIO_CHOOSE "Choisir une station"
+#define TXT_RADIO_CONNECTING "Connexion..."
+#define TXT_RADIO_LIVE "En direct"
+#define TXT_RADIO_LOST "Pas de réponse, ou connexion perdue"
+#define TXT_RADIO_FORMAT "Seuls les flux MP3 peuvent être lus"
+
 /* Pictures */
 #define TXT_IMAGES "Images"
 #define TXT_IMAGES_NONE "Aucune image JPEG ou BMP sur la carte ou dans /data"
