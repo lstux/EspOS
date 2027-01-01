@@ -1,5 +1,5 @@
 /*
- * The part of LVGL that an ELF app can use, on the boards with a large display (eos_lv.h). A function that is not
+ * The part of LVGL, and of cJSON for their data, that an ELF app can use on the boards with a large display (eos_lv.h). A function that is not
  * here makes the app impossible to load: add it.
  */
 #include "eos_app_symbols.h"
@@ -7,6 +7,7 @@
 
 #include "esp_elf.h"
 #include "private/elf_symbol.h"
+#include "cJSON.h"
 
 static const struct esp_elfsym s_symbols[] = {
     ESP_ELFSYM_EXPORT(eos_lv_begin),
@@ -98,6 +99,23 @@ static const struct esp_elfsym s_symbols[] = {
     ESP_ELFSYM_EXPORT(lv_tick_elaps),
     ESP_ELFSYM_EXPORT(lv_font_get_glyph_dsc_fmt_txt),
     ESP_ELFSYM_EXPORT(lv_font_get_bitmap_fmt_txt),
+    ESP_ELFSYM_EXPORT(lv_obj_is_hidden),
+    ESP_ELFSYM_EXPORT(lv_image_cache_drop),
+    ESP_ELFSYM_EXPORT(lv_image_set_inner_align),
+    ESP_ELFSYM_EXPORT(lv_image_set_scale),
+    ESP_ELFSYM_EXPORT(lv_obj_move_to_index),
+    ESP_ELFSYM_EXPORT(lv_obj_scroll_to_view),
+    ESP_ELFSYM_EXPORT(lv_pct),
+    ESP_ELFSYM_EXPORT(lv_font_get_line_height),
+    ESP_ELFSYM_EXPORT(cJSON_Parse),
+    ESP_ELFSYM_EXPORT(cJSON_Delete),
+    ESP_ELFSYM_EXPORT(cJSON_GetObjectItem),
+    ESP_ELFSYM_EXPORT(cJSON_GetStringValue),
+    ESP_ELFSYM_EXPORT(cJSON_GetNumberValue),
+    ESP_ELFSYM_EXPORT(cJSON_GetArraySize),
+    ESP_ELFSYM_EXPORT(cJSON_GetArrayItem),
+    ESP_ELFSYM_EXPORT(cJSON_IsTrue),
+    ESP_ELFSYM_EXPORT(cJSON_IsArray),
     ESP_ELFSYM_END
 };
 

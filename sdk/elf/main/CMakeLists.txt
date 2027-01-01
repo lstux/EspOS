@@ -1,6 +1,6 @@
 file(GLOB sources "$ENV{EOS_APP_DIR}/*.c")
 if("$ENV{EOS_APP_LVGL}")
-    set(lvgl lvgl)
+    set(lvgl lvgl json)
 endif()
 idf_component_register(SRCS ${sources} REQUIRES ${lvgl} INCLUDE_DIRS "../../../components/eos_display/include" "../../../components/eos_audio/include" "../../../components/eos_core/include" "../../../components/eos_gpio/include" "../../../components/eos_input/include" "../../../components/eos_net/include")
 target_compile_definitions(${COMPONENT_LIB} PRIVATE EOS_APP_ELF)

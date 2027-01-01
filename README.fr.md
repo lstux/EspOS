@@ -227,6 +227,8 @@ Voir `apps/hello/hello.c`. Le même source donne les deux formes :
 
 ![Le jeu Snake](docs/snake.png)
 
+**LVGL dans une application.** Sur les cartes à grand écran, une application peut construire son écran avec LVGL : `eos_lv.h` lui en donne un, affiché et touché par le système, qui prête le code (les fonctions listées dans `components/eos_app/eos_app_symbols_lv.c`, avec cJSON pour les données). `apps/lvgl/lvgl.c` en est le plus petit exemple. Une application apporte ses polices quand il lui faut d'autres lettres.
+
 **Dessiner à l'écran.** `apps/snake/snake.c` est un jeu complet, jouable aux boutons, au clavier et au gamepad. Les fonctions sont dans `eos_gfx.h` : rectangles, lignes, cercles, texte en trois tailles et images.
 
     if (eos_gfx_begin() != ESP_OK) return 1;    // carte sans écran
