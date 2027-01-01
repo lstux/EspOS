@@ -63,6 +63,8 @@ void eos_gfx_bitmap(int x, int y, int width, int height, const eos_color_t *pixe
  * the chip. It is given column by column, each from the bottom up: pixels[x * rows + (rows - 1 - y)] is (x, y),
  * which is how a landscape is drawn from the ground to the sky. The width of the display has to be a whole number of
  * times @a columns, and its height of times @a rows.
+ * It returns while the picture is still being read: leave it untouched until the next call has returned, or
+ * eos_gfx_end(). A game keeps two pictures and draws one while the other is shown.
  * @return ESP_ERR_NOT_SUPPORTED on another chip or display, ESP_ERR_INVALID_SIZE when it can't fill it
  */
 esp_err_t eos_gfx_frame(const eos_color_t *pixels, int columns, int rows);

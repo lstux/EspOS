@@ -16,8 +16,8 @@ static inline uint16_t mix(uint16_t under, uint16_t over, unsigned alpha)
     return (uint16_t)(m | m >> 16);
 }
 
-/* One column from @a low to @a high, the pixels at both ends taking their share */
-static void span(int x, float low, float high, uint16_t colour)
+/* One column from @a low to @a high, the pixels at both ends taking their share. @a alpha of 32 */
+static void span(int x, float low, float high, uint16_t colour, unsigned alpha)
 {
     if (x < 0 || x >= WIDTH) return;
     if (low < 0) low = 0;
@@ -26,21 +26,25 @@ static void span(int x, float low, float high, uint16_t colour)
     uint16_t *column = s_frame + x * HEIGHT;
     const int first = (int)low, last = (int)high;
     if (first == last) {
-        column[first] = mix(column[first], colour, (unsigned)((high - low) * 32));
+        column[first] = mix(column[first], colour, (unsigned)((high - low) * alpha));
         return;
     }
-    column[first] = mix(column[first], colour, (unsigned)((first + 1 - low) * 32));
-    for (int k = first + 1; k < last; k++) column[k] = colour;
-    if (last < HEIGHT) column[last] = mix(column[last], colour, (unsigned)((high - last) * 32));
+    column[first] = mix(column[first], colour, (unsigned)((first + 1 - low) * alpha));
+    if (alpha >= 32) for (int k = first + 1; k < last; k++) column[k] = colour;
+    else for (int k = first + 1; k < last; k++) column[k] = mix(column[k], colour, alpha);
+    if (last < HEIGHT) column[last] = mix(column[last], colour, (unsigned)((high - last) * alpha));
 }
 
-void draw_shape(const point_t *points, int count, uint16_t colour)
+void draw_shape(const point_t *points, int count, uint16_t colour, const int16_t *hidden)
 {
     float left = points[0].x, right = points[0].x;
     for (int i = 1; i < count; i++) {
         if (points[i].x < left) left = points[i].x;
         if (points[i].x > right) right = points[i].x;
     }
+    if (right < 0 || left >= WIDTH) return;
+    if (left < 0) left = 0;
+    if (right > WIDTH - 1) right = WIDTH - 1;
     for (int x = (int)left + ((float)(int)left < left); x <= (int)right; x++) {    /* no ceilf() is lent to apps */
         float low = 1e9f, high = -1e9f;
         for (int i = 0; i < count; i++) {
@@ -50,11 +54,56 @@ void draw_shape(const point_t *points, int count, uint16_t colour)
             if (y < low) low = y;
             if (y > high) high = y;
         }
-        span(x, low, high, colour);
+        if (hidden && low < hidden[x]) low = hidden[x];
+        span(x, low, high, colour, 32);
     }
 }
 
-void draw_ring(float x, float y, float outer, float inner, uint16_t colour, const int16_t *hidden)
+/* The pixels of a column that are whole, without blending: for the many small things on the ground */
+static inline void solid(int x, float low, float high, uint16_t colour, const int16_t *hidden)
+{
+    int from = (int)(low + 0.5f), to = (int)(high + 0.5f);
+    if (hidden && from < hidden[x]) from = hidden[x];
+    if (from < 0) from = 0;
+    if (to > HEIGHT) to = HEIGHT;
+    uint16_t *column = s_frame + x * HEIGHT;
+    for (int k = from; k < to; k++) column[k] = colour;
+}
+
+void draw_rect(float left, float bottom, float width, float height, uint16_t colour, const int16_t *hidden)
+{
+    int x = (int)(left + 0.5f), end = (int)(left + width + 0.5f);
+    if (x < 0) x = 0;
+    if (end > WIDTH) end = WIDTH;
+    for (; x < end; x++) solid(x, bottom, bottom + height, colour, hidden);
+}
+
+void draw_peak(float x, float bottom, float half, float height, uint16_t colour, const int16_t *hidden)
+{
+    if (half < 0.5f) half = 0.5f;
+    int column = (int)(x - half + 0.5f), end = (int)(x + half + 0.5f);
+    if (column < 0) column = 0;
+    if (end > WIDTH) end = WIDTH;
+    const float slope = height / half;
+    for (; column < end; column++) {
+        const float from_middle = column + 0.5f - x;
+        solid(column, bottom, bottom + height - slope * (from_middle < 0 ? -from_middle : from_middle), colour, hidden);
+    }
+}
+
+void draw_glow(float x, float y, float rx, float ry, uint16_t colour, int alpha, const int16_t *hidden)
+{
+    if (rx < 0.5f || x + rx < 0 || x - rx >= WIDTH) return;
+    for (int column = (int)(x - rx); column <= (int)(x + rx); column++) {
+        if (column < 0 || column >= WIDTH) continue;
+        const float d = (column - x) / rx, o = 1 - d * d;
+        if (o <= 0) continue;
+        const float half = sqrtf(o) * ry, floor = hidden ? hidden[column] : 0;
+        span(column, y - half > floor ? y - half : floor, y + half, colour, alpha);
+    }
+}
+
+void draw_ring(float x, float y, float outer, float inner, uint16_t colour, int alpha, const int16_t *hidden)
 {
     for (int column = (int)(x - outer); column <= (int)(x + outer); column++) {
         if (column < 0 || column >= WIDTH) continue;
@@ -63,10 +112,10 @@ void draw_ring(float x, float y, float outer, float inner, uint16_t colour, cons
         const float big = sqrtf(o), little = n > 0 ? sqrtf(n) : 0;
         const float floor = hidden ? hidden[column] : 0;
         if (n > 0) {
-            span(column, y - big > floor ? y - big : floor, y - little, colour);
-            span(column, y + little > floor ? y + little : floor, y + big, colour);
+            span(column, y - big > floor ? y - big : floor, y - little, colour, alpha);
+            span(column, y + little > floor ? y + little : floor, y + big, colour, alpha);
         } else {
-            span(column, y - big > floor ? y - big : floor, y + big, colour);
+            span(column, y - big > floor ? y - big : floor, y + big, colour, alpha);
         }
     }
 }

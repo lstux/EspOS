@@ -43,6 +43,7 @@ esp_err_t eos_gfx_begin(void)
 void eos_gfx_end(void)
 {
     if (!allowed()) return;
+    if (eos_panel_frame_wait) eos_panel_frame_wait();      /* the app may free the picture next */
     s_owner = NULL;
     eos_key_grab(false);
     lv_obj_invalidate(lv_screen_active());

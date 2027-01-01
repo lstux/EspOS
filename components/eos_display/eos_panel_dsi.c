@@ -23,6 +23,7 @@
 #include "esp_ldo_regulator.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/semphr.h"
 
 #define PHY_LDO 3
 #define PHY_MILLIVOLTS 2500
@@ -219,6 +220,22 @@ static void write_pixels(const lv_area_t *area, const uint8_t *pixels)
 
 static void no_wait(void) {}
 
+static SemaphoreHandle_t s_enlarged;    /* given while the accelerator has nothing to do */
+
+static bool frame_done(ppa_client_handle_t client, ppa_event_data_t *event, void *data)
+{
+    BaseType_t woken = pdFALSE;
+    xSemaphoreGiveFromISR(s_enlarged, &woken);
+    return woken == pdTRUE;
+}
+
+static void wait_frame(void)
+{
+    if (!s_enlarged) return;
+    xSemaphoreTake(s_enlarged, portMAX_DELAY);
+    xSemaphoreGive(s_enlarged);
+}
+
 /* A picture stored by columns, turned and enlarged to the frame by the pixel accelerator */
 static esp_err_t draw_frame(const uint16_t *pixels, int columns, int rows)
 {
@@ -228,8 +245,15 @@ static esp_err_t draw_frame(const uint16_t *pixels, int columns, int rows)
     const int wider = columns > 0 ? s_width / columns : 0, taller = rows > 0 ? s_height / rows : 0;
     if (!wider || !taller || columns * wider != s_width || rows * taller != s_height) return ESP_ERR_INVALID_SIZE;
     if (!ppa) {
+        if (!s_enlarged) {
+            s_enlarged = xSemaphoreCreateBinary();
+            if (!s_enlarged) return ESP_ERR_NO_MEM;
+            xSemaphoreGive(s_enlarged);
+        }
         const ppa_client_config_t client = { .oper_type = PPA_OPERATION_SRM };
         ESP_RETURN_ON_ERROR(ppa_register_client(&client, &ppa), TAG, "ppa");
+        const ppa_event_callbacks_t callbacks = { .on_trans_done = frame_done };
+        ESP_RETURN_ON_ERROR(ppa_client_register_event_callbacks(ppa, &callbacks), TAG, "ppa");
     }
     const ppa_srm_oper_config_t operation = {
         /* As stored, it is rows wide and columns high */
@@ -237,9 +261,12 @@ static esp_err_t draw_frame(const uint16_t *pixels, int columns, int rows)
         .out = { .buffer = s_frame, .buffer_size = (uint32_t)s_width * s_height * sizeof(*s_frame), .pic_w = s_width, .pic_h = s_height, .srm_cm = PPA_SRM_COLOR_MODE_RGB565 },
         .rotation_angle = eos_display_flipped() ? PPA_SRM_ROTATION_ANGLE_270 : PPA_SRM_ROTATION_ANGLE_90,
         .scale_x = taller, .scale_y = wider,    /* of the picture as stored, before it is turned */
-        .mode = PPA_TRANS_MODE_BLOCKING,
+        .mode = PPA_TRANS_MODE_NON_BLOCKING,    /* the next picture can be drawn meanwhile */
     };
-    return ppa_do_scale_rotate_mirror(ppa, &operation);
+    xSemaphoreTake(s_enlarged, portMAX_DELAY);          /* the one before */
+    const esp_err_t err = ppa_do_scale_rotate_mirror(ppa, &operation);
+    if (err != ESP_OK) xSemaphoreGive(s_enlarged);
+    return err;
 }
 
 static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
@@ -320,6 +347,7 @@ esp_err_t eos_panel_dsi_init(lv_display_t *display)
     s_width = panel->timing.h_size;
     s_height = panel->timing.v_size;
     eos_panel_frame = draw_frame;
+    eos_panel_frame_wait = wait_frame;
     eos_panel_write = write_pixels;
     eos_panel_wait = no_wait;
     eos_panel_swapped = false;
