@@ -51,7 +51,7 @@ static lv_obj_t *s_results;             /* the list of towns, while it is shown 
 static void show(void);
 static void show_town(void);
 static void build(lv_obj_t *content);
-static const eos_screen_t s_screen = { .title = TXT_WEATHER, .build = build, .back = eos_ui_home };
+static const eos_screen_t s_screen = { .build = build, .back = eos_ui_home };
 
 /* ---- Receiving ---- */
 
@@ -288,14 +288,14 @@ static lv_obj_t *add_box(lv_obj_t *parent, int width, int height, lv_flex_flow_t
     return box;
 }
 
-static lv_obj_t *add_card(lv_obj_t *parent, int width)
+static lv_obj_t *add_card(lv_obj_t *parent, int width, int height)
 {
-    lv_obj_t *card = add_box(parent, width, LV_SIZE_CONTENT, LV_FLEX_FLOW_COLUMN);
+    lv_obj_t *card = add_box(parent, width, height, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(card, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_radius(card, eos_ui_px(12), 0);
     lv_obj_set_style_bg_color(card, EOS_COLOR_SURFACE, 0);
     lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
-    lv_obj_set_style_pad_ver(card, eos_ui_px(6), 0);
-    lv_obj_set_style_pad_row(card, eos_ui_px(3), 0);
+    lv_obj_set_style_pad_row(card, eos_ui_px(2), 0);
     return card;
 }
 
@@ -340,7 +340,7 @@ static void build(lv_obj_t *content)
     lv_obj_set_style_pad_all(page, gap, 0);
     lv_obj_set_style_pad_row(page, gap, 0);
 
-    lv_obj_t *head = add_box(page, width, LV_SIZE_CONTENT, LV_FLEX_FLOW_ROW);
+    lv_obj_t *head = add_box(page, width, eos_ui_px(34), LV_FLEX_FLOW_ROW);
     lv_obj_t *town = add_label(head, s_town.name, title, EOS_COLOR_TEXT);
     lv_obj_set_width(town, width * 3 / 5);
     lv_label_set_long_mode(town, LV_LABEL_LONG_DOT);
@@ -348,10 +348,11 @@ static void build(lv_obj_t *content)
     static const char *const actions[] = { LV_SYMBOL_REFRESH, TXT_WEATHER_TOWN };
     for (int i = 0; i < 2; i++) {
         lv_obj_t *button = lv_button_create(head);
+        lv_obj_set_height(button, lv_pct(100));
         lv_obj_set_style_bg_color(button, EOS_COLOR_SURFACE, 0);
         lv_obj_set_style_shadow_width(button, 0, 0);
         lv_obj_add_event_cb(button, i ? change_town : update, LV_EVENT_CLICKED, NULL);
-        add_label(button, actions[i], text, EOS_COLOR_TEXT);
+        lv_obj_center(add_label(button, actions[i], text, EOS_COLOR_TEXT));
     }
     if (!s_known) {
         eos_ui_text(page, s_failed ? TXT_WEATHER_FAILED : TXT_WEATHER_LOADING);
@@ -359,47 +360,51 @@ static void build(lv_obj_t *content)
     }
     const forecast_t *f = &s_forecast;
     char line[96], value[12], other[12];
+    const int small = lv_font_get_line_height(text), clock = lv_font_get_line_height(eos_ui_layout()->clock);
 
-    lv_obj_t *now = add_box(page, width, LV_SIZE_CONTENT, LV_FLEX_FLOW_ROW);
+    lv_obj_t *now = add_box(page, width, clock, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(now, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(now, 4 * gap, 0);
-    add_sky(now, eos_ui_px(90), f->code, f->day);
+    add_sky(now, clock, f->code, f->day);
     degrees(value, sizeof(value), f->temperature);
     add_label(now, value, eos_ui_layout()->clock, EOS_COLOR_TEXT);
     lv_obj_t *words = add_box(now, LV_SIZE_CONTENT, LV_SIZE_CONTENT, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(words, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     add_label(words, name_of_sky(f->code), title, EOS_COLOR_TEXT);
     degrees(value, sizeof(value), f->felt);
-    snprintf(line, sizeof(line), TXT_WEATHER_FELT " %s", value);
+    snprintf(line, sizeof(line), TXT_WEATHER_FELT " %s  -  " TXT_WEATHER_WIND " %d km/h", value, (int)(f->wind + 0.5f));
     add_label(words, line, text, EOS_COLOR_MUTED);
-    snprintf(line, sizeof(line), TXT_WEATHER_WIND " %d km/h  -  " TXT_WEATHER_HUMIDITY " %d %%", (int)(f->wind + 0.5f), f->humidity);
+    snprintf(line, sizeof(line), TXT_WEATHER_HUMIDITY " %d %%  -  Open-Meteo.com", f->humidity);
     add_label(words, line, text, EOS_COLOR_MUTED);
 
-    lv_obj_t *hours = add_box(page, width, LV_SIZE_CONTENT, LV_FLEX_FLOW_ROW);
+    /* What is left is shared between the hours and the days: their pictures take what the words don't */
+    const int left = lv_obj_get_style_height(content, 0) - eos_ui_px(34) - clock - 5 * gap;
+    const int hour_card = left * 44 / 100, day_card = left - hour_card, space = eos_ui_px(2);
+    const int hour_sky = LV_CLAMP(24, hour_card - 2 * small - 4 * space, eos_ui_px(40));
+    const int day_sky = LV_CLAMP(24, day_card - 3 * small - 5 * space, eos_ui_px(50));
+
+    lv_obj_t *hours = add_box(page, width, hour_card, LV_FLEX_FLOW_ROW);
     for (int i = 0; i < HOURS; i++) {
-        lv_obj_t *card = add_card(hours, (width - (HOURS - 1) * gap) / HOURS);
+        lv_obj_t *card = add_card(hours, (width - (HOURS - 1) * gap) / HOURS, hour_card);
         add_label(card, f->hours[i].time, text, EOS_COLOR_MUTED);
         const int hour = atoi(f->hours[i].time);
-        add_sky(card, eos_ui_px(34), f->hours[i].code, hour >= 7 && hour < 20);
+        add_sky(card, hour_sky, f->hours[i].code, hour >= 7 && hour < 20);
         degrees(value, sizeof(value), f->hours[i].temperature);
-        add_label(card, value, title, EOS_COLOR_TEXT);
+        add_label(card, value, text, EOS_COLOR_TEXT);
     }
 
-    lv_obj_t *days = add_box(page, width, LV_SIZE_CONTENT, LV_FLEX_FLOW_ROW);
+    lv_obj_t *days = add_box(page, width, day_card, LV_FLEX_FLOW_ROW);
     for (int i = 0; i < DAYS; i++) {
-        lv_obj_t *card = add_card(days, (width - (DAYS - 1) * gap) / DAYS);
+        lv_obj_t *card = add_card(days, (width - (DAYS - 1) * gap) / DAYS, day_card);
         add_label(card, i ? day_name(f->days[i].date) : TXT_WEATHER_TODAY, text, EOS_COLOR_MUTED);
-        add_sky(card, eos_ui_px(44), f->days[i].code, true);
+        add_sky(card, day_sky, f->days[i].code, true);
         degrees(value, sizeof(value), f->days[i].low);
         degrees(other, sizeof(other), f->days[i].high);
         snprintf(line, sizeof(line), "%s / %s", value, other);
-        add_label(card, line, title, EOS_COLOR_TEXT);
+        add_label(card, line, text, EOS_COLOR_TEXT);
         snprintf(line, sizeof(line), TXT_WEATHER_RAIN " %d %%", f->days[i].rain);
         add_label(card, line, text, f->days[i].rain >= 50 ? lv_color_hex(0x4aa8ff) : EOS_COLOR_MUTED);
     }
-    lv_obj_t *source = add_label(page, TXT_WEATHER_SOURCE " Open-Meteo.com", text, EOS_COLOR_MUTED);
-    lv_obj_set_width(source, width);
-    lv_obj_set_style_text_align(source, LV_TEXT_ALIGN_CENTER, 0);
 }
 
 static void show(void) { eos_ui_show(&s_screen); }
