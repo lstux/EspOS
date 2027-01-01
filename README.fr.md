@@ -185,7 +185,7 @@ Pour « revision v1.3 », ou toute révision avant 3.0, compiler soi-même le fi
 
 Le bouton BOOT ramène à l'accueil. La caméra, le micro, l'Ethernet, le RS485 et le niveau de batterie ne sont pas encore utilisés.
 
-**Son.** Le haut-parleur passe par le codec ES8311. Le volume est dans les réglages, et il est gardé. Dans le shell :
+**Son.** Le haut-parleur passe par le codec ES8311. Le volume a un curseur dans les réglages rapides (glisser depuis le haut) et dans les réglages, à côté de la luminosité, et il est gardé. Dans le shell :
 
 | Commande | Effet |
 |---|---|

@@ -44,6 +44,8 @@ esp_err_t eos_audio_write(const int16_t *stereo, size_t frames, uint32_t timeout
 
 /** 0 to 100 */
 int eos_audio_volume(void);
+/** Applies it without keeping it: while a slider moves */
+void eos_audio_preview_volume(int percent);
 /** Applies it at once, and keeps it for the next start */
 esp_err_t eos_audio_set_volume(int percent);
 

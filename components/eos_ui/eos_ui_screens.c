@@ -409,14 +409,18 @@ void eos_ui_settings_list(lv_obj_t *parent, eos_ui_pane_t current)
     if (eos_ui_bluetooth_summary(text, sizeof(text))) {
         buttons[EOS_PANE_BLUETOOTH] = eos_ui_button(list, LV_SYMBOL_BLUETOOTH, "Bluetooth", text, open_bluetooth, NULL);
     }
-    snprintf(text, sizeof(text), "%d %%", eos_display_brightness());
-    eos_ui_button(list, LV_SYMBOL_EYE_OPEN, TXT_BRIGHTNESS, text, change_brightness, NULL);
+    if (eos_ui_touch()) {
+        eos_ui_sliders(list);
+    } else {
+        snprintf(text, sizeof(text), "%d %%", eos_display_brightness());
+        eos_ui_button(list, LV_SYMBOL_EYE_OPEN, TXT_BRIGHTNESS, text, change_brightness, NULL);
 #if CONFIG_EOS_AUDIO
-    if (eos_audio_present()) {
-        snprintf(text, sizeof(text), "%d %%", eos_audio_volume());
-        eos_ui_button(list, LV_SYMBOL_VOLUME_MAX, TXT_VOLUME, text, change_volume, NULL);
-    }
+        if (eos_audio_present()) {
+            snprintf(text, sizeof(text), "%d %%", eos_audio_volume());
+            eos_ui_button(list, LV_SYMBOL_VOLUME_MAX, TXT_VOLUME, text, change_volume, NULL);
+        }
 #endif
+    }
     eos_ui_theme_summary(text, sizeof(text));
     buttons[EOS_PANE_COLOURS] = eos_ui_button(list, LV_SYMBOL_TINT, TXT_COLOURS, text, open_theme, NULL);
     if (eos_screen_can_turn()) {

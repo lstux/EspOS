@@ -187,6 +187,13 @@ lv_obj_t *eos_ui_button(lv_obj_t *list, const char *icon, const char *text, cons
 void eos_ui_button_set_detail(lv_obj_t *button, const char *detail);
 lv_obj_t *eos_ui_text(lv_obj_t *list, const char *text);
 
+/**
+ * For touch screens: a line with an icon of the text font, a slider and its value.
+ * @param set called with keep false while the finger moves, then true when it lets go
+ */
+lv_obj_t *eos_ui_slider(lv_obj_t *parent, const char *icon, int least, int value, void (*set)(int percent, bool keep));
+/** Brightness, and volume on the boards with sound */
+void eos_ui_sliders(lv_obj_t *parent);
 /** Launcher icons, as many per line as fit in @a width pixels */
 lv_obj_t *eos_ui_icon_grid(lv_obj_t *parent, int width);
 int eos_ui_icon_columns(int width);

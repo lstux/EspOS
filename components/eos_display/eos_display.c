@@ -84,6 +84,13 @@ static esp_err_t start_backlight(void)
 
 int eos_display_brightness(void) { return s_brightness; }
 
+void eos_display_preview_brightness(int percent)
+{
+    if (percent < 0 || percent > 100) return;
+    s_brightness = percent;
+    apply_brightness();
+}
+
 esp_err_t eos_display_set_brightness(int percent)
 {
     if (percent < 0 || percent > 100) return ESP_ERR_INVALID_ARG;

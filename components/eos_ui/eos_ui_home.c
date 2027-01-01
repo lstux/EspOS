@@ -462,8 +462,12 @@ static void build_recents(lv_obj_t *content)
     lv_obj_set_style_pad_gap(tiles, eos_ui_px(8), 0);
     eos_ui_wifi_summary(text, sizeof(text));
     lv_obj_t *wifi_tile = add_tile(tiles, EOS_ICON_WIFI, text, open_wifi);
-    snprintf(text, sizeof(text), "%d %%", eos_display_brightness());
-    add_tile(tiles, EOS_ICON_BRIGHTNESS, text, change_brightness);
+    if (eos_ui_touch()) {
+        eos_ui_sliders(list);
+    } else {
+        snprintf(text, sizeof(text), "%d %%", eos_display_brightness());
+        add_tile(tiles, EOS_ICON_BRIGHTNESS, text, change_brightness);
+    }
 
     eos_wifi_status_t wifi;
     eos_wifi_status(&wifi);

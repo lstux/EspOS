@@ -187,7 +187,7 @@ For "revision v1.3", or anything below 3.0, build the firmware yourself with `jc
 
 The BOOT button goes back to the home screen. Camera, microphone, Ethernet, RS485 and the battery level are not used yet.
 
-**Sound.** The speaker goes through the ES8311 codec. The volume is in the settings, and is kept. In the shell:
+**Sound.** The speaker goes through the ES8311 codec. The volume has a slider in the quick settings (swipe down from the top) and in the settings, next to the brightness, and is kept. In the shell:
 
 | Command | Effect |
 |---|---|

@@ -143,7 +143,7 @@ static esp_err_t codec_start(uint32_t rate, uint8_t dac_osr)
     err |= write_reg(REG_SYS14, 0x1A);
     err |= write_reg(REG_SYS0D, 0x01);
     err |= write_reg(REG_ADC15, 0x40);
-    err |= write_reg(REG_DAC37, 0x08);
+    err |= write_reg(REG_DAC37, 0x18);         /* the DAC volume moves by small steps: no click when muting */
     err |= write_reg(REG_GP45, 0x00);
     (void)rate;
     return err == ESP_OK ? ESP_OK : ESP_FAIL;
@@ -184,18 +184,24 @@ int eos_audio_volume(void)
     return s_volume;
 }
 
-esp_err_t eos_audio_set_volume(int percent)
+static esp_err_t apply_volume(int percent)
 {
-    if (percent < 0) percent = 0;
-    if (percent > 100) percent = 100;
-    s_volume = percent;
-    char text[8];
-    snprintf(text, sizeof(text), "%d", percent);
-    eos_config_set(VOLUME_KEY, text);
+    s_volume = percent < 0 ? 0 : percent > 100 ? 100 : percent;
     esp_err_t err = ESP_OK;
     if (s_lock) xSemaphoreTake(s_lock, portMAX_DELAY);
-    if (s_rate) err = codec_volume(percent);
+    if (s_rate) err = codec_volume(s_volume);
     if (s_lock) xSemaphoreGive(s_lock);
+    return err;
+}
+
+void eos_audio_preview_volume(int percent) { apply_volume(percent); }
+
+esp_err_t eos_audio_set_volume(int percent)
+{
+    const esp_err_t err = apply_volume(percent);
+    char text[8];
+    snprintf(text, sizeof(text), "%d", s_volume);
+    eos_config_set(VOLUME_KEY, text);
     return err;
 }
 
@@ -212,7 +218,11 @@ uint32_t eos_audio_rate(void) { return s_rate; }
 static void close_locked(void)
 {
     if (!s_rate) return;
+    /* Quiet first, then the amplifier, then the codec: each of them clicks when cut in the middle of a sound */
+    codec_volume(0);
+    vTaskDelay(pdMS_TO_TICKS(50));
     if (eos_board()->speaker >= 0) gpio_set_level(eos_board()->speaker, 0);
+    vTaskDelay(pdMS_TO_TICKS(20));
     codec_stop();
     i2s_channel_disable(s_tx);
     i2s_del_channel(s_tx);
@@ -266,7 +276,7 @@ esp_err_t eos_audio_open(uint32_t rate)
     /* The codec needs MCLK to take its settings */
     vTaskDelay(pdMS_TO_TICKS(10));
     err = codec_start(rate, s_rates[entry].dac_osr);
-    if (err == ESP_OK) err = codec_volume(eos_audio_volume());
+    if (err == ESP_OK) err = codec_volume(0);
     if (err != ESP_OK) {
         i2s_channel_disable(s_tx);
         i2s_del_channel(s_tx);
@@ -274,8 +284,11 @@ esp_err_t eos_audio_open(uint32_t rate)
         goto done;
     }
     s_rate = rate;
-    vTaskDelay(pdMS_TO_TICKS(20));          /* the amplifier comes on once the output is steady, against the click */
+    /* The amplifier comes on while the DAC is muted and its output steady, then the volume comes up */
+    vTaskDelay(pdMS_TO_TICKS(20));
     if (board->speaker >= 0) gpio_set_level(board->speaker, 1);
+    vTaskDelay(pdMS_TO_TICKS(50));
+    err = codec_volume(eos_audio_volume());
 done:
     xSemaphoreGive(s_lock);
     return err;
