@@ -56,9 +56,9 @@ static int tone(int hz, int ms)
 }
 
 /* In the background, by eos_player: this only waits for the end */
-static int play(const char *path)
+static int play(const char *path, int from)
 {
-    esp_err_t err = eos_player_play(path);
+    esp_err_t err = eos_player_play_from(path, from);
     if (err != ESP_OK) {
         printf("sound: %s\n", err == ESP_ERR_NOT_FOUND ? "cannot open the file" : err == ESP_ERR_NOT_SUPPORTED ? "only .mp3, .m4a, .aac and .wav files, or an http address" : esp_err_to_name(err));
         return 1;
@@ -69,6 +69,7 @@ static int play(const char *path)
         vTaskDelay(pdMS_TO_TICKS(100));
         eos_player_status(&status);
         if (!told && status.rate) {
+            if (from) printf("from %d:%02d\n", status.seconds / 60, status.seconds % 60);
             if (status.duration) printf("%u Hz, %s, about %d:%02d. Ctrl+C or Esc to stop\n", (unsigned)status.rate, status.channels == 1 ? "mono" : "stereo",
                                         status.duration / 60, status.duration % 60);
             else printf("%u Hz, %s. Ctrl+C or Esc to stop\n", (unsigned)status.rate, status.channels == 1 ? "mono" : "stereo");
@@ -100,13 +101,14 @@ int cmd_sound(int argc, char **argv)
     } else if (strcmp(action, "tone") == 0 && argc <= 4) {
         const int hz = argc > 2 ? atoi(argv[2]) : 440, ms = argc > 3 ? atoi(argv[3]) : 1000;
         if (hz >= 50 && hz <= 15000 && ms > 0 && ms <= 60000) return tone(hz, ms);
-    } else if (strcmp(action, "play") == 0 && argc == 3) {
-        return play(argv[2]);
+    } else if (strcmp(action, "play") == 0 && (argc == 3 || argc == 4)) {
+        return play(argv[2], argc == 4 ? atoi(argv[3]) : 0);
     }
     printf("usage: sound [status]\n"
            "       sound volume [0-100]\n"
            "       sound tone [hz] [ms]      a test tone, 440 Hz for 1 s by default\n"
-           "       sound play <file|url>     MP3, AAC, 16-bit PCM WAV, or an address. Ctrl+C or Esc stops\n");
+           "       sound play <file|url> [seconds]\n"
+           "                                 MP3, AAC, 16-bit PCM WAV, or an address, from there. Ctrl+C or Esc stops\n");
     return 2;
 }
 #endif

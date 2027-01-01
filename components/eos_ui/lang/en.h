@@ -101,6 +101,9 @@
 #ifndef TXT_PODCASTS
 #define TXT_PODCASTS "Podcasts"
 #endif
+#ifndef TXT_PODCASTS_RESUME
+#define TXT_PODCASTS_RESUME "resumes at"
+#endif
 #ifndef TXT_PODCASTS_LOADING
 #define TXT_PODCASTS_LOADING "Loading..."
 #endif

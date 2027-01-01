@@ -189,7 +189,10 @@ static esp_err_t apply_volume(int percent)
     s_volume = percent < 0 ? 0 : percent > 100 ? 100 : percent;
     esp_err_t err = ESP_OK;
     if (s_lock) xSemaphoreTake(s_lock, portMAX_DELAY);
-    if (s_rate) err = codec_volume(s_volume);
+    if (s_rate) {
+        err = codec_volume(s_volume);
+        if (eos_board()->speaker >= 0) gpio_set_level(eos_board()->speaker, s_volume > 0);
+    }
     if (s_lock) xSemaphoreGive(s_lock);
     return err;
 }
@@ -286,7 +289,7 @@ esp_err_t eos_audio_open(uint32_t rate)
     s_rate = rate;
     /* The amplifier comes on while the DAC is muted and its output steady, then the volume comes up */
     vTaskDelay(pdMS_TO_TICKS(20));
-    if (board->speaker >= 0) gpio_set_level(board->speaker, 1);
+    if (board->speaker >= 0) gpio_set_level(board->speaker, eos_audio_volume() > 0);       /* off, not even a click */
     vTaskDelay(pdMS_TO_TICKS(50));
     err = codec_volume(eos_audio_volume());
 done:

@@ -151,6 +151,7 @@
 
 /* Podcasts */
 #define TXT_PODCASTS "Podcasts"
+#define TXT_PODCASTS_RESUME "reprise à"
 #define TXT_PODCASTS_LOADING "Chargement..."
 #define TXT_PODCASTS_FAILED "Impossible de lire ce flux"
 

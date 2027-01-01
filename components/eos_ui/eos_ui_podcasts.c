@@ -2,9 +2,11 @@
  * Podcasts: the feeds of podcasts.txt on the SD card, or else in /data, one "name | address" a line (without such a
  * file, a few public ones), then the latest episodes of the chosen one, played as they download by eos_player.
  * The feed is received by a task of its own and read as it arrives (eos_rss.c), not kept.
+ * An episode left before its end is taken up there again: its position is kept with the settings.
  */
 #include "eos_ui_priv.h"
 #include "eos_ui_text.h"
+#include "eos.h"
 #include "eos_audio.h"
 #include "eos_player.h"
 #include "eos_rss.h"
@@ -20,6 +22,9 @@
 #include "freertos/task.h"
 
 #define MOST_FEEDS 60
+#define KEEP_MS 10000       /* between two savings of the position */
+#define NOT_WORTH 30        /* seconds: less than this starts from the beginning */
+#define AGAIN 5             /* seconds heard again when taken up */
 
 static const char *const s_built_in[] = {
     "La Science, CQFD | https://radiofrance-podcast.net/podcast09/podcast_423b51d8-3f44-4b9a-b906-e0d14bdf0516.xml",
@@ -40,6 +45,8 @@ static int s_incoming_feed;
 static volatile bool s_failed;
 static bool s_waiting;                      /* for the feed of the screen */
 static bool s_started;                      /* an episode, whose failure is then to be said */
+static char s_episode[EOS_RSS_URL];         /* the address of the last one started here, empty once it was heard */
+static uint32_t s_kept_at;
 
 static lv_obj_t *s_title;                   /* only while a screen is shown */
 static lv_timer_t *s_watch;
@@ -117,6 +124,48 @@ static void start_fetch(int feed)
     }
 }
 
+/* ---- Positions ---- */
+
+/* The settings have short names: a hash of the address (FNV-1a) */
+static void key_of(const char *url, char key[12])
+{
+    uint32_t hash = 2166136261u;
+    for (; *url; url++) hash = (hash ^ (uint8_t)*url) * 16777619u;
+    snprintf(key, 12, "ep%08x", (unsigned)hash);
+}
+
+static int position_of(const char *url)
+{
+    char key[12], text[12];
+    key_of(url, key);
+    return eos_config_get(key, text, sizeof(text)) == ESP_OK ? atoi(text) : 0;
+}
+
+/* Of the episode that plays, if it still does; forgotten once it was heard to its end */
+static void keep_position(void)
+{
+    static eos_player_status_t status;      /* large: not on the stack */
+    if (!s_episode[0]) return;
+    eos_player_status(&status);
+    if (strcmp(status.path, s_episode) != 0) return;
+    char key[12], text[12];
+    key_of(s_episode, key);
+    if (status.ended) {
+        eos_config_erase(key);
+        s_episode[0] = 0;
+    } else if (status.seconds >= NOT_WORTH) {
+        snprintf(text, sizeof(text), "%d", status.seconds);
+        eos_config_set(key, text);
+    }
+}
+
+static void play_episode(const char *url, int from)
+{
+    strlcpy(s_episode, url, sizeof(s_episode));
+    s_kept_at = lv_tick_get();
+    s_started = eos_player_play_from(url, from) == ESP_OK;
+}
+
 /* ---- Screens ---- */
 
 static void set_volume(int percent, bool keep)
@@ -130,9 +179,27 @@ static void play_pause(lv_event_t *event)
     eos_player_status_t status;
     eos_player_status(&status);
     if (status.playing) eos_player_pause(!status.paused);
+    keep_position();
 }
 
-static void stop(lv_event_t *event) { eos_player_stop(); }
+static void stop(lv_event_t *event)
+{
+    keep_position();
+    eos_player_stop();
+}
+
+static void from_start(lv_event_t *event)
+{
+    static eos_player_status_t status;
+    eos_player_status(&status);
+    if (!s_episode[0] || strcmp(status.path, s_episode) != 0) return;
+    char key[12];
+    key_of(s_episode, key);
+    eos_config_erase(key);
+    static char url[EOS_RSS_URL];
+    strlcpy(url, s_episode, sizeof(url));
+    play_episode(url, 0);
+}
 
 static void add_button(lv_obj_t *bar, const char *text, lv_event_cb_t clicked)
 {
@@ -180,6 +247,7 @@ static lv_obj_t *build_page(lv_obj_t *content, const char *title)
     lv_obj_set_flex_flow(controls, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_column(controls, gap, 0);
     lv_obj_set_scrollable(controls, false);
+    add_button(controls, LV_SYMBOL_PREV, from_start);
     add_button(controls, LV_SYMBOL_PLAY " " LV_SYMBOL_PAUSE, play_pause);
     add_button(controls, LV_SYMBOL_STOP, stop);
     lv_obj_t *slider = eos_ui_slider(controls, LV_SYMBOL_VOLUME_MAX, 0, eos_audio_volume(), set_volume);
@@ -201,7 +269,10 @@ static void feed_chosen(lv_event_t *event)
 static void episode_chosen(lv_event_t *event)
 {
     const int i = (intptr_t)lv_event_get_user_data(event);
-    s_started = eos_player_play(s_episodes->episodes[i].url) == ESP_OK;
+    const char *url = s_episodes->episodes[i].url;
+    keep_position();                        /* of the one that it replaces */
+    const int from = position_of(url);
+    play_episode(url, from > AGAIN ? from - AGAIN : 0);
     if (s_started && s_title) lv_label_set_text(s_title, s_episodes->episodes[i].title);
 }
 
@@ -220,9 +291,11 @@ static void build_episodes(lv_obj_t *content)
     }
     for (int i = 0; i < s_episodes->count; i++) {
         const eos_episode_t *e = &s_episodes->episodes[i];
-        char detail[64];
+        char detail[96], resume[32] = "";
+        const int from = position_of(e->url);
+        if (from) snprintf(resume, sizeof(resume), "  -  " TXT_PODCASTS_RESUME " %d:%02d", from / 60, from % 60);
         /* "Sat, 19 Dec 2026 06:00:00 +0100": the day and the month are enough */
-        snprintf(detail, sizeof(detail), "%.11s%s%s", e->date, e->duration[0] ? "  -  " : "", e->duration);
+        snprintf(detail, sizeof(detail), "%.11s%s%s%s", e->date, e->duration[0] ? "  -  " : "", e->duration, resume);
         eos_ui_button(list, LV_SYMBOL_PLAY, e->title[0] ? e->title : e->url, detail, episode_chosen, (void *)(intptr_t)i);
     }
 }
@@ -242,6 +315,12 @@ static void show_episodes(void) { eos_ui_show(&s_episodes_screen); }
 /* The feed arrived, or failed: redraws the screen of the episodes, once */
 static void watch(lv_timer_t *timer)
 {
+    static eos_player_status_t now;
+    eos_player_status(&now);
+    if (now.ended || lv_tick_elaps(s_kept_at) >= KEEP_MS) {
+        s_kept_at = lv_tick_get();
+        keep_position();
+    }
     if (s_started && s_title) {
         eos_player_status_t status;
         eos_player_status(&status);

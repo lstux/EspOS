@@ -191,7 +191,7 @@ Le bouton BOOT ramène à l'accueil. La caméra, le micro, l'Ethernet, le RS485 
 |---|---|
 | `sound`, `sound volume 40` | montre l'état, règle le volume (0 à 100) |
 | `sound tone 440 1000` | un ton de test, en Hz et en ms |
-| `sound play /sd/musique.mp3` | lit un fichier MP3, AAC (.aac, .m4a) ou WAV PCM 16 bits, ou une adresse. Ctrl+C ou Échap arrête |
+| `sound play /sd/musique.mp3` | lit un fichier MP3, AAC (.aac, .m4a) ou WAV PCM 16 bits, ou une adresse ; un nombre de secondes ensuite démarre à cet endroit (MP3, .m4a). Ctrl+C ou Échap arrête |
 
 Le MP3 est décodé par [minimp3](https://github.com/lieff/minimp3) (CC0), l'AAC par [FAAD2](https://github.com/knik0/faad2) (GPL-2.0 ou ultérieure) : Code from FAAD2 is copyright (c) Nero AG, www.nero.com
 
@@ -199,7 +199,7 @@ Le MP3 est décodé par [minimp3](https://github.com/lieff/minimp3) (CC0), l'AAC
 
 **Webradios.** « Radio » dans « Apps » : des flux MP3, avec arrêt et un curseur de volume. La lecture continue quand on quitte l'app. Les stations sont celles de `radios.txt` sur la carte SD (ou dans `/data`), une ligne `nom | adresse` chacune ; sans ce fichier, quelques stations publiques de Radio France et de la radio slovaque. Flux MP3 et AAC ; le HLS et les listes de lecture ne sont pas suivis. Dans le shell, `sound play http://...` fait de même.
 
-**Podcasts.** « Podcasts » dans « Apps » : les flux de `podcasts.txt` sur la carte SD (ou dans `/data`), une ligne `nom | adresse du flux RSS` chacun (sans ce fichier, quelques émissions de Radio France), puis les 30 derniers épisodes, lus pendant qu'ils se téléchargent (MP3, ou AAC en .m4a comme les publie Radio France). Lecture et pause, arrêt, volume. L'endroit où l'on s'est arrêté dans un épisode n'est pas encore gardé.
+**Podcasts.** « Podcasts » dans « Apps » : les flux de `podcasts.txt` sur la carte SD (ou dans `/data`), une ligne `nom | adresse du flux RSS` chacun (sans ce fichier, quelques émissions de Radio France), puis les 30 derniers épisodes, lus pendant qu'ils se téléchargent (MP3, ou AAC en .m4a comme les publie Radio France). Lecture et pause, arrêt, volume. Un épisode quitté avant la fin reprend où il en était (MP3 et .m4a), et un bouton le recommence.
 
 ## Compiler
 
