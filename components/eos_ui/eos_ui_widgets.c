@@ -189,9 +189,22 @@ static void slider_moved(lv_event_t *event)
     set(value, lv_event_get_code(event) == LV_EVENT_RELEASED);
 }
 
+/* OK on the line, with the keys: a step up, and back to the least after 100 %. A finger uses the slider. */
+static void slider_stepped(lv_event_t *event)
+{
+    if (eos_ui_touching()) return;
+    lv_obj_t *row = lv_event_get_current_target(event), *slider = lv_obj_get_child(row, 1);
+    void (*set)(int, bool) = (void (*)(int, bool))lv_event_get_user_data(event);
+    const int now = lv_slider_get_value(slider);
+    const int value = now >= 100 ? lv_slider_get_min_value(slider) : LV_MIN((now / 25 + 1) * 25, 100);
+    lv_slider_set_value(slider, value, LV_ANIM_OFF);
+    lv_label_set_text_fmt(lv_obj_get_child(row, 2), "%d %%", value);
+    set(value, true);
+}
+
 lv_obj_t *eos_ui_slider(lv_obj_t *parent, const char *icon, int least, int value, void (*set)(int percent, bool keep))
 {
-    lv_obj_t *row = lv_obj_create(parent);
+    lv_obj_t *row = lv_button_create(parent);
     lv_obj_remove_style_all(row);
     lv_obj_set_size(row, lv_pct(100), eos_ui_px(44));
     lv_obj_set_style_radius(row, eos_ui_px(12), 0);
@@ -202,6 +215,9 @@ lv_obj_t *eos_ui_slider(lv_obj_t *parent, const char *icon, int least, int value
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_scrollable(row, false);
+    lv_obj_set_style_border_color(row, EOS_COLOR_ACCENT, 0);
+    lv_obj_set_style_border_width(row, eos_ui_px(3), LV_STATE_FOCUS_KEY);
+    lv_obj_add_event_cb(row, slider_stepped, LV_EVENT_CLICKED, (void *)set);
 
     lv_obj_t *image = lv_label_create(row);
     lv_label_set_text(image, icon);
