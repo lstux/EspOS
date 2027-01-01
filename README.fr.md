@@ -193,7 +193,7 @@ Le bouton BOOT ramène à l'accueil. La caméra, le micro, l'Ethernet, le RS485 
 | `sound tone 440 1000` | un ton de test, en Hz et en ms |
 | `sound play /sd/musique.mp3` | lit un fichier MP3, AAC (.aac, .m4a) ou WAV PCM 16 bits, ou une adresse ; un nombre de secondes ensuite démarre à cet endroit (MP3, .m4a). Ctrl+C ou Échap arrête |
 
-Le MP3 est décodé par [minimp3](https://github.com/lieff/minimp3) (CC0), l'AAC par [FAAD2](https://github.com/knik0/faad2) (GPL-2.0 ou ultérieure) : Code from FAAD2 is copyright (c) Nero AG, www.nero.com
+Le MP3 est décodé par [minimp3](https://github.com/lieff/minimp3) (CC0), l'AAC par [FAAD2](https://github.com/knik0/faad2) (GPL-2.0 ou ultérieure), les icônes et pochettes par [stb_image](https://github.com/nothings/stb) (domaine public) : Code from FAAD2 is copyright (c) Nero AG, www.nero.com
 
 **Musique.** Dans « Apps » : les fichiers MP3 et WAV de la carte SD et de `/data`, avec précédent, lecture ou pause, arrêt, suivant et le volume. La lecture continue quand on quitte l'app, et passe au fichier suivant à la fin. Ouvrir un tel fichier depuis « Fichiers » le joue.
 
