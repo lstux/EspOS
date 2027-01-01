@@ -53,6 +53,16 @@ static void read_list(void)
     }
 }
 
+/* For the alarm clock: @return false past the last one */
+bool eos_ui_radio_station(int index, const char **name, const char **url)
+{
+    if (index == 0 || !s_count) read_list();
+    if (index < 0 || index >= s_count) return false;
+    *name = s_stations[index].name;
+    *url = s_stations[index].url;
+    return true;
+}
+
 static void play(int index);
 
 static const char *title(void) { return s_name; }

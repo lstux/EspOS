@@ -103,9 +103,11 @@ static const struct { const char *icon, *name; uint32_t color; void (*show)(void
     { EOS_ICON_PAINT, TXT_PAINT, 0x3D8F7A, eos_ui_paint, eos_ui_paint_available },
 #if CONFIG_EOS_AUDIO
     { EOS_ICON_MUSIC, TXT_AUDIO, 0xB8702A, eos_ui_music, eos_audio_present },
+    { EOS_ICON_ALARM, TXT_ALARM, 0x8C3F6E, eos_ui_alarm, eos_audio_present },
 #endif
 #if CONFIG_EOS_UI_HUGE
     { EOS_ICON_IMAGES, TXT_IMAGES, 0x7A5AA8, eos_ui_images, eos_ui_images_available },
+    { EOS_ICON_WEATHER, TXT_WEATHER, 0x2F7FA8, eos_ui_weather, NULL },
 #endif
 };
 #define BUILT_IN_COUNT (int)(sizeof(s_built_in) / sizeof(s_built_in[0]))

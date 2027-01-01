@@ -67,8 +67,21 @@ bool eos_ui_touching(void);
 #define EOS_ICON_PODCASTS "\xEF\x8B\x8E"
 #define EOS_ICON_MUSIC "\xEF\x80\x81"
 #define EOS_ICON_IMAGES "\xEF\x80\xBE"
+#define EOS_ICON_ALARM "\xEF\x83\xB3"
+#define EOS_ICON_WEATHER "\xEF\x9B\x84"
 #define EOS_ICON_BLUETOOTH "\xEF\x8A\x93"
 #define EOS_ICON_COLOURS "\xEF\x94\xBF"
+
+/* ---- The alarm clock (boards with sound) ---- */
+
+void eos_ui_alarm(void);
+/** Starts watching the time, and adds the "alarm" command. Call with the display locked. */
+void eos_ui_alarm_start(void);
+bool eos_ui_radio_station(int index, const char **name, const char **url);
+void eos_ui_music_each(void (*visit)(const char *path, void *context), void *context);
+
+/* The weather (huge displays) */
+void eos_ui_weather(void);
 
 /* ---- Screens ---- */
 

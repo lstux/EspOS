@@ -556,6 +556,9 @@ esp_err_t eos_ui_start(void)
     eos_ui_navigation(true);
     eos_ui_home();
     lv_timer_create(every_second, 1000, NULL);
+#if CONFIG_EOS_AUDIO
+    eos_ui_alarm_start();
+#endif
     eos_display_unlock();
     return eos_ui_calibrate_start();
 }
