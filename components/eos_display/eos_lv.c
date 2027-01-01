@@ -12,7 +12,10 @@ lv_obj_t *eos_lv_begin(void)
     s_screen = lv_obj_create(NULL);
     if (s_screen) lv_screen_load(s_screen);
     eos_display_unlock();
-    if (s_screen) eos_key_grab(true);
+    if (s_screen) {
+        eos_touch_keep_pointer(true);       /* the keys are the app's, the touch screen stays LVGL's */
+        eos_key_grab(true);
+    }
     return s_screen;
 }
 
@@ -25,4 +28,5 @@ void eos_lv_end(void)
     s_screen = NULL;
     eos_display_unlock();
     eos_key_grab(false);
+    eos_touch_keep_pointer(false);
 }
