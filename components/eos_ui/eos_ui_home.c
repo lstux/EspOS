@@ -57,6 +57,8 @@ static void run(const char *path)
     eos_term_shell_run(command);
 }
 
+void eos_ui_run_app(const char *path) { run(path); }
+
 static void run_restarting_app(lv_event_t *event) { run(s_restarting_app); }
 
 static void build_confirmation(lv_obj_t *content)
@@ -124,6 +126,7 @@ static const struct { const char *icon, *name; uint32_t color; void (*show)(void
 #if CONFIG_EOS_UI_HUGE
     { EOS_ICON_IMAGES, TXT_IMAGES, 0x7A5AA8, eos_ui_images, eos_ui_images_available },
     { EOS_ICON_WEATHER, TXT_WEATHER, 0x2F7FA8, eos_ui_weather, NULL },
+    { EOS_ICON_STORE, TXT_STORE, 0x2C8F5A, eos_ui_store, NULL },
 #endif
 };
 #define BUILT_IN_COUNT (int)(sizeof(s_built_in) / sizeof(s_built_in[0]))
@@ -459,7 +462,7 @@ static void list_icons(void)
         "audio", "alarm",
 #endif
 #if CONFIG_EOS_UI_HUGE
-        "pictures", "weather",
+        "pictures", "weather", "store",
 #endif
     };
     _Static_assert(sizeof(ids) / sizeof(ids[0]) == BUILT_IN_COUNT, "a name for each app of the system");

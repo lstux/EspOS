@@ -205,6 +205,21 @@
 #define TXT_PLACES_CANCEL "Annuler"
 #define TXT_PLACES_YES "Désinstaller"
 
+/* Store */
+#define TXT_STORE "Store"
+#define TXT_STORE_LOADING "Lecture du catalogue..."
+#define TXT_STORE_NONE "Aucune application proposée pour cette carte"
+#define TXT_STORE_OLD_SYSTEM "Ces applications demandent une version plus récente d'EspOS"
+#define TXT_STORE_DAMAGED "Le fichier reçu n'est pas celui du catalogue"
+#define TXT_STORE_FAILED "Pas de réponse. Vérifiez le Wi-Fi."
+#define TXT_STORE_AGAIN "Réessayer"
+#define TXT_STORE_INSTALL "Installer"
+#define TXT_STORE_UPDATE "Mettre à jour"
+#define TXT_STORE_OPEN "Ouvrir"
+#define TXT_STORE_REMOVE "Désinstaller"
+#define TXT_STORE_INSTALLING "Installation..."
+#define TXT_STORE_REMOVING "Désinstallation..."
+
 /* Start */
 #define TXT_BOOT_APPS "Applications"
 #define TXT_BOOT_WIFI "Wi-Fi"

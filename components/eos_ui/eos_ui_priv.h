@@ -69,6 +69,7 @@ bool eos_ui_touching(void);
 #define EOS_ICON_IMAGES "\xEF\x80\xBE"
 #define EOS_ICON_ALARM "\xEF\x83\xB3"
 #define EOS_ICON_WEATHER "\xEF\x9B\x84"
+#define EOS_ICON_STORE "\xEF\x95\x8E"
 #define EOS_ICON_BLUETOOTH "\xEF\x8A\x93"
 #define EOS_ICON_COLOURS "\xEF\x94\xBF"
 
@@ -95,6 +96,10 @@ void eos_ui_places_add(const char *id, bool removable);
 void eos_ui_places_build(lv_obj_t *content, lv_obj_t *pager, lv_obj_t *dock, int width, int height, lv_obj_t *(*make)(lv_obj_t *grid, int index), void (*again)(void));
 bool eos_ui_places_editing(void);
 void eos_ui_places_leave(void);
+
+/* The store (huge displays), and running an app as the icons do */
+void eos_ui_store(void);
+void eos_ui_run_app(const char *path);
 
 /* ---- Screens ---- */
 

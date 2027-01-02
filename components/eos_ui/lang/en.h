@@ -247,6 +247,47 @@
 #define TXT_PLACES_YES "Uninstall"
 #endif
 
+/* Store */
+#ifndef TXT_STORE
+#define TXT_STORE "Store"
+#endif
+#ifndef TXT_STORE_LOADING
+#define TXT_STORE_LOADING "Reading the catalog..."
+#endif
+#ifndef TXT_STORE_NONE
+#define TXT_STORE_NONE "No app offered for this board"
+#endif
+#ifndef TXT_STORE_OLD_SYSTEM
+#define TXT_STORE_OLD_SYSTEM "These apps need a newer EspOS"
+#endif
+#ifndef TXT_STORE_DAMAGED
+#define TXT_STORE_DAMAGED "What was received is not what the catalog says"
+#endif
+#ifndef TXT_STORE_FAILED
+#define TXT_STORE_FAILED "No answer. Check the Wi-Fi."
+#endif
+#ifndef TXT_STORE_AGAIN
+#define TXT_STORE_AGAIN "Try again"
+#endif
+#ifndef TXT_STORE_INSTALL
+#define TXT_STORE_INSTALL "Install"
+#endif
+#ifndef TXT_STORE_UPDATE
+#define TXT_STORE_UPDATE "Update"
+#endif
+#ifndef TXT_STORE_OPEN
+#define TXT_STORE_OPEN "Open"
+#endif
+#ifndef TXT_STORE_REMOVE
+#define TXT_STORE_REMOVE "Uninstall"
+#endif
+#ifndef TXT_STORE_INSTALLING
+#define TXT_STORE_INSTALLING "Installing..."
+#endif
+#ifndef TXT_STORE_REMOVING
+#define TXT_STORE_REMOVING "Removing..."
+#endif
+
 /* Start */
 #ifndef TXT_BOOT_APPS
 #define TXT_BOOT_APPS "Apps"

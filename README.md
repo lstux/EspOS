@@ -205,6 +205,8 @@ MP3 is decoded by [minimp3](https://github.com/lieff/minimp3) (CC0), AAC by [FAA
 
 **Moving the icons.** On the large displays, a long press on an icon of the home screen starts the editing: drag it to any place, hold it at a side for the next page, or drop it in the bin, which uninstalls an app of the card and hides what is part of the system ("Show all" brings it back).
 
+**Store.** `store` lists the apps that can be installed over the network, `store install snake` installs or updates one, `store remove` removes it; on the large displays, "Store" in "Apps" does the same by touch. The catalog of the board is published with each release (`store/apps.json`, `tools/store.py`), over https, and every file is checked against its SHA-256. Apps run with all the rights of the system: `store url` is for tests.
+
 **Audio.** "Audio" in "Apps" holds three tabs, the music of the card, the web radios and the podcasts, over one bar: what plays, previous, play and pause, stop, next, volume. It goes on when the app is left. A spectrum moves with the sound above the bar: touch it for a large view, and touch again for the VU meter, flying stars and the halo, then the list comes back.
 
 **Web radios.** In the "Radio" tab: MP3 streams, with stop and a volume slider. It goes on when the app is left. The stations are those of `radios.txt` on the SD card (or in `/data`), one `name | address | icon` a line (the icon is optional: an address or a file, JPEG, PNG or GIF); without it, a few public ones from Radio France and from the Slovak radio. MP3 and AAC streams; HLS and playlists are not followed. In the shell, `sound play http://...` does the same.
