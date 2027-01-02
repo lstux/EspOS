@@ -2,7 +2,7 @@
 
 *Cette documentation en français correspond à une compilation en français : `EOS_LANG=fr tools/build.sh os …` (voir [README.md](README.md), section « Languages »). Les versions publiées sur GitHub sont en anglais.*
 
-Socle réutilisable pour ESP32, ESP32-S3 et ESP32-P4 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.18.0.
+Socle réutilisable pour ESP32, ESP32-S3 et ESP32-P4 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.19.0.
 
 ![L'interface dans l'émulateur](docs/ecran.png)
 
