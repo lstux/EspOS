@@ -1,0 +1,8 @@
+[
+  { "id": "snake", "dir": "apps/snake", "name": "Snake", "needs": "display",
+    "en": "The snake, with buttons, keys or a gamepad.", "fr": "Le serpent, aux boutons, au clavier ou à la manette." },
+  { "id": "orol", "dir": "apps/orol", "name": "Orol", "boards": ["jc1060p470_rev3"],
+    "en": "An eagle through rings over the mountains.", "fr": "Un aigle à travers des anneaux au-dessus des montagnes." },
+  { "id": "slovingo", "dir": "external/Slovingo/esp32/espos/slovingo", "name": "Slovingo", "boards": ["jc1060p470_rev3", "jc4880p443_rev3"],
+    "en": "Language courses: sheets to read and exercises.", "fr": "Cours de langues : fiches à lire et exercices." }
+]

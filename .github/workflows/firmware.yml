@@ -33,6 +33,11 @@ jobs:
         board: ${{ fromJSON(inputs.boards) }}
     steps:
       - uses: actions/checkout@v7
+      # The store also offers apps that live in their own repository
+      - uses: actions/checkout@v7
+        with:
+          repository: lstux/Slovingo
+          path: external/Slovingo
       - uses: actions/cache@v6
         with:
           path: /tmp/ccache
@@ -55,6 +60,7 @@ jobs:
         run: |
           . "$IDF_PATH/export.sh" > /dev/null
           python tools/package.py ${{ matrix.board }} "${REVISION::7}"
+          python tools/store.py ${{ matrix.board }}
       - uses: actions/upload-artifact@v7
         with:
           name: espos-${{ matrix.board }}
