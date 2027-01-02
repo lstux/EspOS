@@ -254,6 +254,8 @@ static void refresh_system(void)
 static void add_system_card(lv_obj_t *parent)
 {
     static const char *const names[ROWS] = { "CPU 0", "CPU 1", "RAM", "PSRAM", TXT_SYSTEM_DATA, TXT_SYSTEM_SD };
+    /* Where there is no room for them: a chip, a memory bar, layers, a disk and a card */
+    static const char *const icons[ROWS] = { "\xEF\x8B\x9B 0", "\xEF\x8B\x9B 1", "\xEF\x94\xB8", "\xEF\x97\xBD", LV_SYMBOL_DRIVE, LV_SYMBOL_SD_CARD };
     lv_obj_t *card = lv_obj_create(parent);
     lv_obj_remove_style_all(card);
     lv_obj_set_size(card, lv_pct(100), LV_SIZE_CONTENT);
@@ -271,7 +273,7 @@ static void add_system_card(lv_obj_t *parent)
         lv_obj_set_size(s_row[i], lv_pct(s_compact ? 47 : 100), lv_font_get_line_height(eos_ui_layout()->text) + eos_ui_px(2));
         lv_obj_set_scrollable(s_row[i], false);
         lv_obj_t *name = add_label(s_row[i], eos_ui_layout()->text);
-        lv_label_set_text(name, s_compact && i == ROW_SD ? "SD" : names[i]);
+        lv_label_set_text(name, s_compact ? icons[i] : names[i]);
         s_value[i] = add_label(s_row[i], eos_ui_layout()->text);
         lv_obj_align(s_value[i], LV_ALIGN_TOP_RIGHT, 0, 0);
         s_gauge[i] = lv_bar_create(s_row[i]);
