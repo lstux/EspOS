@@ -188,6 +188,13 @@
 #define TXT_SKY_SNOW "Neige"
 #define TXT_SKY_STORM "Orage"
 
+/* Home: the machine */
+#define TXT_SYSTEM_FREE_KB "%u / %u Ko libres"
+#define TXT_SYSTEM_FREE_MB "%u / %u Mo libres"
+#define TXT_SYSTEM_FREE_GB "%u,%u / %u,%u Go libres"
+#define TXT_SYSTEM_DATA "Interne"
+#define TXT_SYSTEM_SD "Carte SD"
+
 /* Start */
 #define TXT_BOOT_APPS "Applications"
 #define TXT_BOOT_WIFI "Wi-Fi"

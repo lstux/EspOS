@@ -500,7 +500,7 @@ static int orol_main(int argc, char **argv)
             since = now;
             frames = 0;
         }
-        if (!(frames & 31)) vTaskDelay(1);        /* the system's turn: a tick lasts 10 ms, too long for each image */
+        if (!(frames & 31)) vTaskDelay(1);        /* the system's turn, now and then */
     }
     eos_gfx_end();
     land_end();

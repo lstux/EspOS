@@ -13,8 +13,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "esp_heap_caps.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 static void show_apps(void);
+static lv_obj_t *add_label(lv_obj_t *parent, const lv_font_t *font);
 
 static void open_screen(lv_event_t *event)
 {
@@ -149,6 +153,128 @@ static void set_text(lv_obj_t *label, const char *text)
     if (label && strcmp(lv_label_get_text(label), text) != 0) lv_label_set_text(label, text);
 }
 
+/* ---- What the machine is doing, on the huge displays: from what changes all the time to what hardly does ---- */
+
+#define USAGE_MS 30000          /* the room of a large card takes a while to count */
+
+typedef enum { ROW_CPU0, ROW_CPU1, ROW_RAM, ROW_PSRAM, ROW_DATA, ROW_SD, ROWS } row_t;
+
+static lv_obj_t *s_row[ROWS], *s_value[ROWS], *s_gauge[ROWS];
+
+/* @param used of 100 */
+static void set_row(row_t row, const char *value, int used)
+{
+    if (!s_row[row]) return;
+    lv_obj_set_hidden(s_row[row], used < 0);
+    if (used < 0) return;
+    set_text(s_value[row], value);
+    lv_bar_set_value(s_gauge[row], used, LV_ANIM_OFF);
+    lv_obj_set_style_bg_color(s_gauge[row], used >= 90 ? lv_color_hex(0xe8604c) : used >= 70 ? lv_color_hex(0xf2c14e) : EOS_COLOR_ACCENT, LV_PART_INDICATOR);
+}
+
+/* The load of a core since the last time: what its idle task didn't get. -1 without the counters */
+static int load_of(int core)
+{
+#if CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS
+    static uint32_t idle[2], when[2];
+    if (core >= portNUM_PROCESSORS) return -1;
+    const uint32_t now = (uint32_t)portGET_RUN_TIME_COUNTER_VALUE(), counted = (uint32_t)ulTaskGetIdleRunTimeCounterForCore(core);
+    const uint32_t elapsed = now - when[core], rested = counted - idle[core];
+    when[core] = now;
+    idle[core] = counted;
+    return elapsed ? LV_CLAMP(0, 100 - (int)(100ull * rested / elapsed), 100) : 0;
+#else
+    return -1;
+#endif
+}
+
+static void memory_row(row_t row, uint32_t caps)
+{
+    const size_t total = heap_caps_get_total_size(caps), left = heap_caps_get_free_size(caps);
+    char text[48];
+    if (total >= 4 * 1024 * 1024) snprintf(text, sizeof(text), TXT_SYSTEM_FREE_MB, (unsigned)(left >> 20), (unsigned)(total >> 20));
+    else snprintf(text, sizeof(text), TXT_SYSTEM_FREE_KB, (unsigned)(left >> 10), (unsigned)(total >> 10));
+    set_row(row, text, total ? (int)(100ull * (total - left) / total) : -1);
+}
+
+static void storage_row(row_t row, const char *path)
+{
+    static uint64_t total[2], used[2];
+    static uint32_t counted[2];
+    static bool mounted[2];
+    const int which = row == ROW_SD;
+    size_t count;
+    const eos_mount_t *mounts;
+    count = eos_fs_mounts(&mounts);
+    bool there = false;
+    for (size_t i = 0; i < count; i++) there |= mounts[i].mounted && !strcmp(mounts[i].path, path);
+    if (there && (!mounted[which] || lv_tick_elaps(counted[which]) >= USAGE_MS)) {
+        there = eos_fs_usage(path, &total[which], &used[which]) == ESP_OK;
+        counted[which] = lv_tick_get();
+    }
+    mounted[which] = there;
+    if (!there || !total[which]) {
+        set_row(row, "", -1);
+        return;
+    }
+    char text[48];
+    const uint64_t left = total[which] - used[which];
+    if (total[which] >= 1ull << 30) {
+        /* In tenths */
+        const unsigned room = (unsigned)(left * 10 >> 30), all = (unsigned)(total[which] * 10 >> 30);
+        snprintf(text, sizeof(text), TXT_SYSTEM_FREE_GB, room / 10, room % 10, all / 10, all % 10);
+    } else {
+        snprintf(text, sizeof(text), TXT_SYSTEM_FREE_KB, (unsigned)(left >> 10), (unsigned)(total[which] >> 10));
+    }
+    set_row(row, text, (int)(100 * used[which] / total[which]));
+}
+
+static void refresh_system(void)
+{
+    if (!s_row[ROW_RAM]) return;
+    for (int core = 0; core < 2; core++) {
+        const int load = load_of(core);
+        char text[24];
+        snprintf(text, sizeof(text), "%d %%", load);
+        set_row(ROW_CPU0 + core, text, load);
+    }
+    memory_row(ROW_RAM, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    memory_row(ROW_PSRAM, MALLOC_CAP_SPIRAM);
+    storage_row(ROW_DATA, "/data");
+    storage_row(ROW_SD, "/sd");
+}
+
+static void add_system_card(lv_obj_t *parent)
+{
+    static const char *const names[ROWS] = { "CPU 0", "CPU 1", "RAM", "PSRAM", TXT_SYSTEM_DATA, TXT_SYSTEM_SD };
+    lv_obj_t *card = lv_obj_create(parent);
+    lv_obj_remove_style_all(card);
+    lv_obj_set_size(card, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_style_pad_all(card, eos_ui_px(7), 0);
+    lv_obj_set_style_pad_row(card, eos_ui_px(2), 0);
+    lv_obj_set_style_radius(card, eos_ui_px(14), 0);
+    lv_obj_set_style_bg_color(card, EOS_COLOR_SURFACE, 0);
+    lv_obj_set_style_bg_opa(card, LV_OPA_70, 0);
+    lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_scrollable(card, false);
+    for (int i = 0; i < ROWS; i++) {
+        s_row[i] = lv_obj_create(card);
+        lv_obj_remove_style_all(s_row[i]);
+        lv_obj_set_size(s_row[i], lv_pct(100), lv_font_get_line_height(eos_ui_layout()->text) + eos_ui_px(2));
+        lv_obj_set_scrollable(s_row[i], false);
+        lv_obj_t *name = add_label(s_row[i], eos_ui_layout()->text);
+        lv_label_set_text(name, names[i]);
+        s_value[i] = add_label(s_row[i], eos_ui_layout()->text);
+        lv_obj_align(s_value[i], LV_ALIGN_TOP_RIGHT, 0, 0);
+        s_gauge[i] = lv_bar_create(s_row[i]);
+        lv_obj_set_size(s_gauge[i], lv_pct(100), eos_ui_px(3));
+        lv_obj_align(s_gauge[i], LV_ALIGN_BOTTOM_MID, 0, 0);
+        lv_obj_set_style_bg_color(s_gauge[i], EOS_COLOR_BACKGROUND, 0);
+        lv_obj_set_style_bg_opa(s_gauge[i], LV_OPA_COVER, 0);
+        lv_obj_set_clickable(s_gauge[i], false);
+    }
+}
+
 static void refresh_home(void)
 {
     char text[160];
@@ -161,9 +287,12 @@ static void refresh_home(void)
     eos_wifi_status(&wifi);
     eos_info_t info;
     eos_info(&info);
-    snprintf(text, sizeof(text), LV_SYMBOL_WIFI "  %s\n%s\n" LV_SYMBOL_DRIVE "  " TXT_FREE_KB, network,
-             wifi.state == EOS_WIFI_CONNECTED ? wifi.ip : wifi.ap_active ? wifi.ap_ip : "", (unsigned)(info.ram_free >> 10));
+    const char *ip = wifi.state == EOS_WIFI_CONNECTED ? wifi.ip : wifi.ap_active ? wifi.ap_ip : "";
+    /* With the gauges under it, the card is about the network alone */
+    if (s_row[ROW_RAM]) snprintf(text, sizeof(text), LV_SYMBOL_WIFI "  %s\n%s", network, ip);
+    else snprintf(text, sizeof(text), LV_SYMBOL_WIFI "  %s\n%s\n" LV_SYMBOL_DRIVE "  " TXT_FREE_KB, network, ip, (unsigned)(info.ram_free >> 10));
     set_text(s_card, text);
+    refresh_system();
 }
 
 static lv_obj_t *add_label(lv_obj_t *parent, const lv_font_t *font)
@@ -242,8 +371,8 @@ static void add_card(lv_obj_t *parent)
 {
     s_card = add_label(parent, eos_ui_layout()->text);
     lv_obj_set_width(s_card, lv_pct(100));
-    lv_obj_set_style_margin_top(s_card, eos_ui_px(12), 0);
-    lv_obj_set_style_pad_all(s_card, eos_ui_px(12), 0);
+    lv_obj_set_style_margin_top(s_card, eos_ui_layout()->level == EOS_UI_HUGE ? 0 : eos_ui_px(12), 0);
+    lv_obj_set_style_pad_all(s_card, eos_ui_px(eos_ui_layout()->level == EOS_UI_HUGE ? 7 : 12), 0);
     lv_obj_set_style_radius(s_card, eos_ui_px(14), 0);
     lv_obj_set_style_bg_color(s_card, EOS_COLOR_SURFACE, 0);
     lv_obj_set_style_bg_opa(s_card, LV_OPA_70, 0);
@@ -342,6 +471,7 @@ static void build_huge_home(lv_obj_t *content)
     s_time = add_label(widgets, eos_ui_layout()->clock);
     s_date = add_label(widgets, eos_ui_layout()->text);
     add_card(widgets);
+    add_system_card(widgets);
     refresh_home();
     lv_obj_update_layout(content);
     const int top = wide ? margin : lv_obj_get_height(widgets);
@@ -388,6 +518,7 @@ static void build_huge_home(lv_obj_t *content)
 static void build_home(lv_obj_t *content)
 {
     s_time = s_date = s_card = NULL;
+    memset(s_row, 0, sizeof(s_row));
     switch (eos_ui_layout()->level) {
         case EOS_UI_SMALL: {
             lv_obj_t *grid = eos_ui_icon_grid(content, eos_ui_width());

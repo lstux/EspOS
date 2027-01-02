@@ -204,6 +204,23 @@
 #define TXT_SKY_STORM "Thunderstorm"
 #endif
 
+/* Home: the machine */
+#ifndef TXT_SYSTEM_FREE_KB
+#define TXT_SYSTEM_FREE_KB "%u / %u KB free"
+#endif
+#ifndef TXT_SYSTEM_FREE_MB
+#define TXT_SYSTEM_FREE_MB "%u / %u MB free"
+#endif
+#ifndef TXT_SYSTEM_FREE_GB
+#define TXT_SYSTEM_FREE_GB "%u.%u / %u.%u GB free"
+#endif
+#ifndef TXT_SYSTEM_DATA
+#define TXT_SYSTEM_DATA "Internal"
+#endif
+#ifndef TXT_SYSTEM_SD
+#define TXT_SYSTEM_SD "SD card"
+#endif
+
 /* Start */
 #ifndef TXT_BOOT_APPS
 #define TXT_BOOT_APPS "Apps"
