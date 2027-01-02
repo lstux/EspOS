@@ -11,6 +11,9 @@ and `test_qemu.py <part>` only one of them: system, web or displays.
 """
 import base64
 import codecs
+import functools
+import hashlib
+import http.server
 import json
 import os
 import re
@@ -478,10 +481,51 @@ def test_elf(b):
     check("run by path, into a file", (b.run("app run /sd/bin/hello.elf > /data/out"), b.run("cat /data/out")), lambda t: "Hello from" in t[1])
     b.run("rm /data/out")
     check("a file that isn't an app", b.run("junk"), has("cannot be loaded"))
-    before = free_ram(b)
-    for _ in range(20):
-        after = free_ram(b)
-    check(f"20 runs leak no memory ({before} then {after} bytes)", before - after, lambda lost: lost < 80)     # the heap moves by a few bytes
+    # The heap moves by a few bytes, and the network can take some once while this is measured: a leak loses every time
+    for _ in range(2):
+        before = free_ram(b)
+        for _ in range(20):
+            after = free_ram(b)
+        if before - after < 80:
+            break
+    check(f"20 runs leak no memory ({before} then {after} bytes)", before - after, lambda lost: lost < 80)
+
+
+def test_store(b, workdir):
+    """A catalog served by this computer: install, update, refuse what is damaged, remove"""
+    site = Path(workdir) / "store"
+    site.mkdir(exist_ok=True)
+    app = (BUILD / "m5stack_core/elf-hello/hello.app.elf").read_bytes()
+    abi = int(re.search(r"#define EOS_ABI_VERSION (\d+)", (BUILD.parent / "components/eos_core/include/eos.h").read_text())[1])
+
+    def publish(data, sha256=None):
+        (site / "greet.elf").write_bytes(data)
+        entry = {"id": "greet", "name": "Greet", "about": {"en": "Says hello."}, "size": len(data),
+                 "sha256": sha256 or hashlib.sha256(data).hexdigest()}
+        # an id that would lead out of the apps' folder is left out
+        (site / "catalog.json").write_text(json.dumps({"abi": abi, "apps": [entry, dict(entry, id="../out")]}))
+
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+    publish(app)
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(site)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        b.run(f"store url http://10.0.2.2:{server.server_port}/")
+        check("store: the catalog, without what has a bad name", b.run("store"), lambda t: "greet" in t and "Says hello." in t and "out" not in t)
+        check("store: install", b.run("store install greet"), has("Greet installed"))
+        check("store: installed, and it runs", (b.run("store"), b.run("app run /sd/bin/greet.elf")), lambda t: "installed" in t[0] and "Hello from" in t[1])
+        publish(app + b"\0")
+        check("store: a newer one is offered", b.run("store"), has("update"))
+        publish(app + b"\0", sha256="0" * 64)
+        check("store: what differs from the catalog is refused", (b.run("store install greet"), b.run("ls /sd/bin")),
+              lambda t: "not what the catalog says" in t[0] and "greet.elf" in t[1] and ".new" not in t[1])
+        check("store: remove", (b.run("store remove greet"), b.run("ls /sd/bin")), lambda t: "Greet removed" in t[0] and "greet" not in t[1])
+        b.run("store url default")
+    finally:
+        server.shutdown()
 
 
 def test_screen(b):
@@ -788,20 +832,6 @@ def test_huge(b):
     b.run("keys send delete 4 - ( 2 enter")
     check("huge: calculation with a finger", look(*display) == result, True)
     touch(512, 575)
-    touch(449, 285)                                     # Mines
-    closed = look(*grid)
-    touch(500, 300, 900)
-    flagged = look(*grid)
-    check("huge: a long touch puts a flag", flagged != closed, True)
-    touch(500, 300)
-    check("huge: a flag stops a touch", look(*grid) == flagged, True)
-    touch(785, 70)                                      # the flags
-    touch(500, 300)
-    touch(785, 70)
-    check("huge: the flag removed with the other touch", look(*grid) == closed, True)
-    touch(500, 300)
-    check("huge: a touch digs", look(*grid) != closed, True)
-    touch(512, 575)
 
     touch(500, 485)                                     # Terminal
     b.run('keys send "echo typed > /data/h.txt" enter')
@@ -1083,6 +1113,7 @@ def part_web(b, workdir):
     test_gpio(b)
     test_network_name_and_time(b)
     test_elf(b)
+    test_store(b, workdir)
     test_standalone(b)
     print(b.run("info"))
     b.run("theme light blue")

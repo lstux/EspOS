@@ -3,6 +3,7 @@
 #include "eos_ui_text.h"
 #include "eos.h"
 #include "eos_apps.h"
+#include "eos_store.h"
 #include "eos_audio.h"
 #include "eos_board.h"
 #include "eos_display.h"
@@ -57,6 +58,8 @@ static void run(const char *path)
     eos_term_shell_run(command);
 }
 
+void eos_ui_run_app(const char *path) { run(path); }
+
 static void run_restarting_app(lv_event_t *event) { run(s_restarting_app); }
 
 static void build_confirmation(lv_obj_t *content)
@@ -98,7 +101,7 @@ static lv_obj_t *add_app(lv_obj_t *grid, const char *path)
     static const uint32_t colors[] = { 0x3E7BD6, 0xC2553D, 0x8A5CC9, 0xB57A1C, 0x2C8F9E, 0xB8437A };
     char *copy = strdup(path);
     if (!copy) return NULL;
-    char name[40];
+    char name[48];
     strlcpy(name, strrchr(path, '/') + 1, sizeof(name));
     char *dot = strrchr(name, '.');
     if (dot) *dot = '\0';
@@ -106,8 +109,12 @@ static lv_obj_t *add_app(lv_obj_t *grid, const char *path)
     unsigned sum = 0;
     for (const char *c = name; *c; c++) sum = sum * 31 + (unsigned char)*c;
     const char letter[] = { toupper((unsigned char)name[0]), '\0' };
-    lv_obj_t *icon = eos_ui_icon(grid, letter, eos_ui_layout()->big, lv_color_hex(colors[sum % 6]), is_standalone(path) ? LV_SYMBOL_REFRESH : NULL,
-                                 name, open_app, copy);
+    /* The store's symbol on the huge displays, which have them; else the first letter */
+    char symbol[8];
+    uint32_t color = colors[sum % 6];
+    const bool drawn = eos_ui_layout()->level == EOS_UI_HUGE && eos_store_icon(path, symbol, &color, name);
+    lv_obj_t *icon = eos_ui_icon(grid, drawn ? symbol : letter, drawn ? eos_ui_layout()->icons : eos_ui_layout()->big, lv_color_hex(color),
+                                 is_standalone(path) ? LV_SYMBOL_REFRESH : NULL, name, open_app, copy);
     lv_obj_add_event_cb(icon, free_path, LV_EVENT_DELETE, copy);
     return icon;
 }
@@ -115,7 +122,9 @@ static lv_obj_t *add_app(lv_obj_t *grid, const char *path)
 /* The apps that are part of the system */
 static const struct { const char *icon, *name; uint32_t color; void (*show)(void); bool (*available)(void); } s_built_in[] = {
     { EOS_ICON_CALCULATOR, TXT_CALCULATOR, 0x5B6B8C, eos_ui_calc, NULL },
+#if !CONFIG_EOS_UI_HUGE          /* on the large displays, an app of the store */
     { EOS_ICON_MINES, TXT_MINES, 0xC2553D, eos_ui_mines, NULL },
+#endif
     { EOS_ICON_PAINT, TXT_PAINT, 0x3D8F7A, eos_ui_paint, eos_ui_paint_available },
 #if CONFIG_EOS_AUDIO
     { EOS_ICON_MUSIC, TXT_AUDIO, 0xB8702A, eos_ui_music, eos_audio_present },
@@ -123,7 +132,7 @@ static const struct { const char *icon, *name; uint32_t color; void (*show)(void
 #endif
 #if CONFIG_EOS_UI_HUGE
     { EOS_ICON_IMAGES, TXT_IMAGES, 0x7A5AA8, eos_ui_images, eos_ui_images_available },
-    { EOS_ICON_WEATHER, TXT_WEATHER, 0x2F7FA8, eos_ui_weather, NULL },
+    { EOS_ICON_STORE, TXT_STORE, 0x2C8F5A, eos_ui_store, NULL },
 #endif
 };
 #define BUILT_IN_COUNT (int)(sizeof(s_built_in) / sizeof(s_built_in[0]))
@@ -454,12 +463,16 @@ static void list_app(const char *path, bool standalone, void *unused)
 
 static void list_icons(void)
 {
-    static const char *const ids[] = { "calculator", "mines", "paint",
+    static const char *const ids[] = { "calculator",
+#if !CONFIG_EOS_UI_HUGE
+        "mines",
+#endif
+        "paint",
 #if CONFIG_EOS_AUDIO
         "audio", "alarm",
 #endif
 #if CONFIG_EOS_UI_HUGE
-        "pictures", "weather",
+        "pictures", "store",
 #endif
     };
     _Static_assert(sizeof(ids) / sizeof(ids[0]) == BUILT_IN_COUNT, "a name for each app of the system");

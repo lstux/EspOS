@@ -1,24 +1,30 @@
 /*
  * The weather of a town: now, the next hours and six days, from Open-Meteo (open-meteo.com, no account). The town is
- * Lyon until another is chosen. The pictures of the sky are drawn, not stored.
+ * Lyon until another is chosen. The pictures of the sky are drawn, not stored. An app of the store, for the large
+ * displays: its screen is made with LVGL, and the network is worked by its own task, the display going on meanwhile.
  */
-#include "eos_ui_priv.h"
-#include "eos_ui_text.h"
-#include "eos.h"
-#include "eos_http.h"
-
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "eos_app.h"
+#include "eos_http.h"
+#include "eos_input.h"
+#include "eos_lv.h"
 #include "cJSON.h"
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
+
+/* In the language of the system */
+#define T(english, french) (strcmp(eos_language(), "fr") ? (english) : (french))
+#define PX(length) ((length) * 8 / 5)
+#define INK lv_color_white()
+#define MUTED lv_color_hex(0x93a8a2)
+#define SURFACE lv_color_hex(0x25332f)
+#define PAPER lv_color_hex(0x121c19)
 
 #define KEY "weather"
 #define HOURS 8
 #define DAYS 6
-#define TOWNS 8
+#define TOWNS 6
 #define FRESH_MS (15 * 60 * 1000)
 
 typedef enum { SKY_CLEAR, SKY_PARTLY, SKY_CLOUDY, SKY_FOG, SKY_DRIZZLE, SKY_RAIN, SKY_SNOW, SKY_STORM } sky_t;
@@ -33,61 +39,41 @@ typedef struct {
 
 typedef struct { char name[96]; float latitude, longitude; } town_t;
 
-static town_t s_town;
+static town_t s_town, s_found[TOWNS];
 static forecast_t s_forecast;
 static bool s_known, s_failed;
-static uint32_t s_received_at;
-
-/* One request at a time, by a task of its own: it owns s_url and s_answer until it clears s_busy */
-static char s_url[420];
-static uint8_t *s_answer;
-static volatile bool s_busy;
-static bool s_pending, s_searching;
-static town_t *s_found;
 static int s_found_count;
-static lv_timer_t *s_watch;
-static lv_obj_t *s_results;             /* the list of towns, while it is shown */
+
+/* What the callbacks ask of the main loop, which works the network */
+typedef enum { NOTHING, FORECAST, SEARCH, SHOW, TOWN_SCREEN, QUIT } wanted_t;
+static volatile wanted_t s_wanted;
+static char s_typed[64];
+static lv_obj_t *s_screen, *s_results, *s_keyboard;     /* s_results only on the screen of the towns */
 
 static void show(void);
-static void show_town(void);
-static void build(lv_obj_t *content);
-static const eos_screen_t s_screen = { .build = build, .back = eos_ui_home };
 
-/* ---- Receiving ---- */
-
-static void fetch(void *arg)
+static void forecast_url(char *url, size_t size)
 {
-    size_t size;
-    if (eos_http_get(s_url, NULL, &s_answer, &size) != ESP_OK) s_answer = NULL;
-    s_busy = false;
-    vTaskDelete(NULL);
-}
-
-static bool start(const char *url)
-{
-    if (s_busy || s_pending) return false;
-    strlcpy(s_url, url, sizeof(s_url));
-    s_answer = NULL;
-    s_busy = s_pending = true;
-    if (xTaskCreate(fetch, "weather", 8192, NULL, 4, NULL) != pdPASS) s_busy = false;
-    return true;
-}
-
-static void ask_forecast(void)
-{
-    static char url[420];
-    snprintf(url, sizeof(url), "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
+    snprintf(url, size, "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
              "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m,is_day"
              "&hourly=temperature_2m,weather_code&forecast_hours=%d"
              "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=%d",
-             s_town.latitude, s_town.longitude, HOURS, DAYS);
-    s_searching = false;
-    s_failed = false;
-    start(url);
+             (double)s_town.latitude, (double)s_town.longitude, HOURS, DAYS);
 }
 
-static double number(const cJSON *object, const char *name) { const cJSON *v = cJSON_GetObjectItem(object, name); return cJSON_IsNumber(v) ? v->valuedouble : 0; }
-static double at(const cJSON *object, const char *name, int i) { const cJSON *v = cJSON_GetArrayItem(cJSON_GetObjectItem(object, name), i); return cJSON_IsNumber(v) ? v->valuedouble : 0; }
+/* @return what was received, to cJSON_Delete(), or NULL */
+static cJSON *receive(const char *url)
+{
+    uint8_t *data = NULL;
+    size_t size;
+    if (eos_http_get(url, NULL, &data, &size) != ESP_OK) return NULL;
+    cJSON *json = cJSON_Parse((const char *)data);
+    free(data);
+    return json;
+}
+
+static double number(const cJSON *object, const char *name) { const cJSON *v = cJSON_GetObjectItem(object, name); return v ? cJSON_GetNumberValue(v) : 0; }
+static double at(const cJSON *object, const char *name, int i) { const cJSON *v = cJSON_GetArrayItem(cJSON_GetObjectItem(object, name), i); return v ? cJSON_GetNumberValue(v) : 0; }
 static const char *text_at(const cJSON *object, const char *name, int i)
 {
     const char *v = cJSON_GetStringValue(cJSON_GetArrayItem(cJSON_GetObjectItem(object, name), i));
@@ -123,50 +109,19 @@ static bool read_forecast(const cJSON *json)
 
 static void read_towns(const cJSON *json)
 {
-    if (!s_found) s_found = malloc(TOWNS * sizeof(*s_found));
     s_found_count = 0;
     const cJSON *list = cJSON_GetObjectItem(json, "results");
-    for (int i = 0; s_found && i < cJSON_GetArraySize(list) && s_found_count < TOWNS; i++) {
+    for (int i = 0; i < cJSON_GetArraySize(list) && s_found_count < TOWNS; i++) {
         const cJSON *town = cJSON_GetArrayItem(list, i);
         const char *name = cJSON_GetStringValue(cJSON_GetObjectItem(town, "name"));
         const char *region = cJSON_GetStringValue(cJSON_GetObjectItem(town, "admin1"));
         const char *country = cJSON_GetStringValue(cJSON_GetObjectItem(town, "country"));
         if (!name) continue;
-        town_t *t = &s_found[s_found_count++];
-        snprintf(t->name, sizeof(t->name), "%s%s%s%s%s", name, region ? ", " : "", region ? region : "", country ? ", " : "", country ? country : "");
-        t->latitude = number(town, "latitude");
-        t->longitude = number(town, "longitude");
+        town_t *found = &s_found[s_found_count++];
+        snprintf(found->name, sizeof(found->name), "%s%s%s%s%s", name, region ? ", " : "", region ? region : "", country ? ", " : "", country ? country : "");
+        found->latitude = number(town, "latitude");
+        found->longitude = number(town, "longitude");
     }
-}
-
-static void list_towns(void);
-
-static void watch(lv_timer_t *timer)
-{
-    if (!s_pending || s_busy) return;
-    s_pending = false;
-    cJSON *json = s_answer ? cJSON_Parse((const char *)s_answer) : NULL;
-    free(s_answer);
-    s_answer = NULL;
-    if (s_searching) {
-        read_towns(json);
-        if (s_results) {
-            if (json) list_towns();
-            else {
-                lv_obj_clean(s_results);
-                eos_ui_text(s_results, TXT_WEATHER_FAILED);
-            }
-        }
-    } else {
-        const bool ok = json && read_forecast(json);
-        s_failed = !ok;
-        if (ok) {
-            s_known = true;
-            s_received_at = lv_tick_get();
-        }
-        if (eos_ui_current() == &s_screen) show();
-    }
-    cJSON_Delete(json);
 }
 
 /* ---- The sky ---- */
@@ -231,7 +186,7 @@ static void draw_sky(lv_event_t *event)
             disc(layer, X(cx), Y(cy), L(r), sun);
         } else {                        /* a crescent: a disc with a bite of the background */
             disc(layer, X(cx), Y(cy), L(r), lv_color_hex(0xdfe6f5));
-            disc(layer, X(cx + r / 2), Y(cy - r / 3), L(r - 3), EOS_COLOR_SURFACE);
+            disc(layer, X(cx + r / 2), Y(cy - r / 3), L(r - 3), SURFACE);
         }
     }
     if (sky != SKY_CLEAR) {
@@ -271,8 +226,11 @@ static lv_obj_t *add_sky(lv_obj_t *parent, int side, int code, bool day)
 
 static const char *name_of_sky(int code)
 {
-    static const char *const names[] = { TXT_SKY_CLEAR, TXT_SKY_PARTLY, TXT_SKY_CLOUDY, TXT_SKY_FOG, TXT_SKY_DRIZZLE, TXT_SKY_RAIN, TXT_SKY_SNOW, TXT_SKY_STORM };
-    return names[sky_of(code)];
+    static const char *const names[][2] = {
+        { "Clear", "Dégagé" }, { "Partly cloudy", "Quelques nuages" }, { "Cloudy", "Couvert" }, { "Fog", "Brouillard" },
+        { "Drizzle", "Bruine" }, { "Rain", "Pluie" }, { "Snow", "Neige" }, { "Thunderstorm", "Orage" },
+    };
+    return names[sky_of(code)][strcmp(eos_language(), "fr") == 0];
 }
 
 /* ---- The weather ---- */
@@ -285,6 +243,7 @@ static lv_obj_t *add_box(lv_obj_t *parent, int width, int height, lv_flex_flow_t
     lv_obj_set_flex_flow(box, flow);
     lv_obj_set_flex_align(box, flow == LV_FLEX_FLOW_ROW ? LV_FLEX_ALIGN_SPACE_BETWEEN : LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_scrollable(box, false);
+    lv_obj_set_clickable(box, false);
     return box;
 }
 
@@ -292,10 +251,10 @@ static lv_obj_t *add_card(lv_obj_t *parent, int width, int height)
 {
     lv_obj_t *card = add_box(parent, width, height, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(card, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_radius(card, eos_ui_px(12), 0);
-    lv_obj_set_style_bg_color(card, EOS_COLOR_SURFACE, 0);
+    lv_obj_set_style_radius(card, PX(12), 0);
+    lv_obj_set_style_bg_color(card, SURFACE, 0);
     lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
-    lv_obj_set_style_pad_row(card, eos_ui_px(2), 0);
+    lv_obj_set_style_pad_row(card, PX(2), 0);
     return card;
 }
 
@@ -313,117 +272,132 @@ static void degrees(char *out, size_t size, float value) { snprintf(out, size, "
 /* "2027-01-02" is "Sam" */
 static const char *day_name(const char *date)
 {
-    static const char *const names[] = TXT_ALARM_DAYS;
+    static const char *const names[][2] = {
+        { "Mon", "Lun" }, { "Tue", "Mar" }, { "Wed", "Mer" }, { "Thu", "Jeu" }, { "Fri", "Ven" }, { "Sat", "Sam" }, { "Sun", "Dim" },
+    };
     int year, month, day;
     if (sscanf(date, "%d-%d-%d", &year, &month, &day) != 3 || month < 1 || month > 12) return "";
     /* Sakamoto's way, Sunday being 0 */
     static const int shift[] = { 0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4 };
     year -= month < 3;
-    return names[((year + year / 4 - year / 100 + year / 400 + shift[month - 1] + day) % 7 + 6) % 7];
+    return names[((year + year / 4 - year / 100 + year / 400 + shift[month - 1] + day) % 7 + 6) % 7][strcmp(eos_language(), "fr") == 0];
 }
 
-static void change_town(lv_event_t *event) { show_town(); }
+static void change_town(lv_event_t *event) { s_wanted = TOWN_SCREEN; }
+static void update(lv_event_t *event) { s_known = false; s_wanted = FORECAST; }
+static void quit(lv_event_t *event) { s_wanted = QUIT; }
 
-static void update(lv_event_t *event)
+static lv_obj_t *add_button(lv_obj_t *parent, const char *text, lv_event_cb_t clicked, int data)
 {
-    s_known = false;
-    ask_forecast();
-    show();
+    lv_obj_t *button = lv_button_create(parent);
+    lv_obj_set_style_bg_color(button, SURFACE, 0);
+    lv_obj_set_style_shadow_width(button, 0, 0);
+    lv_obj_add_event_cb(button, clicked, LV_EVENT_CLICKED, (void *)(intptr_t)data);
+    lv_obj_center(add_label(button, text, eos_lv_font(EOS_LV_TEXT), INK));
+    return button;
 }
 
-static void build(lv_obj_t *content)
+/* The page, empty: a column that fills the screen */
+static lv_obj_t *add_page(void)
 {
-    const lv_font_t *text = eos_ui_layout()->text, *title = eos_ui_layout()->title;
-    const int gap = eos_ui_px(6), width = eos_ui_width() - 2 * gap;
-    lv_obj_t *page = add_box(content, eos_ui_width(), lv_obj_get_style_height(content, 0), LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_scrollable(page, true);
-    lv_obj_set_style_pad_all(page, gap, 0);
-    lv_obj_set_style_pad_row(page, gap, 0);
+    lv_obj_clean(s_screen);
+    s_results = s_keyboard = NULL;
+    lv_obj_t *page = add_box(s_screen, lv_obj_get_width(s_screen), lv_obj_get_height(s_screen), LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_all(page, PX(6), 0);
+    lv_obj_set_style_pad_row(page, PX(6), 0);
+    return page;
+}
 
-    lv_obj_t *head = add_box(page, width, eos_ui_px(34), LV_FLEX_FLOW_ROW);
-    lv_obj_t *town = add_label(head, s_town.name, title, EOS_COLOR_TEXT);
-    lv_obj_set_width(town, width * 3 / 5);
-    lv_label_set_long_mode(town, LV_LABEL_LONG_DOT);
-    lv_obj_set_height(town, lv_font_get_line_height(title));
-    static const char *const actions[] = { LV_SYMBOL_REFRESH, TXT_WEATHER_TOWN };
-    for (int i = 0; i < 2; i++) {
-        lv_obj_t *button = lv_button_create(head);
-        lv_obj_set_height(button, lv_pct(100));
-        lv_obj_set_style_bg_color(button, EOS_COLOR_SURFACE, 0);
-        lv_obj_set_style_shadow_width(button, 0, 0);
-        lv_obj_add_event_cb(button, i ? change_town : update, LV_EVENT_CLICKED, NULL);
-        lv_obj_center(add_label(button, actions[i], text, EOS_COLOR_TEXT));
-    }
+static lv_obj_t *add_head(lv_obj_t *page, const char *title, int width)
+{
+    lv_obj_t *head = add_box(page, width, PX(34), LV_FLEX_FLOW_ROW);
+    lv_obj_t *name = add_label(head, title, eos_lv_font(EOS_LV_TEXT), INK);
+    lv_obj_set_width(name, width / 2);
+    lv_label_set_long_mode(name, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_height(name, lv_font_get_line_height(eos_lv_font(EOS_LV_TEXT)));
+    return head;
+}
+
+static void show(void)
+{
+    const lv_font_t *text = eos_lv_font(EOS_LV_TEXT), *title = eos_lv_font(EOS_LV_TEXT);
+    const int gap = PX(6), width = lv_obj_get_width(s_screen) - 2 * gap, total = lv_obj_get_height(s_screen) - 2 * gap;
+    lv_obj_t *page = add_page();
+    lv_obj_t *head = add_head(page, s_town.name, width);
+    add_button(head, LV_SYMBOL_REFRESH, update, 0);
+    add_button(head, T("Change town", "Changer de ville"), change_town, 0);
+    add_button(head, T("Quit", "Quitter"), quit, 0);
     if (!s_known) {
-        eos_ui_text(page, s_failed ? TXT_WEATHER_FAILED : TXT_WEATHER_LOADING);
+        add_label(page, s_failed ? T("The weather could not be read. Check the Wi-Fi.", "La météo n'a pas pu être lue. Vérifiez le Wi-Fi.")
+                                 : T("Loading...", "Chargement..."), text, MUTED);
         return;
     }
     const forecast_t *f = &s_forecast;
     char line[96], value[12], other[12];
-    const int small = lv_font_get_line_height(text), clock = lv_font_get_line_height(eos_ui_layout()->clock);
+    const int small = lv_font_get_line_height(text), clock = lv_font_get_line_height(eos_lv_font(EOS_LV_CLOCK));
 
     lv_obj_t *now = add_box(page, width, clock, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(now, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(now, 4 * gap, 0);
     add_sky(now, clock, f->code, f->day);
     degrees(value, sizeof(value), f->temperature);
-    add_label(now, value, eos_ui_layout()->clock, EOS_COLOR_TEXT);
+    add_label(now, value, eos_lv_font(EOS_LV_CLOCK), INK);
     lv_obj_t *words = add_box(now, LV_SIZE_CONTENT, LV_SIZE_CONTENT, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(words, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    add_label(words, name_of_sky(f->code), title, EOS_COLOR_TEXT);
+    add_label(words, name_of_sky(f->code), title, INK);
     degrees(value, sizeof(value), f->felt);
-    snprintf(line, sizeof(line), TXT_WEATHER_FELT " %s  -  " TXT_WEATHER_WIND " %d km/h", value, (int)(f->wind + 0.5f));
-    add_label(words, line, text, EOS_COLOR_MUTED);
-    snprintf(line, sizeof(line), TXT_WEATHER_HUMIDITY " %d %%  -  Open-Meteo.com", f->humidity);
-    add_label(words, line, text, EOS_COLOR_MUTED);
+    snprintf(line, sizeof(line), "%s %s  -  %s %d km/h", T("Feels like", "Ressenti"), value, T("Wind", "Vent"), (int)(f->wind + 0.5f));
+    add_label(words, line, text, MUTED);
+    snprintf(line, sizeof(line), "%s %d %%  -  Open-Meteo.com", T("Humidity", "Humidité"), f->humidity);
+    add_label(words, line, text, MUTED);
 
     /* What is left is shared between the hours and the days: their pictures take what the words don't */
-    const int left = lv_obj_get_style_height(content, 0) - eos_ui_px(34) - clock - 5 * gap;
-    const int hour_card = left * 44 / 100, day_card = left - hour_card, space = eos_ui_px(2);
-    const int hour_sky = LV_CLAMP(24, hour_card - 2 * small - 4 * space, eos_ui_px(40));
-    const int day_sky = LV_CLAMP(24, day_card - 3 * small - 5 * space, eos_ui_px(50));
+    const int left = total - PX(34) - clock - 3 * gap;
+    const int hour_card = left * 44 / 100, day_card = left - hour_card, space = PX(2);
+    const int hour_sky = LV_CLAMP(24, hour_card - 2 * small - 4 * space, PX(40));
+    const int day_sky = LV_CLAMP(24, day_card - 3 * small - 5 * space, PX(50));
 
     lv_obj_t *hours = add_box(page, width, hour_card, LV_FLEX_FLOW_ROW);
     for (int i = 0; i < HOURS; i++) {
         lv_obj_t *card = add_card(hours, (width - (HOURS - 1) * gap) / HOURS, hour_card);
-        add_label(card, f->hours[i].time, text, EOS_COLOR_MUTED);
+        add_label(card, f->hours[i].time, text, MUTED);
         const int hour = atoi(f->hours[i].time);
         add_sky(card, hour_sky, f->hours[i].code, hour >= 7 && hour < 20);
         degrees(value, sizeof(value), f->hours[i].temperature);
-        add_label(card, value, text, EOS_COLOR_TEXT);
+        add_label(card, value, text, INK);
     }
 
     lv_obj_t *days = add_box(page, width, day_card, LV_FLEX_FLOW_ROW);
     for (int i = 0; i < DAYS; i++) {
         lv_obj_t *card = add_card(days, (width - (DAYS - 1) * gap) / DAYS, day_card);
-        add_label(card, i ? day_name(f->days[i].date) : TXT_WEATHER_TODAY, text, EOS_COLOR_MUTED);
+        add_label(card, i ? day_name(f->days[i].date) : T("Today", "Auj."), text, MUTED);
         add_sky(card, day_sky, f->days[i].code, true);
         degrees(value, sizeof(value), f->days[i].low);
         degrees(other, sizeof(other), f->days[i].high);
         snprintf(line, sizeof(line), "%s / %s", value, other);
-        add_label(card, line, text, EOS_COLOR_TEXT);
-        snprintf(line, sizeof(line), TXT_WEATHER_RAIN " %d %%", f->days[i].rain);
-        add_label(card, line, text, f->days[i].rain >= 50 ? lv_color_hex(0x4aa8ff) : EOS_COLOR_MUTED);
+        add_label(card, line, text, INK);
+        snprintf(line, sizeof(line), "%s %d %%", T("Rain", "Pluie"), f->days[i].rain);
+        add_label(card, line, text, f->days[i].rain >= 50 ? lv_color_hex(0x4aa8ff) : MUTED);
     }
 }
 
-static void show(void) { eos_ui_show(&s_screen); }
 
 /* ---- The town ---- */
 
 static void keep_town(void)
 {
     char text[160];
-    snprintf(text, sizeof(text), "%.4f %.4f %s", s_town.latitude, s_town.longitude, s_town.name);
+    snprintf(text, sizeof(text), "%.4f %.4f %s", (double)s_town.latitude, (double)s_town.longitude, s_town.name);
     eos_config_set(KEY, text);
 }
 
+/* The setting that the system's weather screen used */
 static void load_town(void)
 {
     char text[160];
     int used = 0;
     if (eos_config_get(KEY, text, sizeof(text)) == ESP_OK && sscanf(text, "%f %f %n", &s_town.latitude, &s_town.longitude, &used) == 2 && used) {
-        strlcpy(s_town.name, text + used, sizeof(s_town.name));
+        snprintf(s_town.name, sizeof(s_town.name), "%s", text + used);
         return;
     }
     s_town = (town_t){ "Lyon", 45.7640f, 4.8357f };
@@ -434,57 +408,120 @@ static void town_chosen(lv_event_t *event)
     s_town = s_found[(intptr_t)lv_event_get_user_data(event)];
     keep_town();
     s_known = false;
-    ask_forecast();
-    show();
+    s_wanted = FORECAST;
 }
 
-static void list_towns(void)
+static void back(lv_event_t *event) { s_wanted = SHOW; }
+
+static void list_towns(bool failed)
 {
     lv_obj_clean(s_results);
-    if (!s_found_count) eos_ui_text(s_results, TXT_WEATHER_NONE);
-    for (int i = 0; i < s_found_count; i++) eos_ui_button(s_results, LV_SYMBOL_GPS, s_found[i].name, NULL, town_chosen, (void *)(intptr_t)i);
+    if (failed) add_label(s_results, T("No answer. Check the Wi-Fi.", "Pas de réponse. Vérifiez le Wi-Fi."), eos_lv_font(EOS_LV_TEXT), MUTED);
+    else if (!s_found_count) add_label(s_results, T("No town of that name", "Aucune ville de ce nom"), eos_lv_font(EOS_LV_TEXT), MUTED);
+    for (int i = 0; i < s_found_count; i++) lv_obj_set_width(add_button(s_results, s_found[i].name, town_chosen, i), lv_pct(100));
 }
 
-static void search(const char *typed)
+static void typed(lv_event_t *event)
 {
-    static char url[420];
-    if (!typed[0] || !s_results || s_busy || s_pending) return;
-    int at = snprintf(url, sizeof(url), "https://geocoding-api.open-meteo.com/v1/search?count=%d&language=" TXT_WEATHER_LANGUAGE "&name=", TOWNS);
-    for (const unsigned char *c = (const unsigned char *)typed; *c && at < (int)sizeof(url) - 4; c++) {
-        if (isalnum(*c) || *c == '-') url[at++] = *c;
-        else at += snprintf(url + at, sizeof(url) - at, "%%%02X", *c);
+    lv_obj_t *field = lv_event_get_user_data(event);
+    snprintf(s_typed, sizeof(s_typed), "%s", lv_textarea_get_text(field));
+    if (s_keyboard) lv_obj_set_hidden(s_keyboard, true);        /* room for the towns */
+    s_wanted = SEARCH;
+}
+
+static void field_touched(lv_event_t *event)
+{
+    if (s_keyboard) lv_obj_set_hidden(s_keyboard, false);
+}
+
+static void show_towns(void)
+{
+    const int width = lv_obj_get_width(s_screen) - 2 * PX(6);
+    lv_obj_t *page = add_page();
+    add_button(add_head(page, T("Change town", "Changer de ville"), width), T("Back", "Retour"), back, 0);
+    lv_obj_t *field = lv_textarea_create(page);
+    lv_obj_set_width(field, width);
+    lv_textarea_set_one_line(field, true);
+    lv_textarea_set_placeholder_text(field, T("Name of the town", "Nom de la ville"));
+    s_results = add_box(page, width, LV_SIZE_CONTENT, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(s_results, PX(4), 0);
+    s_keyboard = eos_lv_keyboard(field);
+    if (!s_keyboard) return;
+    lv_obj_add_event_cb(s_keyboard, typed, LV_EVENT_READY, field);
+    lv_obj_add_event_cb(field, field_touched, LV_EVENT_CLICKED, NULL);
+}
+
+static void search_url(char *url, size_t size)
+{
+    int at = snprintf(url, size, "https://geocoding-api.open-meteo.com/v1/search?count=%d&language=%s&name=", TOWNS, eos_language());
+    for (const unsigned char *c = (const unsigned char *)s_typed; *c && at < (int)size - 4; c++) {
+        if ((*c < 0x80) && ((*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || *c == '-')) url[at++] = (char)*c;
+        else at += snprintf(url + at, size - at, "%%%02X", *c);
     }
     url[at] = '\0';
-    lv_obj_clean(s_results);
-    eos_ui_text(s_results, TXT_WEATHER_LOADING);
-    s_searching = true;
-    start(url);
 }
 
-static void build_town(lv_obj_t *content)
+static int weather_main(int argc, char **argv)
 {
-    lv_obj_t *list = eos_ui_list(content);
-    lv_obj_t *field = eos_ui_text_field(list, TXT_WEATHER_TYPE, search);
-    lv_obj_set_width(field, lv_pct(100));
-    s_results = lv_obj_create(list);
-    lv_obj_remove_style_all(s_results);
-    lv_obj_set_size(s_results, lv_pct(100), LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(s_results, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(s_results, eos_ui_px(6), 0);
-}
-
-static void leave_town(void) { s_results = NULL; }
-
-static void show_town(void)
-{
-    static const eos_screen_t screen = { .title = TXT_WEATHER_TOWN, .build = build_town, .back = show, .leave = leave_town };
-    eos_ui_show(&screen);
-}
-
-void eos_ui_weather(void)
-{
-    if (!s_watch) s_watch = lv_timer_create(watch, 200, NULL);
+    s_screen = eos_lv_begin();
+    if (!s_screen) {
+        printf("weather: this board cannot lend LVGL to apps\n");
+        return 1;
+    }
     load_town();
-    if (!s_known || lv_tick_elaps(s_received_at) > FRESH_MS) ask_forecast();
+    s_known = s_failed = false;
+    eos_display_lock();
+    lv_obj_set_style_bg_color(s_screen, PAPER, 0);
+    lv_obj_set_style_text_font(s_screen, eos_lv_font(EOS_LV_TEXT), 0);
+    lv_obj_set_scrollable(s_screen, false);
+    lv_obj_update_layout(s_screen);
     show();
+    eos_display_unlock();
+    s_wanted = FORECAST;
+    static char url[420];
+    uint32_t received = 0;
+    for (;;) {
+        eos_key_t key;
+        if (eos_key_read(&key, 50) && key == EOS_KEY_BACK) s_wanted = s_results ? SHOW : QUIT;
+        wanted_t wanted = s_wanted;
+        s_wanted = NOTHING;
+        if (wanted == NOTHING && s_known && !s_results && lv_tick_elaps(received) > FRESH_MS) wanted = FORECAST;
+        if (wanted == QUIT) break;
+        if (wanted == SHOW) {
+            eos_display_lock();
+            show();
+            eos_display_unlock();
+        } else if (wanted == TOWN_SCREEN) {
+            eos_display_lock();
+            show_towns();
+            eos_display_unlock();
+        } else if (wanted == FORECAST) {
+            eos_display_lock();
+            show();             /* "Loading" when nothing is known yet */
+            eos_display_unlock();
+            forecast_url(url, sizeof(url));
+            cJSON *json = receive(url);
+            const bool ok = json && read_forecast(json);
+            cJSON_Delete(json);
+            s_failed = !ok;
+            s_known |= ok;
+            received = lv_tick_get();
+            eos_display_lock();
+            show();
+            eos_display_unlock();
+        } else if (wanted == SEARCH && s_typed[0]) {
+            search_url(url, sizeof(url));
+            cJSON *json = receive(url);
+            if (json) read_towns(json);
+            else s_found_count = 0;
+            eos_display_lock();
+            if (s_results) list_towns(!json);
+            eos_display_unlock();
+            cJSON_Delete(json);
+        }
+    }
+    eos_lv_end();
+    return 0;
 }
+
+EOS_APP(weather_main)

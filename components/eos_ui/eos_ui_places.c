@@ -6,6 +6,7 @@
 #include "eos_ui_priv.h"
 #include "eos_ui_text.h"
 #include "eos_slots.h"
+#include "eos_store.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -218,6 +219,7 @@ static void accepted(lv_event_t *event)
 {
     const int i = (intptr_t)lv_event_get_user_data(event);
     unlink(s_places[i].id);
+    eos_store_forget_icon(s_places[i].id);
     close_dialog();
     lv_async_call(rebuild, NULL);
 }

@@ -139,71 +139,6 @@
 #define TXT_ALARM_DAYS { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
 #endif
 
-/* Weather */
-#ifndef TXT_WEATHER
-#define TXT_WEATHER "Weather"
-#endif
-#ifndef TXT_WEATHER_TOWN
-#define TXT_WEATHER_TOWN "Change town"
-#endif
-#ifndef TXT_WEATHER_TYPE
-#define TXT_WEATHER_TYPE "Name of the town"
-#endif
-#ifndef TXT_WEATHER_LOADING
-#define TXT_WEATHER_LOADING "Loading..."
-#endif
-#ifndef TXT_WEATHER_FAILED
-#define TXT_WEATHER_FAILED "The weather could not be read. Check the Wi-Fi."
-#endif
-#ifndef TXT_WEATHER_NONE
-#define TXT_WEATHER_NONE "No town of that name"
-#endif
-#ifndef TXT_WEATHER_FELT
-#define TXT_WEATHER_FELT "Feels like"
-#endif
-#ifndef TXT_WEATHER_WIND
-#define TXT_WEATHER_WIND "Wind"
-#endif
-#ifndef TXT_WEATHER_HUMIDITY
-#define TXT_WEATHER_HUMIDITY "Humidity"
-#endif
-#ifndef TXT_WEATHER_TODAY
-#define TXT_WEATHER_TODAY "Today"
-#endif
-#ifndef TXT_WEATHER_RAIN
-#define TXT_WEATHER_RAIN "Rain"
-#endif
-#ifndef TXT_WEATHER_SOURCE
-#define TXT_WEATHER_SOURCE "Data:"
-#endif
-#ifndef TXT_WEATHER_LANGUAGE
-#define TXT_WEATHER_LANGUAGE "en"
-#endif
-#ifndef TXT_SKY_CLEAR
-#define TXT_SKY_CLEAR "Clear"
-#endif
-#ifndef TXT_SKY_PARTLY
-#define TXT_SKY_PARTLY "Partly cloudy"
-#endif
-#ifndef TXT_SKY_CLOUDY
-#define TXT_SKY_CLOUDY "Cloudy"
-#endif
-#ifndef TXT_SKY_FOG
-#define TXT_SKY_FOG "Fog"
-#endif
-#ifndef TXT_SKY_DRIZZLE
-#define TXT_SKY_DRIZZLE "Drizzle"
-#endif
-#ifndef TXT_SKY_RAIN
-#define TXT_SKY_RAIN "Rain"
-#endif
-#ifndef TXT_SKY_SNOW
-#define TXT_SKY_SNOW "Snow"
-#endif
-#ifndef TXT_SKY_STORM
-#define TXT_SKY_STORM "Thunderstorm"
-#endif
-
 /* Home: the machine */
 #ifndef TXT_SYSTEM_MB
 #define TXT_SYSTEM_MB "%u MB"
@@ -245,6 +180,47 @@
 #endif
 #ifndef TXT_PLACES_YES
 #define TXT_PLACES_YES "Uninstall"
+#endif
+
+/* Store */
+#ifndef TXT_STORE
+#define TXT_STORE "Store"
+#endif
+#ifndef TXT_STORE_LOADING
+#define TXT_STORE_LOADING "Reading the catalog..."
+#endif
+#ifndef TXT_STORE_NONE
+#define TXT_STORE_NONE "No app offered for this board"
+#endif
+#ifndef TXT_STORE_OLD_SYSTEM
+#define TXT_STORE_OLD_SYSTEM "These apps need a newer EspOS"
+#endif
+#ifndef TXT_STORE_DAMAGED
+#define TXT_STORE_DAMAGED "What was received is not what the catalog says"
+#endif
+#ifndef TXT_STORE_FAILED
+#define TXT_STORE_FAILED "No answer. Check the Wi-Fi."
+#endif
+#ifndef TXT_STORE_AGAIN
+#define TXT_STORE_AGAIN "Try again"
+#endif
+#ifndef TXT_STORE_INSTALL
+#define TXT_STORE_INSTALL "Install"
+#endif
+#ifndef TXT_STORE_UPDATE
+#define TXT_STORE_UPDATE "Update"
+#endif
+#ifndef TXT_STORE_OPEN
+#define TXT_STORE_OPEN "Open"
+#endif
+#ifndef TXT_STORE_REMOVE
+#define TXT_STORE_REMOVE "Uninstall"
+#endif
+#ifndef TXT_STORE_INSTALLING
+#define TXT_STORE_INSTALLING "Installing..."
+#endif
+#ifndef TXT_STORE_REMOVING
+#define TXT_STORE_REMOVING "Removing..."
 #endif
 
 /* Start */

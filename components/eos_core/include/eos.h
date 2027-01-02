@@ -15,7 +15,7 @@
 extern "C" {
 #endif
 
-#define EOS_VERSION "0.18.0"
+#define EOS_VERSION "0.19.0"
 
 /** Raised whenever a change breaks apps that were built against an older API. */
 #define EOS_ABI_VERSION 1
@@ -52,6 +52,8 @@ bool eos_battery(eos_battery_t *out);
 /** Mounts the file systems and opens the settings. Safe to call more than once. */
 esp_err_t eos_init(void);
 const char *eos_version(void);
+/** The language the system was built for: "en" or "fr", for the texts of the apps */
+const char *eos_language(void);
 /** @return true when the running system supports apps built for @a abi */
 bool eos_abi_supported(int abi);
 void eos_info(eos_info_t *out);

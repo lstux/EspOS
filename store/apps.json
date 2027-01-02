@@ -1,0 +1,15 @@
+[
+  { "id": "mines", "dir": "apps/mines", "name": "Mines", "boards": ["jc1060p470_rev3", "jc4880p443_rev3", "qemu_huge"],
+    "icon": "\uf1e2", "color": "C2553D",
+    "en": "The minesweeper: dig, and flag the mines.", "fr": "Le démineur : creuser, et marquer les mines." },
+  { "id": "weather", "dir": "apps/weather", "name": "Weather", "boards": ["jc1060p470_rev3", "jc4880p443_rev3", "qemu_huge"],
+    "icon": "\uf6c4", "color": "2F7FA8",
+    "en": "The weather of a town, for the next hours and days.", "fr": "La météo d'une ville, des prochaines heures et jours." },
+  { "id": "snake", "dir": "apps/snake", "name": "Snake", "needs": "display", "icon": "\uf11b", "color": "2C8F5A",
+    "en": "The snake, with buttons, keys or a gamepad.", "fr": "Le serpent, aux boutons, au clavier ou à la manette." },
+  { "id": "orol", "dir": "apps/orol", "name": "Orol", "boards": ["jc1060p470_rev3"], "icon": "\uf52d", "color": "B57A1C",
+    "en": "An eagle through rings over the mountains.", "fr": "Un aigle à travers des anneaux au-dessus des montagnes." },
+  { "id": "slovingo", "dir": "external/Slovingo/esp32/espos/slovingo", "name": "Slovingo", "boards": ["jc1060p470_rev3", "jc4880p443_rev3"],
+    "icon": "\uf1ab", "color": "1560B0",
+    "en": "Language courses: sheets to read and exercises.", "fr": "Cours de langues : fiches à lire et exercices." }
+]

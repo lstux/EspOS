@@ -165,29 +165,6 @@
 #define TXT_ALARM_IN "Sonne dans %d j %d h %d min"
 #define TXT_ALARM_DAYS { "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim" }
 
-/* Weather */
-#define TXT_WEATHER "Météo"
-#define TXT_WEATHER_TOWN "Changer de ville"
-#define TXT_WEATHER_TYPE "Nom de la ville"
-#define TXT_WEATHER_LOADING "Chargement..."
-#define TXT_WEATHER_FAILED "La météo n'a pas pu être lue. Vérifiez le Wi-Fi."
-#define TXT_WEATHER_NONE "Aucune ville de ce nom"
-#define TXT_WEATHER_FELT "Ressenti"
-#define TXT_WEATHER_WIND "Vent"
-#define TXT_WEATHER_HUMIDITY "Humidité"
-#define TXT_WEATHER_TODAY "Auj."
-#define TXT_WEATHER_RAIN "Pluie"
-#define TXT_WEATHER_SOURCE "Données :"
-#define TXT_WEATHER_LANGUAGE "fr"
-#define TXT_SKY_CLEAR "Dégagé"
-#define TXT_SKY_PARTLY "Quelques nuages"
-#define TXT_SKY_CLOUDY "Couvert"
-#define TXT_SKY_FOG "Brouillard"
-#define TXT_SKY_DRIZZLE "Bruine"
-#define TXT_SKY_RAIN "Pluie"
-#define TXT_SKY_SNOW "Neige"
-#define TXT_SKY_STORM "Orage"
-
 /* Home: the machine */
 #define TXT_SYSTEM_MB "%u Mo"
 #define TXT_SYSTEM_GB "%u Go"
@@ -204,6 +181,21 @@
 #define TXT_PLACES_REMOVE "Désinstaller %s ?"
 #define TXT_PLACES_CANCEL "Annuler"
 #define TXT_PLACES_YES "Désinstaller"
+
+/* Store */
+#define TXT_STORE "Store"
+#define TXT_STORE_LOADING "Lecture du catalogue..."
+#define TXT_STORE_NONE "Aucune application proposée pour cette carte"
+#define TXT_STORE_OLD_SYSTEM "Ces applications demandent une version plus récente d'EspOS"
+#define TXT_STORE_DAMAGED "Le fichier reçu n'est pas celui du catalogue"
+#define TXT_STORE_FAILED "Pas de réponse. Vérifiez le Wi-Fi."
+#define TXT_STORE_AGAIN "Réessayer"
+#define TXT_STORE_INSTALL "Installer"
+#define TXT_STORE_UPDATE "Mettre à jour"
+#define TXT_STORE_OPEN "Ouvrir"
+#define TXT_STORE_REMOVE "Désinstaller"
+#define TXT_STORE_INSTALLING "Installation..."
+#define TXT_STORE_REMOVING "Désinstallation..."
 
 /* Start */
 #define TXT_BOOT_APPS "Applications"

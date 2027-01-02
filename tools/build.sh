@@ -48,6 +48,7 @@ if [ ${#goal[@]} -eq 0 ]; then
 fi
 exec idf.py -C "$project" -B "$build" \
     -D IDF_TARGET="$target" \
+    -D EOS_BOARD_ID="$board" \
     -D SDKCONFIG="$build/sdkconfig" \
     -D SDKCONFIG_DEFAULTS="$defaults" \
     "${goal[@]}"

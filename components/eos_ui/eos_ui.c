@@ -1,5 +1,8 @@
 /* The frame of the graphical interface: status bar, title, content, navigation bar, and where the keys go. */
 #include "eos_ui.h"
+#if CONFIG_EOS_UI_HUGE
+#include "eos_lv.h"
+#endif
 #include "eos_ui_priv.h"
 #include "eos.h"
 #include "eos_board.h"
@@ -498,6 +501,11 @@ static void start_mouse(void)
     lv_indev_set_cursor(s_mouse, s_cursor);
 }
 
+#if CONFIG_EOS_UI_HUGE
+/* The keyboard that LVGL apps borrow (eos_lv.h) */
+static lv_obj_t *keyboard_for_apps(lv_obj_t *field) { return eos_ui_keyboard(lv_obj_get_screen(field), 0, field, NULL); }
+#endif
+
 /* ---- Start ---- */
 
 static int cmd_screen(int argc, char **argv)
@@ -566,6 +574,9 @@ esp_err_t eos_ui_start(void)
     lv_timer_create(every_second, 1000, NULL);
 #if CONFIG_EOS_AUDIO
     eos_ui_alarm_start();
+#endif
+#if CONFIG_EOS_UI_HUGE
+    eos_lv_set_keyboard(keyboard_for_apps);
 #endif
     eos_ui_boot_end();
     eos_display_unlock();

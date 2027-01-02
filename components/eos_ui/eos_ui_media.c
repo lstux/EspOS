@@ -15,7 +15,7 @@ static char s_started[512];                     /* its file or address */
 static lv_timer_t *s_watch;
 
 static lv_obj_t *s_title, *s_state, *s_filled, *s_play_label;      /* only while a tab is shown */
-static lv_obj_t *s_strip, *s_large;
+static lv_obj_t *s_picture;
 static int s_style;
 
 static const char *name_of(const char *path)
@@ -115,31 +115,12 @@ static void tab_chosen(lv_event_t *event)
     else eos_ui_podcasts();
 }
 
-/* ---- The moving picture: a strip above the bar, and large over the list, where a touch changes it ---- */
+/* ---- The moving picture, beside the list: a touch changes it ---- */
 
-static void large_touched(lv_event_t *event)
+static void picture_touched(lv_event_t *event)
 {
-    if (++s_style < EOS_VISUAL_STYLES) {
-        eos_ui_visual_style(s_large, s_style);
-        return;
-    }
-    s_style = 0;                /* after the last one, back to the list */
-    lv_obj_delete_async(s_large);
-    s_large = NULL;
-    lv_obj_set_hidden(s_strip, false);
-}
-
-static void strip_touched(lv_event_t *event)
-{
-    lv_obj_t *content = lv_event_get_user_data(event);
-    if (s_large) return;
-    const int height = lv_obj_get_style_height(content, 0) - lv_obj_get_height(lv_obj_get_parent(s_strip));
-    s_large = eos_ui_visual(content, eos_ui_width(), height, s_style);
-    lv_obj_set_pos(s_large, 0, 0);
-    lv_obj_set_style_bg_color(s_large, EOS_COLOR_BACKGROUND, 0);
-    lv_obj_set_style_bg_opa(s_large, LV_OPA_COVER, 0);
-    lv_obj_add_event_cb(s_large, large_touched, LV_EVENT_CLICKED, NULL);
-    lv_obj_set_hidden(s_strip, true);
+    s_style = (s_style + 1) % EOS_VISUAL_STYLES;
+    eos_ui_visual_style(s_picture, s_style);
 }
 
 /* ---- Screen ---- */
@@ -183,8 +164,7 @@ lv_obj_t *eos_ui_media_page(lv_obj_t *content, eos_media_t tab)
 {
     const int width = eos_ui_width(), total = lv_obj_get_style_height(content, 0), gap = eos_ui_px(6);
     const int line = lv_font_get_line_height(eos_ui_layout()->text), button = eos_ui_px(40);
-    const int strip = eos_ui_px(44);
-    const int top_height = button + 2 * gap, bar_height = strip + 2 * line + button + 6 * gap;
+    const int top_height = button + 2 * gap, bar_height = 2 * line + button + 5 * gap;
     lv_obj_set_scrollable(content, false);
 
     lv_obj_t *tabs = add_row(content, width - 2 * gap, button, gap);
@@ -192,26 +172,32 @@ lv_obj_t *eos_ui_media_page(lv_obj_t *content, eos_media_t tab)
     static const char *const names[] = { TXT_MUSIC, TXT_RADIO, TXT_PODCASTS };
     for (int i = 0; i < 3; i++) lv_obj_set_flex_grow(add_button(tabs, names[i], 0, tab_chosen, i, i == (int)tab), 1);
 
-    lv_obj_t *middle = add_box(content, width, total - top_height - bar_height);
+    /* The list on the left and the picture on the right; on an upright display, above one another */
+    const int height = total - top_height - bar_height;
+    const bool wide = width > total;
+    const int list_width = wide ? width * 46 / 100 : width, list_height = wide ? height : height * 3 / 5;
+    lv_obj_t *middle = add_box(content, list_width, list_height);
     lv_obj_set_pos(middle, 0, top_height);
+    s_picture = eos_ui_visual(content, (wide ? width - list_width : width) - 2 * gap, (wide ? height : height - list_height) - gap, s_style);
+    lv_obj_set_pos(s_picture, (wide ? list_width : 0) + gap, top_height + (wide ? 0 : list_height));
+    lv_obj_set_style_radius(s_picture, eos_ui_px(14), 0);
+    lv_obj_set_style_bg_color(s_picture, EOS_COLOR_SURFACE, 0);
+    lv_obj_set_style_bg_opa(s_picture, LV_OPA_40, 0);
+    lv_obj_add_event_cb(s_picture, picture_touched, LV_EVENT_CLICKED, NULL);
 
     lv_obj_t *bar = add_box(content, width, bar_height);
     lv_obj_set_pos(bar, 0, total - bar_height);
-    s_large = NULL;
-    s_strip = eos_ui_visual(bar, width - 2 * gap, strip, 0);
-    lv_obj_set_pos(s_strip, gap, 0);
-    lv_obj_add_event_cb(s_strip, strip_touched, LV_EVENT_CLICKED, content);
     s_title = lv_label_create(bar);
     lv_obj_set_width(s_title, width - 4 * gap);
     lv_obj_set_height(s_title, line);
     lv_label_set_long_mode(s_title, LV_LABEL_LONG_DOT);
     lv_obj_set_style_text_align(s_title, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align(s_title, LV_ALIGN_TOP_MID, 0, strip + gap);
+    lv_obj_align(s_title, LV_ALIGN_TOP_MID, 0, gap);
     s_state = lv_label_create(bar);
     lv_obj_set_style_text_color(s_state, EOS_COLOR_MUTED, 0);
-    lv_obj_align(s_state, LV_ALIGN_TOP_MID, 0, strip + gap + line);
+    lv_obj_align(s_state, LV_ALIGN_TOP_MID, 0, gap + line);
     lv_obj_t *track = add_box(bar, width - 8 * gap, LV_MAX(gap / 2, 3));
-    lv_obj_align(track, LV_ALIGN_TOP_MID, 0, strip + 2 * gap + 2 * line);
+    lv_obj_align(track, LV_ALIGN_TOP_MID, 0, 2 * gap + 2 * line);
     lv_obj_set_style_bg_color(track, EOS_COLOR_SURFACE, 0);
     lv_obj_set_style_bg_opa(track, LV_OPA_COVER, 0);
     s_filled = add_box(track, 0, lv_pct(100));
@@ -233,7 +219,9 @@ lv_obj_t *eos_ui_media_page(lv_obj_t *content, eos_media_t tab)
 
     if (!s_watch) s_watch = lv_timer_create(watch, 500, NULL);
     refresh();
-    return eos_ui_list(middle);
+    lv_obj_t *list = eos_ui_list(middle);
+    lv_obj_set_width(list, list_width);
+    return list;
 }
 
-void eos_ui_media_leave(void) { s_title = s_state = s_filled = s_play_label = s_strip = s_large = NULL; }
+void eos_ui_media_leave(void) { s_title = s_state = s_filled = s_play_label = s_picture = NULL; }

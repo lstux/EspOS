@@ -60,3 +60,12 @@ void eos_info(eos_info_t *out)
     out->uptime_s = esp_timer_get_time() / 1000000;
     esp_efuse_mac_get_default(out->mac);
 }
+
+const char *eos_language(void)
+{
+#if CONFIG_EOS_LANGUAGE_FR
+    return "fr";
+#else
+    return "en";
+#endif
+}

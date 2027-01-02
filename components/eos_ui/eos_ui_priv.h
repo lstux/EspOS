@@ -68,7 +68,7 @@ bool eos_ui_touching(void);
 #define EOS_ICON_MUSIC "\xEF\x80\x81"
 #define EOS_ICON_IMAGES "\xEF\x80\xBE"
 #define EOS_ICON_ALARM "\xEF\x83\xB3"
-#define EOS_ICON_WEATHER "\xEF\x9B\x84"
+#define EOS_ICON_STORE "\xEF\x95\x8E"
 #define EOS_ICON_BLUETOOTH "\xEF\x8A\x93"
 #define EOS_ICON_COLOURS "\xEF\x94\xBF"
 
@@ -79,9 +79,6 @@ void eos_ui_alarm(void);
 void eos_ui_alarm_start(void);
 bool eos_ui_radio_station(int index, const char **name, const char **url);
 void eos_ui_music_each(void (*visit)(const char *path, void *context), void *context);
-
-/* The weather (huge displays) */
-void eos_ui_weather(void);
 
 /* ---- The places of the huge home screen's icons (eos_ui_places.c) ---- */
 
@@ -95,6 +92,10 @@ void eos_ui_places_add(const char *id, bool removable);
 void eos_ui_places_build(lv_obj_t *content, lv_obj_t *pager, lv_obj_t *dock, int width, int height, lv_obj_t *(*make)(lv_obj_t *grid, int index), void (*again)(void));
 bool eos_ui_places_editing(void);
 void eos_ui_places_leave(void);
+
+/* The store (huge displays), and running an app as the icons do */
+void eos_ui_store(void);
+void eos_ui_run_app(const char *path);
 
 /* ---- Screens ---- */
 
@@ -233,6 +234,7 @@ int eos_ui_next_brightness(void);
 
 /** A column that scrolls */
 lv_obj_t *eos_ui_list(lv_obj_t *parent);
+int eos_ui_list_width(const lv_obj_t *list);
 /** A line of a list, with an icon of the text font. @param detail a second line, or NULL */
 lv_obj_t *eos_ui_button(lv_obj_t *list, const char *icon, const char *text, const char *detail, lv_event_cb_t clicked, void *data);
 void eos_ui_button_set_detail(lv_obj_t *button, const char *detail);

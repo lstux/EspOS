@@ -33,6 +33,11 @@ jobs:
         board: ${{ fromJSON(inputs.boards) }}
     steps:
       - uses: actions/checkout@v7
+      # The store also offers apps that live in their own repository
+      - uses: actions/checkout@v7
+        with:
+          repository: lstux/Slovingo
+          path: external/Slovingo
       - uses: actions/cache@v6
         with:
           path: /tmp/ccache
@@ -47,6 +52,8 @@ jobs:
           tools/build.sh elf ${{ matrix.board }} apps/snake
           if [ "${{ matrix.board }}" = jc1060p470_rev3 ]; then tools/build.sh elf ${{ matrix.board }} apps/lvgl; fi     # LVGL lent to apps
           if [ "${{ matrix.board }}" = jc1060p470_rev3 ]; then tools/build.sh elf ${{ matrix.board }} apps/orol; fi
+          if [ "${{ matrix.board }}" = jc1060p470_rev3 ]; then tools/build.sh elf ${{ matrix.board }} apps/mines; fi
+          if [ "${{ matrix.board }}" = jc1060p470_rev3 ]; then tools/build.sh elf ${{ matrix.board }} apps/weather; fi
           tools/build.sh standalone ${{ matrix.board }} apps/hello
       - name: Prépare les fichiers à flasher
         env:
@@ -55,6 +62,7 @@ jobs:
         run: |
           . "$IDF_PATH/export.sh" > /dev/null
           python tools/package.py ${{ matrix.board }} "${REVISION::7}"
+          python tools/store.py ${{ matrix.board }}
       - uses: actions/upload-artifact@v7
         with:
           name: espos-${{ matrix.board }}
