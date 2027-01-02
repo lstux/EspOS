@@ -20,6 +20,13 @@ lv_obj_t *eos_ui_list(lv_obj_t *parent)
     return list;
 }
 
+/* A list is as wide as the screen, unless it was given a width in pixels */
+int eos_ui_list_width(const lv_obj_t *list)
+{
+    const int32_t width = lv_obj_get_style_width(list, 0);
+    return width > 0 && !LV_COORD_IS_PCT(width) ? width : eos_ui_content_width();
+}
+
 lv_obj_t *eos_ui_button(lv_obj_t *list, const char *icon, const char *text, const char *detail, lv_event_cb_t clicked, void *data)
 {
     lv_obj_t *button = lv_button_create(list);
@@ -41,7 +48,7 @@ lv_obj_t *eos_ui_button(lv_obj_t *list, const char *icon, const char *text, cons
     for (int i = 0; i < (detail ? 2 : 1); i++) {
         lv_obj_t *label = lv_label_create(button);
         lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_DOTS);
-        lv_obj_set_size(label, eos_ui_content_width() - eos_ui_px(66), line);
+        lv_obj_set_size(label, eos_ui_list_width(list) - eos_ui_px(66), line);
         lv_obj_set_pos(label, eos_ui_px(26), i * line);
         lv_label_set_text(label, i ? detail : text);
         if (i) lv_obj_set_style_opa(label, LV_OPA_70, 0);

@@ -203,7 +203,7 @@ Le MP3 est décodé par [minimp3](https://github.com/lieff/minimp3) (CC0), l'AAC
 
 **Ranger les icônes.** Sur les grands écrans, un appui long sur une icône du bureau passe en édition : la glisser à la place voulue, la tenir au bord pour la page suivante, ou la lâcher dans la corbeille, qui désinstalle une app de la carte et masque ce qui fait partie du système (« Tout réafficher » la ramène).
 
-**Audio.** « Audio » dans « Apps » réunit trois onglets, la musique de la carte, les webradios et les podcasts, au-dessus d'une seule barre : ce qui est lu, précédent, lecture et pause, arrêt, suivant, volume. La lecture continue quand on quitte l'app. Un spectre bouge avec le son au-dessus de la barre : le toucher l'affiche en grand, toucher encore passe au vumètre, aux étoiles puis au halo, et la liste revient ensuite.
+**Audio.** « Audio » dans « Apps » réunit trois onglets, la musique de la carte, les webradios et les podcasts, au-dessus d'une seule barre : ce qui est lu, précédent, lecture et pause, arrêt, suivant, volume. La lecture continue quand on quitte l'app. À côté de la liste, un spectre bouge avec le son : un toucher passe au vumètre, aux étoiles ou au halo.
 
 **Webradios.** Dans l'onglet « Radio » : des flux MP3, avec arrêt et un curseur de volume. La lecture continue quand on quitte l'app. Les stations sont celles de `radios.txt` sur la carte SD (ou dans `/data`), une ligne `nom | adresse | icône` chacune (l'icône est facultative : une adresse ou un fichier, JPEG, PNG ou GIF) ; sans ce fichier, quelques stations publiques de Radio France et de la radio slovaque. Flux MP3 et AAC ; le HLS et les listes de lecture ne sont pas suivis. Dans le shell, `sound play http://...` fait de même.
 

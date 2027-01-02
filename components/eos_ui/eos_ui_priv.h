@@ -233,6 +233,7 @@ int eos_ui_next_brightness(void);
 
 /** A column that scrolls */
 lv_obj_t *eos_ui_list(lv_obj_t *parent);
+int eos_ui_list_width(const lv_obj_t *list);
 /** A line of a list, with an icon of the text font. @param detail a second line, or NULL */
 lv_obj_t *eos_ui_button(lv_obj_t *list, const char *icon, const char *text, const char *detail, lv_event_cb_t clicked, void *data);
 void eos_ui_button_set_detail(lv_obj_t *button, const char *detail);

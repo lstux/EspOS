@@ -181,7 +181,7 @@ static void draw_stars(lv_layer_t *layer, const lv_area_t *a)
 /* The spectrum round a disc that beats with the low notes, the same on both sides */
 static void draw_halo(lv_layer_t *layer, const lv_area_t *a)
 {
-    const int cx = (a->x1 + a->x2) / 2, cy = (a->y1 + a->y2) / 2, outer = lv_area_get_height(a) / 2 - 4;
+    const int cx = (a->x1 + a->x2) / 2, cy = (a->y1 + a->y2) / 2, outer = LV_MIN(lv_area_get_width(a), lv_area_get_height(a)) / 2 - 4;
     const int inner = (int)(outer * (0.16f + 0.2f * s_bass));
     for (int i = 0; i < 2 * BANDS; i++) {
         const int band = i < BANDS ? i : 2 * BANDS - 1 - i;

@@ -247,7 +247,7 @@ void eos_ui_art_button(lv_obj_t *button, const char *key, const char *source)
     lv_obj_set_style_min_height(button, side + eos_ui_px(8), 0);
     for (int i = 0; i < lines; i++) {
         lv_obj_t *label = lv_obj_get_child(button, 1 + i);
-        lv_obj_set_width(label, eos_ui_content_width() - eos_ui_px(40) - indent);
+        lv_obj_set_width(label, eos_ui_list_width(lv_obj_get_parent(button)) - eos_ui_px(40) - indent);
         lv_obj_set_pos(label, indent, LV_MAX(0, (side - lines * line) / 2) + i * line);
     }
     lv_obj_t *icon = lv_obj_get_child(button, 0);
