@@ -10,6 +10,7 @@ Run it after `tools/build.sh` has built os, elf (apps/hello, apps/keys and apps/
   - espos-<board>.bin, the full image to flash at address 0;
   - sd.zip, to unpack at the root of an SD card.
 """
+import hashlib
 import json
 import re
 import shutil
@@ -41,7 +42,11 @@ def main():
     for offset, file in sorted(flash["flash_files"].items(), key=lambda item: int(item[0], 0)):
         source = build / "os" / file
         shutil.copy(source, out / source.name)
-        parts.append({"path": source.name, "offset": int(offset, 0)})
+        part = {"path": source.name, "offset": int(offset, 0)}
+        if source.name == "espos.bin":          # what an update over the network checks (eos_update.c)
+            data = source.read_bytes()
+            part.update(size=len(data), sha256=hashlib.sha256(data).hexdigest())
+        parts.append(part)
     manifest = {
         "name": f"EspOS ({board})",
         "version": version,

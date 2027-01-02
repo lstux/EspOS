@@ -37,6 +37,12 @@ menu "EspOS"
         int "Height of the emulated display"
         depends on EOS_BOARD_QEMU
         default 240
+    config EOS_UPDATE
+        bool
+        default y if ESPTOOLPY_FLASHSIZE_16MB
+        help
+            Updates over the network: 16 MB of flash have room for two versions of the system.
+
     config EOS_UI_HUGE
         bool
         default y if EOS_BOARD_JC1060P470 || EOS_BOARD_JC4880P443 || (EOS_BOARD_QEMU && EOS_QEMU_WIDTH >= 800)

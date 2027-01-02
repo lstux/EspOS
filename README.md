@@ -1,6 +1,6 @@
 # EspOS
 
-A reusable base for ESP32, ESP32-S3 and ESP32-P4: a Unix-like shell over USB and on the screen, WiFi, a web page, a graphical interface, Bluetooth LE keyboards, mice and gamepads, and apps run from the flash or the SD card. Version 0.19.0.
+A reusable base for ESP32, ESP32-S3 and ESP32-P4: a Unix-like shell over USB and on the screen, WiFi, a web page, a graphical interface, Bluetooth LE keyboards, mice and gamepads, and apps run from the flash or the SD card. Version 0.20.0.
 
 *Français : [README.fr.md](README.fr.md). The interface is in English; see [Languages](#languages).*
 
@@ -204,6 +204,8 @@ MP3 is decoded by [minimp3](https://github.com/lieff/minimp3) (CC0), AAC by [FAA
 **Weather.** An app of the store on the large displays: now, the next hours and six days for a town, Lyon until another is searched for, from [Open-Meteo](https://open-meteo.com).
 
 **Moving the icons.** On the large displays, a long press on an icon of the home screen starts the editing: drag it to any place, hold it at a side for the next page, or drop it in the bin, which uninstalls an app of the card and hides what is part of the system ("Show all" brings it back).
+
+**Updates over Wi-Fi.** On the 16 MB boards, "Update" in the settings, or `update` then `update install` in the shell, brings the version published for the board, checked against its SHA-256, and restarts on it. It is written beside the one that runs: should it not start, the board goes back by itself. A board flashed before this needs one more flash by USB, which keeps the settings and the SD card but empties `/data`.
 
 **Store.** The minesweeper of the large displays is one of its apps. `store` lists the apps that can be installed over the network, `store install snake` installs or updates one, `store remove` removes it; on the large displays, "Store" in "Apps" does the same by touch. The catalog of the board is published with each release (`store/apps.json`, `tools/store.py`), over https, and every file is checked against its SHA-256. Apps run with all the rights of the system: `store url` is for tests.
 

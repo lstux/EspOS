@@ -5,6 +5,7 @@
 #include "eos_input.h"
 #include "eos_net.h"
 #include "eos_shell.h"
+#include "eos_update.h"
 #include "eos_ui.h"
 #include "eos_web.h"
 #include "eos_wifi.h"
@@ -26,6 +27,9 @@ static void start(const char *name, esp_err_t err)
 void app_main(void)
 {
     start("Storage", eos_init());
+#if CONFIG_EOS_UPDATE
+    eos_update_boot();
+#endif
     BOOT(EOS_BOOT_APPS);
     start("Apps", eos_apps_init());
     start("Keys", eos_input_start());
@@ -47,6 +51,9 @@ void app_main(void)
     BOOT(EOS_BOOT_INTERFACE);
     start("Display", eos_ui_start());
     eos_ui_boot_end();          /* if the interface failed */
+#endif
+#if CONFIG_EOS_UPDATE
+    eos_update_started();       /* up to here: this version works */
 #endif
     /* Last: on some boards it waits seconds for the radio, and the rest needn't wait with it */
     start("Bluetooth", eos_bt_start());

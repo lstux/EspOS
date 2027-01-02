@@ -528,6 +528,43 @@ def test_store(b, workdir):
         server.shutdown()
 
 
+def test_update(b, workdir):
+    """A new version published by this computer: refuse what is damaged, install, and start from the other place"""
+    site = Path(workdir) / "update"
+    site.mkdir(exist_ok=True)
+    image = (BUILD / "qemu/os/espos.bin").read_bytes()
+    (site / "espos.bin").write_bytes(image)
+
+    def publish(sha256=None):
+        part = {"path": "espos.bin", "size": len(image), "sha256": sha256 or hashlib.sha256(image).hexdigest()}
+        (site / "manifest.json").write_text(json.dumps({"version": "99.0.0", "builds": [{"parts": [part]}]}))
+
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(site)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        b.run(f"update url http://10.0.2.2:{server.server_port}/")
+        publish("0" * 64)
+        check("update: what differs from the manifest is refused", b.run("update install", 200), has("not what was announced"))
+        publish()
+        check("update: a newer one is seen", b.run("update"), has("published 99.0.0"))
+        b.send("update install")
+        b.expect("Restarting", 200)
+        # a restart by software leaves the emulator's network card as it was, which the chip doesn't: a real reset
+        with socket.socket(socket.AF_UNIX) as monitor:
+            monitor.connect(str(b.dir / "monitor"))
+            monitor.sendall(b"system_reset\n")
+            time.sleep(0.5)
+        b.expect(r"Type 'help'.*?\$ ", 120)
+        check("update: it starts from the other place", b.log, has("Loaded app from partition at offset 0xd00000"))
+        b.run("update url default")
+    finally:
+        server.shutdown()
+
+
 def test_screen(b):
     """Uses the interface with simulated keys, and looks at what it did through the USB shell."""
     def keys(*args, wait=0.8):
@@ -1114,6 +1151,7 @@ def part_web(b, workdir):
     test_network_name_and_time(b)
     test_elf(b)
     test_store(b, workdir)
+    test_update(b, workdir)
     test_standalone(b)
     print(b.run("info"))
     b.run("theme light blue")

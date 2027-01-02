@@ -6,3 +6,6 @@ CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions/16mb.csv"
 CONFIG_ETH_USE_OPENETH=y
 CONFIG_EOS_QEMU_WIDTH=480
 CONFIG_EOS_QEMU_HEIGHT=320
+
+# A new version that does not start gives way to the one before (eos_update.h)
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y

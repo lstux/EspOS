@@ -2,7 +2,7 @@
 
 *Cette documentation en français correspond à une compilation en français : `EOS_LANG=fr tools/build.sh os …` (voir [README.md](README.md), section « Languages »). Les versions publiées sur GitHub sont en anglais.*
 
-Socle réutilisable pour ESP32, ESP32-S3 et ESP32-P4 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.19.0.
+Socle réutilisable pour ESP32, ESP32-S3 et ESP32-P4 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.20.0.
 
 ![L'interface dans l'émulateur](docs/ecran.png)
 
@@ -202,6 +202,8 @@ Le MP3 est décodé par [minimp3](https://github.com/lieff/minimp3) (CC0), l'AAC
 **Météo.** Une app du store sur les grands écrans : maintenant, les prochaines heures et six jours pour une ville, Lyon tant qu'on n'en a pas cherché une autre, avec [Open-Meteo](https://open-meteo.com).
 
 **Ranger les icônes.** Sur les grands écrans, un appui long sur une icône du bureau passe en édition : la glisser à la place voulue, la tenir au bord pour la page suivante, ou la lâcher dans la corbeille, qui désinstalle une app de la carte et masque ce qui fait partie du système (« Tout réafficher » la ramène).
+
+**Mise à jour par Wi-Fi.** Sur les cartes 16 Mo, « Mise à jour » dans les réglages, ou `update` puis `update install` dans le shell, apporte la version publiée pour la carte, vérifiée par son SHA-256, et redémarre dessus. Elle s'écrit à côté de celle qui tourne : si elle ne démarre pas, la carte revient seule à la précédente. Une carte flashée avant cela demande un dernier flash par USB, qui garde les réglages et la carte SD mais vide `/data`.
 
 **Store.** Le démineur des grands écrans en fait partie. `store` liste les apps installables par le réseau, `store install snake` en installe une ou la met à jour, `store remove` la retire ; sur les grands écrans, « Store » dans « Apps » fait de même au doigt. Le catalogue de la carte est publié avec chaque release (`store/apps.json`, `tools/store.py`), en https, et chaque fichier est vérifié par son SHA-256. Les apps ont tous les droits sur le système : `store url` sert aux essais.
 
