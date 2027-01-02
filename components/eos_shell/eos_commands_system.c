@@ -51,9 +51,24 @@ static int gpio_usage(void)
     return 2;
 }
 
+static int gpio_header(void)
+{
+    int count;
+    const char *name;
+    const eos_header_pin_t *pins = eos_gpio_header(&count, &name);
+    if (!pins) {
+        printf("gpio: the connector of this board is not described\n");
+        return 1;
+    }
+    printf("%s\n", name);
+    for (int i = 0; i + 1 < count; i += 2) printf("%8s %2d | %-2d %s\n", pins[i].label, i + 1, i + 2, pins[i + 1].label);
+    return 0;
+}
+
 int cmd_gpio(int argc, char **argv)
 {
     if (argc == 1) return gpio_list();
+    if (argc == 2 && strcmp(argv[1], "header") == 0) return gpio_header();
     char *end;
     const int pin = strtol(argv[1], &end, 10);
     if (*end || end == argv[1]) return gpio_usage();

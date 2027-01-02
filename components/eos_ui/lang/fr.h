@@ -49,6 +49,7 @@
 #define TXT_ORIENTATION_HINT "La carte redémarre pour tourner l'écran."
 #define TXT_ORIENTATION_UNSAVED "La carte redémarre pour tourner l'écran. Enregistre ou abandonne d'abord les changements de ce fichier :\n%s"
 #define TXT_GPIO_SUMMARY "Entrées, sorties et PWM"
+#define TXT_GPIO_HEADER "Connecteur %s, numéroté comme sur le schéma"
 #define TXT_GPIO_HINT "Les broches libres. Un redémarrage les libère toutes."
 #define TXT_GPIO_BUSY "Utilisée par la carte"
 #define TXT_GPIO_FREE "Libre"

@@ -349,6 +349,7 @@ def test_gpio(b):
           lambda t: "used by the board" in t[0] and "used by the board" in t[1] and "no such pin" in t[2] and "input only" in t[3])
     check("gpio: refused on the web", (post(pin=6, mode="out"), post(pin=26, mode="busy"), post(pin=26), post(pin=-1, mode="free"), post(pin=1000, mode="in")),
           ((400, "pin"), (400, "values"), (400, "values"), (400, "pin"), (400, "pin")))
+    check("gpio: the connector", b.run("gpio header"), has("J1", "IO26  5 | 6  IO25"))
     check("gpio: output", (b.run("gpio 26 up"), b.run("gpio 26 down"), post(pin=26, mode="out", level=1)["level"], b.run("gpio 26")),
           lambda t: "output: high" in t[0] and "output: low" in t[1] and t[2] == 1 and "high" in t[3])
     check("gpio: input", (b.run("gpio 25 in up"), b.run("gpio 34 in")), lambda t: "input, pull-up" in t[0] and "input:" in t[1])
