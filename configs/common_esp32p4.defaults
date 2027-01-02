@@ -49,3 +49,7 @@ CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
 
 # A new version that does not start gives way to the one before (eos_update.h)
 CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+
+# The program runs from the PSRAM: writing the flash (an update, a setting) no longer starves the display, which
+# flashed blue all through an update
+CONFIG_SPIRAM_XIP_FROM_PSRAM=y
