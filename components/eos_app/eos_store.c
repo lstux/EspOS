@@ -41,6 +41,52 @@ static const char *text(const cJSON *object, const char *name)
     return value ? value : "";
 }
 
+static void icon_path(const char *path, char *out, size_t size)
+{
+    strlcpy(out, path, size);
+    char *dot = strrchr(out, '.');
+    if (dot && !strchr(dot, '/')) *dot = '\0';
+    strlcat(out, ".icon", size);
+}
+
+static void keep_icon(const eos_store_app_t *app, const char *path)
+{
+    char name[EOS_PATH_MAX];
+    if (!app->icon[0]) return;
+    icon_path(path, name, sizeof(name));
+    FILE *file = fopen(name, "w");
+    if (!file) return;
+    fprintf(file, "%s %06x %s\n", app->icon, (unsigned)app->color, app->name);
+    fclose(file);
+}
+
+bool eos_store_icon(const char *path, char icon[8], uint32_t *color, char name[48])
+{
+    char kept[EOS_PATH_MAX], line[80];
+    icon_path(path, kept, sizeof(kept));
+    FILE *file = fopen(kept, "r");
+    if (!file) return false;
+    const bool read = fgets(line, sizeof(line), file) != NULL;
+    fclose(file);
+    char *space = read ? strchr(line, ' ') : NULL;
+    if (!space || space == line || space - line >= 8) return false;
+    *space = '\0';
+    strlcpy(icon, line, 8);
+    char *rest;
+    *color = strtoul(space + 1, &rest, 16);
+    while (*rest == ' ') rest++;
+    rest[strcspn(rest, "\r\n")] = '\0';
+    if (*rest) strlcpy(name, rest, 48);
+    return true;
+}
+
+void eos_store_forget_icon(const char *path)
+{
+    char name[EOS_PATH_MAX];
+    icon_path(path, name, sizeof(name));
+    unlink(name);
+}
+
 esp_err_t eos_store_list(eos_store_app_t *apps, int *count)
 {
     char url[200];
@@ -78,6 +124,17 @@ esp_err_t eos_store_list(eos_store_app_t *apps, int *count)
         strlcpy(app->about, *words ? words : text(about, "en"), sizeof(app->about));
         strlcpy(app->sha256, sha256, sizeof(app->sha256));
         app->size = (uint32_t)bytes->valuedouble;
+        if (strlen(text(entry, "icon")) < sizeof(app->icon)) strlcpy(app->icon, text(entry, "icon"), sizeof(app->icon));
+        else app->icon[0] = '\0';
+        app->color = strtoul(text(entry, "color"), NULL, 16);
+        /* An app that is already there gets its icon, or its new one */
+        static const char *const folders[] = { "/sd/bin", "/data/bin" };
+        for (int f = 0; f < 2; f++) {
+            char path[EOS_PATH_MAX];
+            struct stat info;
+            snprintf(path, sizeof(path), "%s/%s.elf", folders[f], app->id);
+            if (stat(path, &info) == 0) keep_icon(app, path);
+        }
     }
     cJSON_Delete(json);
     return ESP_OK;
@@ -149,6 +206,7 @@ esp_err_t eos_store_install(const eos_store_app_t *app)
     if (err == ESP_OK) {
         unlink(path);
         if (rename(received, path) != 0) err = ESP_FAIL;
+        else keep_icon(app, path);
     }
     if (err != ESP_OK) unlink(received);
     return err;
@@ -158,5 +216,7 @@ esp_err_t eos_store_remove(const eos_store_app_t *app)
 {
     char path[EOS_PATH_MAX];
     if (eos_store_state(app, path) == EOS_STORE_ABSENT) return ESP_ERR_NOT_FOUND;
-    return unlink(path) == 0 ? ESP_OK : ESP_FAIL;
+    if (unlink(path) != 0) return ESP_FAIL;
+    eos_store_forget_icon(path);
+    return ESP_OK;
 }

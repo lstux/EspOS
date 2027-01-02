@@ -68,7 +68,6 @@ bool eos_ui_touching(void);
 #define EOS_ICON_MUSIC "\xEF\x80\x81"
 #define EOS_ICON_IMAGES "\xEF\x80\xBE"
 #define EOS_ICON_ALARM "\xEF\x83\xB3"
-#define EOS_ICON_WEATHER "\xEF\x9B\x84"
 #define EOS_ICON_STORE "\xEF\x95\x8E"
 #define EOS_ICON_BLUETOOTH "\xEF\x8A\x93"
 #define EOS_ICON_COLOURS "\xEF\x94\xBF"
@@ -80,9 +79,6 @@ void eos_ui_alarm(void);
 void eos_ui_alarm_start(void);
 bool eos_ui_radio_station(int index, const char **name, const char **url);
 void eos_ui_music_each(void (*visit)(const char *path, void *context), void *context);
-
-/* The weather (huge displays) */
-void eos_ui_weather(void);
 
 /* ---- The places of the huge home screen's icons (eos_ui_places.c) ---- */
 

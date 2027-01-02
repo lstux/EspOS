@@ -32,4 +32,13 @@ void eos_lv_end(void)
     eos_touch_keep_pointer(false);
 }
 
-const lv_font_t *eos_lv_font(eos_lv_font_t font) { return font == EOS_LV_BIG ? &eos_font_big_huge : &eos_font_text_huge; }
+const lv_font_t *eos_lv_font(eos_lv_font_t font)
+{
+    return font == EOS_LV_BIG ? &eos_font_big_huge : font == EOS_LV_CLOCK ? &eos_font_clock_huge : &eos_font_text_huge;
+}
+
+static lv_obj_t *(*s_keyboard)(lv_obj_t *field);
+
+void eos_lv_set_keyboard(lv_obj_t *(*make)(lv_obj_t *field)) { s_keyboard = make; }
+
+lv_obj_t *eos_lv_keyboard(lv_obj_t *field) { return s_keyboard ? s_keyboard(field) : NULL; }

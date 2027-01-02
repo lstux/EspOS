@@ -52,6 +52,8 @@ bool eos_battery(eos_battery_t *out);
 /** Mounts the file systems and opens the settings. Safe to call more than once. */
 esp_err_t eos_init(void);
 const char *eos_version(void);
+/** The language the system was built for: "en" or "fr", for the texts of the apps */
+const char *eos_language(void);
 /** @return true when the running system supports apps built for @a abi */
 bool eos_abi_supported(int abi);
 void eos_info(eos_info_t *out);

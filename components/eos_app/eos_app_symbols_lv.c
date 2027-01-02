@@ -132,6 +132,17 @@ static const struct esp_elfsym s_symbols[] = {
     ESP_ELFSYM_EXPORT(lv_event_get_layer),
     ESP_ELFSYM_EXPORT(lv_obj_set_y),
     ESP_ELFSYM_EXPORT(lv_area_get_width),
+    ESP_ELFSYM_EXPORT(eos_lv_keyboard),
+    ESP_ELFSYM_EXPORT(lv_draw_line),
+    ESP_ELFSYM_EXPORT(lv_draw_line_dsc_init),
+    ESP_ELFSYM_EXPORT(lv_trigo_sin),
+    ESP_ELFSYM_EXPORT(lv_textarea_create),
+    ESP_ELFSYM_EXPORT(lv_textarea_set_one_line),
+    ESP_ELFSYM_EXPORT(lv_textarea_set_placeholder_text),
+    ESP_ELFSYM_EXPORT(lv_textarea_get_text),
+    ESP_ELFSYM_EXPORT(lv_textarea_set_text),
+    ESP_ELFSYM_EXPORT(lv_obj_set_style_pad_all),
+    ESP_ELFSYM_EXPORT(lv_obj_set_style_text_letter_space),
     ESP_ELFSYM_END
 };
 

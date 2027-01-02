@@ -8,7 +8,7 @@ if(CONFIG_EOS_DISPLAY)
     endif()
     # The picture viewer, for the large displays only: the small boards have no room for it
     if(CONFIG_EOS_UI_HUGE)
-        list(APPEND sources "eos_ui_images.c" "eos_ui_weather.c" "eos_ui_store.c" "eos_picture.c")
+        list(APPEND sources "eos_ui_images.c" "eos_ui_store.c" "eos_picture.c")
     endif()
 endif()
 idf_component_register(

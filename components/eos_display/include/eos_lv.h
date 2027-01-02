@@ -21,9 +21,19 @@
 extern "C" {
 #endif
 
-typedef enum { EOS_LV_TEXT, EOS_LV_BIG } eos_lv_font_t;
-/** The fonts of the system: text with accents and symbols, and a big one without accents */
+typedef enum { EOS_LV_TEXT, EOS_LV_BIG, EOS_LV_CLOCK } eos_lv_font_t;
+/** The fonts of the system: text with accents and symbols, a big one without accents, and the large figures of
+ * the clock (figures, "-", ":" and "°") */
 const lv_font_t *eos_lv_font(eos_lv_font_t font);
+
+/**
+ * The system's on-screen keyboard (AZERTY), typing into @a field, at the bottom of the screen. It sends
+ * LV_EVENT_READY when its OK key is touched; the app deletes it. The screen's font has to be eos_lv_font()'s, for
+ * its symbols. @return NULL when there is none
+ */
+lv_obj_t *eos_lv_keyboard(lv_obj_t *field);
+/** For the system: what makes that keyboard */
+void eos_lv_set_keyboard(lv_obj_t *(*make)(lv_obj_t *field));
 
 /** @return an empty screen, shown, or NULL */
 lv_obj_t *eos_lv_begin(void);

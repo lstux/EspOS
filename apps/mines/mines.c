@@ -12,6 +12,8 @@
 #include "../../components/eos_ui/eos_mines.c"
 
 #define BAR 64
+/* In the language of the system */
+#define T(english, french) (strcmp(eos_language(), "fr") ? (english) : (french))
 
 static eos_mines_t s_game;
 static int s_level, s_seconds, s_pressed;
@@ -103,10 +105,10 @@ static void draw_grid(lv_event_t *event)
 
 static void refresh(void)
 {
-    static const char *const levels[] = { "Easy", "Medium", "Hard" };
+    const char *const levels[] = { T("Easy", "Facile"), T("Medium", "Moyen"), T("Hard", "Difficile") };
     char text[48];
     if (s_game.state == EOS_MINES_WON || s_game.state == EOS_MINES_LOST) {
-        snprintf(text, sizeof(text), "%s  %d:%02d", s_game.state == EOS_MINES_WON ? "Won!" : "Lost", s_seconds / 60, s_seconds % 60);
+        snprintf(text, sizeof(text), "%s  %d:%02d", s_game.state == EOS_MINES_WON ? T("Won!", "Gagné") : T("Lost", "Perdu"), s_seconds / 60, s_seconds % 60);
     } else {
         snprintf(text, sizeof(text), "%d    %d:%02d", s_game.mines - s_game.flags, s_seconds / 60, s_seconds % 60);
     }
@@ -186,10 +188,10 @@ static void build(lv_obj_t *screen)
 
     s_state = lv_label_create(screen);
     lv_obj_align(s_state, LV_ALIGN_TOP_LEFT, 16, 16);
-    add_button(screen, "Quit", 100, 8, quit);
-    add_button(screen, "New", 100, 116, again);
+    add_button(screen, T("Quit", "Quitter"), 100, 8, quit);
+    add_button(screen, T("New", "Refaire"), 100, 116, again);
     s_level_label = lv_obj_get_child(add_button(screen, "", 140, 224, next_level), 0);
-    s_flag_button = add_button(screen, "Flag", 100, 372, flag_mode);
+    s_flag_button = add_button(screen, T("Flag", "Drapeau"), 100, 372, flag_mode);
 
     s_grid = lv_obj_create(screen);
     lv_obj_remove_style_all(s_grid);

@@ -57,6 +57,7 @@ extern void __fixsfdi(void);
 /* What an ELF app can call, besides elf_loader's own libc and ESP-IDF tables */
 static const struct esp_elfsym s_symbols[] = {
     ESP_ELFSYM_EXPORT(eos_version),
+    ESP_ELFSYM_EXPORT(eos_language),
     ESP_ELFSYM_EXPORT(eos_abi_supported),
     ESP_ELFSYM_EXPORT(eos_info),
     ESP_ELFSYM_EXPORT(eos_config_get),

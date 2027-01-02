@@ -199,7 +199,7 @@ Le MP3 est décodé par [minimp3](https://github.com/lieff/minimp3) (CC0), l'AAC
 
 **Réveil.** « Réveil » dans « Apps » (cartes avec son) : une heure, les jours, et ce qu'il faut jouer, une station, un fichier de la carte ou des bips, de plus en plus fort. Il sonne par-dessus ce qui est affiché, avec arrêt et neuf minutes de plus ; une station qui ne donne rien est remplacée par les bips. Dans le shell : `alarm 7:30`, `alarm off`. La carte doit rester allumée et connaître l'heure.
 
-**Météo.** « Météo » dans « Apps » (grands écrans) : maintenant, les prochaines heures et six jours pour une ville, Lyon tant qu'on n'en a pas cherché une autre, avec [Open-Meteo](https://open-meteo.com).
+**Météo.** Une app du store sur les grands écrans : maintenant, les prochaines heures et six jours pour une ville, Lyon tant qu'on n'en a pas cherché une autre, avec [Open-Meteo](https://open-meteo.com).
 
 **Ranger les icônes.** Sur les grands écrans, un appui long sur une icône du bureau passe en édition : la glisser à la place voulue, la tenir au bord pour la page suivante, ou la lâcher dans la corbeille, qui désinstalle une app de la carte et masque ce qui fait partie du système (« Tout réafficher » la ramène).
 

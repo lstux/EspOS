@@ -53,6 +53,7 @@ jobs:
           if [ "${{ matrix.board }}" = jc1060p470_rev3 ]; then tools/build.sh elf ${{ matrix.board }} apps/lvgl; fi     # LVGL lent to apps
           if [ "${{ matrix.board }}" = jc1060p470_rev3 ]; then tools/build.sh elf ${{ matrix.board }} apps/orol; fi
           if [ "${{ matrix.board }}" = jc1060p470_rev3 ]; then tools/build.sh elf ${{ matrix.board }} apps/mines; fi
+          if [ "${{ matrix.board }}" = jc1060p470_rev3 ]; then tools/build.sh elf ${{ matrix.board }} apps/weather; fi
           tools/build.sh standalone ${{ matrix.board }} apps/hello
       - name: Prépare les fichiers à flasher
         env:

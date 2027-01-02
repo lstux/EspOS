@@ -43,7 +43,8 @@ def main():
         data = (ROOT / "build" / board / f"elf-{folder.name}" / f"{folder.name}.app.elf").read_bytes()
         (out / f"{app['id']}.elf").write_bytes(data)
         catalog.append({"id": app["id"], "name": app["name"], "about": {"en": app["en"], "fr": app["fr"]},
-                        "size": len(data), "sha256": hashlib.sha256(data).hexdigest()})
+                        "size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
+                        "icon": app.get("icon", ""), "color": app.get("color", "")})
     (out / "catalog.json").write_text(json.dumps({"abi": abi, "version": version, "apps": catalog}, indent=1, ensure_ascii=False) + "\n")
     print(f"{out.relative_to(ROOT)}: {', '.join(a['id'] for a in catalog) or 'no app'}")
 

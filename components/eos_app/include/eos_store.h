@@ -19,6 +19,8 @@ typedef struct {
     char about[160];            /* in the language of the system, or else in English */
     char sha256[65];
     uint32_t size;
+    char icon[8];               /* a symbol of the icon font, or empty */
+    uint32_t color;             /* behind it, 0xRRGGBB */
 } eos_store_app_t;
 
 typedef enum { EOS_STORE_ABSENT, EOS_STORE_INSTALLED, EOS_STORE_OUTDATED } eos_store_state_t;
@@ -38,3 +40,10 @@ eos_store_state_t eos_store_state(const eos_store_app_t *app, char *path);
 /** Downloads the app and checks it; the one that was there stays until the new one is right. Takes seconds. */
 esp_err_t eos_store_install(const eos_store_app_t *app);
 esp_err_t eos_store_remove(const eos_store_app_t *app);
+/**
+ * The icon and the name that the store gave an app, kept beside it in "<name>.icon". @param path of the app
+ * @return false when it has none
+ */
+bool eos_store_icon(const char *path, char icon[8], uint32_t *color, char name[48]);
+/** Removes that file, as the app is */
+void eos_store_forget_icon(const char *path);

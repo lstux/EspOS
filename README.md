@@ -201,7 +201,7 @@ MP3 is decoded by [minimp3](https://github.com/lieff/minimp3) (CC0), AAC by [FAA
 
 **Alarm clock.** "Alarm" in "Apps" (boards with sound): a time, the days, and what to play, a station, a file of the card or beeps, louder little by little. It rings over whatever is shown, with stop and nine more minutes; a station that gives nothing is replaced by the beeps. In the shell: `alarm 7:30`, `alarm off`. The board has to stay on and to know the time.
 
-**Weather.** "Weather" in "Apps" (large displays): now, the next hours and six days for a town, Lyon until another is searched for, from [Open-Meteo](https://open-meteo.com).
+**Weather.** An app of the store on the large displays: now, the next hours and six days for a town, Lyon until another is searched for, from [Open-Meteo](https://open-meteo.com).
 
 **Moving the icons.** On the large displays, a long press on an icon of the home screen starts the editing: drag it to any place, hold it at a side for the next page, or drop it in the bin, which uninstalls an app of the card and hides what is part of the system ("Show all" brings it back).
 
