@@ -321,6 +321,9 @@ static void change_brightness(lv_event_t *event)
 }
 
 static void open_wifi(lv_event_t *event) { eos_ui_wifi(); }
+#if CONFIG_EOS_UPDATE
+static void open_update(lv_event_t *event) { eos_ui_update(); }
+#endif
 
 static void open_bluetooth(lv_event_t *event) { eos_ui_bluetooth(); }
 
@@ -432,6 +435,9 @@ void eos_ui_settings_list(lv_obj_t *parent, eos_ui_pane_t current)
     snprintf(text, sizeof(text), "%s.local", net.hostname);
     buttons[EOS_PANE_NAME] = eos_ui_button(list, LV_SYMBOL_EDIT, TXT_NAME_TITLE, text, show_name, NULL);
     buttons[EOS_PANE_GPIO] = eos_ui_button(list, LV_SYMBOL_CHARGE, "GPIO", TXT_GPIO_SUMMARY, open_gpio, NULL);
+#if CONFIG_EOS_UPDATE
+    buttons[EOS_PANE_UPDATE] = eos_ui_button(list, LV_SYMBOL_DOWNLOAD, TXT_UPDATE, eos_version(), open_update, NULL);
+#endif
     buttons[EOS_PANE_ABOUT] = eos_ui_button(list, LV_SYMBOL_LIST, TXT_ABOUT_TITLE, TXT_ABOUT_HINT, show_info, NULL);
     if (eos_touch_can_calibrate()) eos_ui_button(list, LV_SYMBOL_GPS, TXT_CALIBRATE, NULL, calibrate, NULL);
     if (eos_board_has_power_off()) eos_ui_button(list, LV_SYMBOL_POWER, TXT_POWER_OFF, NULL, power_off, NULL);

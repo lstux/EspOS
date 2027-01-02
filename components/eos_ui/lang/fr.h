@@ -197,6 +197,22 @@
 #define TXT_STORE_INSTALLING "Installation..."
 #define TXT_STORE_REMOVING "Désinstallation..."
 
+/* Update */
+#define TXT_UPDATE "Mise à jour"
+#define TXT_UPDATE_RUNNING "Version installée : %s"
+#define TXT_UPDATE_CHECKING "Vérification..."
+#define TXT_UPDATE_NEWER "La version %.*s est disponible"
+#define TXT_UPDATE_LATEST "Aucune version plus récente (publiée : %.*s)"
+#define TXT_UPDATE_INSTALL "Installer"
+#define TXT_UPDATE_KEEP "Laissez la carte branchée"
+#define TXT_UPDATE_CHECK "Vérifier à nouveau"
+#define TXT_UPDATE_RECEIVING "Réception : %d %%"
+#define TXT_UPDATE_RESTARTING "Redémarrage..."
+#define TXT_UPDATE_NONE "Rien de publié pour cette carte"
+#define TXT_UPDATE_DAMAGED "Le fichier reçu n'est pas celui annoncé"
+#define TXT_UPDATE_FAILED "Pas de réponse. Vérifiez le Wi-Fi."
+#define TXT_UPDATE_USB "Cette carte a été flashée avant la mise à jour par Wi-Fi, ou n'a pas la place : un flash par USB est nécessaire."
+
 /* Start */
 #define TXT_BOOT_APPS "Applications"
 #define TXT_BOOT_WIFI "Wi-Fi"

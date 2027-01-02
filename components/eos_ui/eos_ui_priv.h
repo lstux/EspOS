@@ -97,11 +97,14 @@ void eos_ui_places_leave(void);
 void eos_ui_store(void);
 void eos_ui_run_app(const char *path);
 
+/* Updates over the network (16 MB boards) */
+void eos_ui_update(void);
+
 /* ---- Screens ---- */
 
 /* The entries of the settings */
 typedef enum {
-    EOS_PANE_NONE, EOS_PANE_WIFI, EOS_PANE_BLUETOOTH, EOS_PANE_COLOURS, EOS_PANE_ORIENTATION, EOS_PANE_NAME, EOS_PANE_GPIO, EOS_PANE_ABOUT,
+    EOS_PANE_NONE, EOS_PANE_WIFI, EOS_PANE_BLUETOOTH, EOS_PANE_COLOURS, EOS_PANE_ORIENTATION, EOS_PANE_NAME, EOS_PANE_GPIO, EOS_PANE_UPDATE, EOS_PANE_ABOUT,
 } eos_ui_pane_t;
 
 typedef struct {

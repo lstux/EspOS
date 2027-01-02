@@ -46,3 +46,6 @@ CONFIG_SPIRAM_MEMTEST=n
 
 # The load of each core, shown on the home screen
 CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
+
+# A new version that does not start gives way to the one before (eos_update.h)
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y

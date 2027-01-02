@@ -223,6 +223,50 @@
 #define TXT_STORE_REMOVING "Removing..."
 #endif
 
+/* Update */
+#ifndef TXT_UPDATE
+#define TXT_UPDATE "Update"
+#endif
+#ifndef TXT_UPDATE_RUNNING
+#define TXT_UPDATE_RUNNING "Installed version: %s"
+#endif
+#ifndef TXT_UPDATE_CHECKING
+#define TXT_UPDATE_CHECKING "Checking..."
+#endif
+#ifndef TXT_UPDATE_NEWER
+#define TXT_UPDATE_NEWER "Version %.*s is available"
+#endif
+#ifndef TXT_UPDATE_LATEST
+#define TXT_UPDATE_LATEST "Nothing newer (published: %.*s)"
+#endif
+#ifndef TXT_UPDATE_INSTALL
+#define TXT_UPDATE_INSTALL "Install"
+#endif
+#ifndef TXT_UPDATE_KEEP
+#define TXT_UPDATE_KEEP "Keep the board powered"
+#endif
+#ifndef TXT_UPDATE_CHECK
+#define TXT_UPDATE_CHECK "Check again"
+#endif
+#ifndef TXT_UPDATE_RECEIVING
+#define TXT_UPDATE_RECEIVING "Receiving: %d %%"
+#endif
+#ifndef TXT_UPDATE_RESTARTING
+#define TXT_UPDATE_RESTARTING "Restarting..."
+#endif
+#ifndef TXT_UPDATE_NONE
+#define TXT_UPDATE_NONE "Nothing published for this board"
+#endif
+#ifndef TXT_UPDATE_DAMAGED
+#define TXT_UPDATE_DAMAGED "What was received is not what was announced"
+#endif
+#ifndef TXT_UPDATE_FAILED
+#define TXT_UPDATE_FAILED "No answer. Check the Wi-Fi."
+#endif
+#ifndef TXT_UPDATE_USB
+#define TXT_UPDATE_USB "This board was flashed before updates over Wi-Fi, or has no room for them: it needs a flash by USB."
+#endif
+
 /* Start */
 #ifndef TXT_BOOT_APPS
 #define TXT_BOOT_APPS "Apps"

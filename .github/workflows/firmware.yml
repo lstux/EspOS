@@ -122,6 +122,8 @@ jobs:
               tests/test_rss.c components/eos_ui/eos_rss.c -o /tmp/test_rss && /tmp/test_rss
           cc -Wall -Wextra -fsanitize=address,undefined -I components/eos_ui -isystem third_party/stb \
               tests/test_art.c components/eos_ui/eos_art.c -lm -o /tmp/test_art && /tmp/test_art
+          cc -Wall -Wextra -fsanitize=address,undefined -I components/eos_app/include \
+              tests/test_versions.c components/eos_app/eos_versions.c -o /tmp/test_versions && /tmp/test_versions
           cc -Wall -Wextra -fsanitize=address,undefined -I components/eos_ui \
               tests/test_slots.c components/eos_ui/eos_slots.c -o /tmp/test_slots && /tmp/test_slots
           cc -Wall -Wextra -fsanitize=address,undefined -I components/eos_ui \

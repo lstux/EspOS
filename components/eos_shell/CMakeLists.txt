@@ -1,4 +1,7 @@
 file(GLOB unix_cmds "breezybox/*.c")
+if(CONFIG_EOS_UPDATE)
+    list(APPEND unix_cmds "eos_commands_update.c")
+endif()
 idf_component_register(
     SRCS "eos_shell.c" "eos_exec.c" "eos_commands.c" "eos_commands_system.c" "eos_commands_wget.c" "eos_commands_net.c" "eos_commands_sound.c" "eos_commands_store.c" ${unix_cmds}
     INCLUDE_DIRS "include"

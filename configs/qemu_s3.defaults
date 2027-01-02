@@ -16,3 +16,6 @@ CONFIG_MBEDTLS_CUSTOM_CERTIFICATE_BUNDLE=y
 CONFIG_MBEDTLS_CUSTOM_CERTIFICATE_BUNDLE_PATH="tests/https/ca.pem"
 # The simulated AES unit cannot read the PSRAM
 CONFIG_MBEDTLS_HARDWARE_AES=n
+
+# A new version that does not start gives way to the one before (eos_update.h)
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
