@@ -160,6 +160,7 @@ static void set_text(lv_obj_t *label, const char *text)
 typedef enum { ROW_CPU0, ROW_CPU1, ROW_RAM, ROW_PSRAM, ROW_DATA, ROW_SD, ROWS } row_t;
 
 static lv_obj_t *s_row[ROWS], *s_value[ROWS], *s_gauge[ROWS];
+static bool s_compact;          /* a lower display: two to a line, and only what is free */
 
 /* @param used of 100 */
 static void set_row(row_t row, const char *value, int used)
@@ -192,7 +193,9 @@ static void memory_row(row_t row, uint32_t caps)
 {
     const size_t total = heap_caps_get_total_size(caps), left = heap_caps_get_free_size(caps);
     char text[48];
-    if (total >= 4 * 1024 * 1024) snprintf(text, sizeof(text), TXT_SYSTEM_FREE_MB, (unsigned)(left >> 20), (unsigned)(total >> 20));
+    if (s_compact && total >= 4 * 1024 * 1024) snprintf(text, sizeof(text), TXT_SYSTEM_MB, (unsigned)(left >> 20));
+    else if (s_compact) snprintf(text, sizeof(text), TXT_KB, (unsigned)(left >> 10));
+    else if (total >= 4 * 1024 * 1024) snprintf(text, sizeof(text), TXT_SYSTEM_FREE_MB, (unsigned)(left >> 20), (unsigned)(total >> 20));
     else snprintf(text, sizeof(text), TXT_SYSTEM_FREE_KB, (unsigned)(left >> 10), (unsigned)(total >> 10));
     set_row(row, text, total ? (int)(100ull * (total - left) / total) : -1);
 }
@@ -219,7 +222,11 @@ static void storage_row(row_t row, const char *path)
     }
     char text[48];
     const uint64_t left = total[which] - used[which];
-    if (total[which] >= 1ull << 30) {
+    if (s_compact && total[which] >= 1ull << 30) {
+        snprintf(text, sizeof(text), TXT_SYSTEM_GB, (unsigned)(left >> 30));
+    } else if (s_compact) {
+        snprintf(text, sizeof(text), TXT_SYSTEM_MB, (unsigned)(left >> 20));
+    } else if (total[which] >= 1ull << 30) {
         /* In tenths */
         const unsigned room = (unsigned)(left * 10 >> 30), all = (unsigned)(total[which] * 10 >> 30);
         snprintf(text, sizeof(text), TXT_SYSTEM_FREE_GB, room / 10, room % 10, all / 10, all % 10);
@@ -255,15 +262,16 @@ static void add_system_card(lv_obj_t *parent)
     lv_obj_set_style_radius(card, eos_ui_px(14), 0);
     lv_obj_set_style_bg_color(card, EOS_COLOR_SURFACE, 0);
     lv_obj_set_style_bg_opa(card, LV_OPA_70, 0);
-    lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_flow(card, s_compact ? LV_FLEX_FLOW_ROW_WRAP : LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_column(card, eos_ui_px(8), 0);
     lv_obj_set_scrollable(card, false);
     for (int i = 0; i < ROWS; i++) {
         s_row[i] = lv_obj_create(card);
         lv_obj_remove_style_all(s_row[i]);
-        lv_obj_set_size(s_row[i], lv_pct(100), lv_font_get_line_height(eos_ui_layout()->text) + eos_ui_px(2));
+        lv_obj_set_size(s_row[i], lv_pct(s_compact ? 47 : 100), lv_font_get_line_height(eos_ui_layout()->text) + eos_ui_px(2));
         lv_obj_set_scrollable(s_row[i], false);
         lv_obj_t *name = add_label(s_row[i], eos_ui_layout()->text);
-        lv_label_set_text(name, names[i]);
+        lv_label_set_text(name, s_compact && i == ROW_SD ? "SD" : names[i]);
         s_value[i] = add_label(s_row[i], eos_ui_layout()->text);
         lv_obj_align(s_value[i], LV_ALIGN_TOP_RIGHT, 0, 0);
         s_gauge[i] = lv_bar_create(s_row[i]);
@@ -471,6 +479,7 @@ static void build_huge_home(lv_obj_t *content)
     s_time = add_label(widgets, eos_ui_layout()->clock);
     s_date = add_label(widgets, eos_ui_layout()->text);
     add_card(widgets);
+    s_compact = height < 500;
     add_system_card(widgets);
     refresh_home();
     lv_obj_update_layout(content);

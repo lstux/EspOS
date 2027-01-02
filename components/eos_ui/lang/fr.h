@@ -189,6 +189,8 @@
 #define TXT_SKY_STORM "Orage"
 
 /* Home: the machine */
+#define TXT_SYSTEM_MB "%u Mo"
+#define TXT_SYSTEM_GB "%u Go"
 #define TXT_SYSTEM_FREE_KB "%u / %u Ko libres"
 #define TXT_SYSTEM_FREE_MB "%u / %u Mo libres"
 #define TXT_SYSTEM_FREE_GB "%u,%u / %u,%u Go libres"

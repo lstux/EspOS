@@ -205,6 +205,12 @@
 #endif
 
 /* Home: the machine */
+#ifndef TXT_SYSTEM_MB
+#define TXT_SYSTEM_MB "%u MB"
+#endif
+#ifndef TXT_SYSTEM_GB
+#define TXT_SYSTEM_GB "%u GB"
+#endif
 #ifndef TXT_SYSTEM_FREE_KB
 #define TXT_SYSTEM_FREE_KB "%u / %u KB free"
 #endif
