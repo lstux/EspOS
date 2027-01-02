@@ -231,8 +231,15 @@ static void open_pin(lv_event_t *event)
     eos_ui_gpio_pin();
 }
 
+static bool shows_header(void);
+static void refresh_header(void);
+
 static void refresh_pins(void)
 {
+    if (shows_header()) {
+        refresh_header();
+        return;
+    }
     for (uint32_t i = 1; i < lv_obj_get_child_count(s_list); i++) {
         lv_obj_t *button = lv_obj_get_child(s_list, i);
         char text[64];
@@ -241,8 +248,126 @@ static void refresh_pins(void)
     }
 }
 
+/* ---- The connector, as on the board (huge displays) ---- */
+
+#define HEADER_MAX 40
+
+static lv_obj_t *s_states[HEADER_MAX];          /* only used while the connector is shown */
+
+static void refresh_header(void)
+{
+    int count;
+    const char *name;
+    const eos_header_pin_t *pins = eos_gpio_header(&count, &name);
+    for (int i = 0; i < count && i < HEADER_MAX; i++) {
+        if (!s_states[i]) continue;
+        char text[64];
+        describe(pins[i].gpio, text, sizeof(text));
+        set_text(s_states[i], text);
+    }
+}
+
+static uint32_t pad_color(const eos_header_pin_t *pin, bool usable)
+{
+    switch (pin->kind) {
+        case EOS_HEADER_3V3: return 0xC94F4F;
+        case EOS_HEADER_5V: return 0xD9822B;
+        case EOS_HEADER_GND: return 0x30363B;
+        case EOS_HEADER_RADIO: return 0x7E57C2;
+        case EOS_HEADER_NC: return 0x8A9096;
+        default: return usable ? 0x23966F : 0x6B7378;
+    }
+}
+
+/* Half a row: the numbered pad is toward the middle, as the two lines of pins are */
+static void header_pin(lv_obj_t *row, int i, const eos_header_pin_t *pin, int width, int height)
+{
+    const bool left = !(i & 1);
+    eos_gpio_info_t info;
+    const bool usable = pin->kind == EOS_HEADER_GPIO && eos_gpio_get(pin->gpio, &info) == ESP_OK && info.mode != EOS_GPIO_BUSY;
+    lv_obj_t *cell = usable ? lv_button_create(row) : lv_obj_create(row);
+    lv_obj_remove_style_all(cell);
+    lv_obj_set_size(cell, width, height);
+    lv_obj_remove_flag(cell, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_radius(cell, eos_ui_px(8), 0);
+    lv_obj_set_style_text_color(cell, EOS_COLOR_TEXT, 0);
+    if (usable) {
+        lv_obj_set_style_bg_color(cell, EOS_COLOR_SURFACE, 0);
+        lv_obj_set_style_bg_opa(cell, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(cell, EOS_COLOR_ACCENT, LV_STATE_FOCUS_KEY);
+        lv_obj_set_style_bg_color(cell, EOS_COLOR_ACCENT, LV_STATE_PRESSED);
+        lv_obj_add_event_cb(cell, open_pin, LV_EVENT_CLICKED, (void *)(intptr_t)pin->gpio);
+        if (pin->gpio == s_pin) lv_group_focus_obj(cell);
+    }
+
+    const int line = lv_font_get_line_height(eos_ui_layout()->text);
+    const int pad_width = eos_ui_px(22), label_width = eos_ui_px(52), gap = eos_ui_px(4);
+    lv_obj_t *pad = lv_label_create(cell);
+    lv_label_set_text_fmt(pad, "%d", i + 1);
+    lv_obj_set_size(pad, pad_width, line);
+    lv_obj_set_style_text_align(pad, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_color(pad, lv_color_white(), 0);
+    lv_obj_set_style_bg_color(pad, lv_color_hex(pad_color(pin, usable)), 0);
+    lv_obj_set_style_bg_opa(pad, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(pad, eos_ui_px(4), 0);
+    lv_obj_align(pad, left ? LV_ALIGN_RIGHT_MID : LV_ALIGN_LEFT_MID, 0, 0);
+
+    lv_obj_t *label = lv_label_create(cell);
+    lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_DOTS);
+    lv_label_set_text(label, pin->label);
+    lv_obj_set_size(label, label_width, line);
+    lv_obj_set_style_text_align(label, left ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_LEFT, 0);
+    lv_obj_align(label, left ? LV_ALIGN_RIGHT_MID : LV_ALIGN_LEFT_MID, (left ? -1 : 1) * (pad_width + gap), 0);
+    /* The name of a pin the radio has is longer, and has no state to leave room for */
+    if (pin->kind == EOS_HEADER_RADIO) lv_obj_set_width(label, width - pad_width - gap);
+
+    if (!usable) return;
+    lv_obj_t *state = s_states[i] = lv_label_create(cell);
+    lv_label_set_long_mode(state, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_size(state, width - pad_width - label_width - 3 * gap, line);
+    lv_obj_set_style_opa(state, LV_OPA_70, 0);
+    lv_obj_set_style_text_align(state, left ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_align(state, left ? LV_ALIGN_LEFT_MID : LV_ALIGN_RIGHT_MID, left ? gap : -gap, 0);
+}
+
+static void build_header(lv_obj_t *content, const eos_header_pin_t *pins, int count, const char *name)
+{
+    memset(s_states, 0, sizeof(s_states));
+    s_list = eos_ui_list(content);
+    lv_obj_set_style_pad_row(s_list, eos_ui_px(2), 0);
+    lv_obj_update_layout(s_list);
+    const int width = lv_obj_get_content_width(s_list), middle = eos_ui_px(6);
+    const int height = lv_font_get_line_height(eos_ui_layout()->text) + eos_ui_px(1);   /* 13 rows in 600 pixels */
+    for (int i = 0; i + 1 < count && i + 1 < HEADER_MAX; i += 2) {
+        lv_obj_t *row = lv_obj_create(s_list);
+        lv_obj_remove_style_all(row);
+        lv_obj_set_size(row, width, height);
+        lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+        lv_obj_set_style_pad_column(row, middle, 0);
+        for (int j = i; j < i + 2; j++) header_pin(row, j, &pins[j], (width - middle) / 2, height);
+    }
+    char text[96];
+    snprintf(text, sizeof(text), TXT_GPIO_HEADER, name);
+    eos_ui_text(s_list, text);
+    refresh_header();
+}
+
+static bool shows_header(void)
+{
+    int count;
+    const char *name;
+    return eos_ui_layout()->level == EOS_UI_HUGE && eos_gpio_header(&count, &name);
+}
+
 static void build_pins(lv_obj_t *content)
 {
+    int count;
+    const char *name;
+    const eos_header_pin_t *header = eos_gpio_header(&count, &name);
+    if (shows_header()) {
+        build_header(content, header, count, name);
+        return;
+    }
     s_list = eos_ui_list(content);
     eos_ui_text(s_list, TXT_GPIO_HINT);
     for (int pin = 0; pin < eos_gpio_count(); pin++) {

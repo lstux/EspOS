@@ -526,7 +526,7 @@ esp_err_t eos_commands_register(void)
         { .command = "hostname", .help = "Show or change the name of the board on the network", .hint = "[name]", .func = cmd_hostname },
         { .command = "ntp", .help = "Set the server that gives the time", .hint = "[server|off]", .func = cmd_ntp },
         { .command = "timezone", .help = "Show or change the time zone", .hint = "[TZ value]", .func = cmd_timezone },
-        { .command = "gpio", .help = "Read and drive the free pins", .hint = "[pin] [up|down|in|pwm|off]", .func = cmd_gpio },
+        { .command = "gpio", .help = "Read and drive the free pins", .hint = "[header|pin] [up|down|in|pwm|off]", .func = cmd_gpio },
         { .command = "passwd", .help = "Show or change the web password", .hint = "[new]", .func = cmd_passwd },
         { .command = "app", .help = "List or run apps", .hint = "list | run <file>", .func = cmd_app },
         { .command = "bt", .help = "Bluetooth keyboards, mice and gamepads", .hint = "[scan|connect|forget|layout|on|off]", .func = cmd_bt },

@@ -40,6 +40,20 @@ typedef struct {
  *   ESP_ERR_NO_MEM          too many PWM pins (7), or different frequencies (3)
  */
 
+typedef enum {
+    EOS_HEADER_GPIO, EOS_HEADER_3V3, EOS_HEADER_5V, EOS_HEADER_GND, EOS_HEADER_NC,
+    EOS_HEADER_RADIO,           /* a pin of another chip: not driven from here */
+} eos_header_kind_t;
+
+typedef struct {
+    eos_header_kind_t kind;
+    int8_t gpio;                /* -1 unless EOS_HEADER_GPIO */
+    const char *label;
+} eos_header_pin_t;
+
+/** The board's expansion connector, two pins per row, in the order of their numbers. NULL when it isn't described. */
+const eos_header_pin_t *eos_gpio_header(int *count, const char **name);
+
 /** Every pin number is below this one. */
 int eos_gpio_count(void);
 /** Only fails with ESP_ERR_NOT_FOUND. */

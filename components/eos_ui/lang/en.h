@@ -438,6 +438,9 @@
 #ifndef TXT_GPIO_SUMMARY
 #define TXT_GPIO_SUMMARY "Inputs, outputs and PWM"
 #endif
+#ifndef TXT_GPIO_HEADER
+#define TXT_GPIO_HEADER "Connector %s, numbered as in the schematic"
+#endif
 #ifndef TXT_GPIO_HINT
 #define TXT_GPIO_HINT "The free pins. A restart releases them all."
 #endif
