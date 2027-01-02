@@ -104,6 +104,163 @@
 #define TXT_MEDIA_NOTHING "Choose something to hear"
 #endif
 
+/* Alarm clock */
+#ifndef TXT_ALARM
+#define TXT_ALARM "Alarm"
+#endif
+#ifndef TXT_ALARM_ON
+#define TXT_ALARM_ON "Alarm on"
+#endif
+#ifndef TXT_ALARM_OFF
+#define TXT_ALARM_OFF "Alarm off"
+#endif
+#ifndef TXT_ALARM_SNOOZE
+#define TXT_ALARM_SNOOZE "9 more minutes"
+#endif
+#ifndef TXT_ALARM_STOP
+#define TXT_ALARM_STOP "Stop"
+#endif
+#ifndef TXT_ALARM_TRY
+#define TXT_ALARM_TRY "Try"
+#endif
+#ifndef TXT_ALARM_SOUND
+#define TXT_ALARM_SOUND "Alarm sound"
+#endif
+#ifndef TXT_ALARM_BEEPS
+#define TXT_ALARM_BEEPS "Beeps"
+#endif
+#ifndef TXT_ALARM_NO_CLOCK
+#define TXT_ALARM_NO_CLOCK "The time is not known"
+#endif
+#ifndef TXT_ALARM_IN
+#define TXT_ALARM_IN "Rings in %d d %d h %d min"
+#endif
+#ifndef TXT_ALARM_DAYS
+#define TXT_ALARM_DAYS { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
+#endif
+
+/* Weather */
+#ifndef TXT_WEATHER
+#define TXT_WEATHER "Weather"
+#endif
+#ifndef TXT_WEATHER_TOWN
+#define TXT_WEATHER_TOWN "Change town"
+#endif
+#ifndef TXT_WEATHER_TYPE
+#define TXT_WEATHER_TYPE "Name of the town"
+#endif
+#ifndef TXT_WEATHER_LOADING
+#define TXT_WEATHER_LOADING "Loading..."
+#endif
+#ifndef TXT_WEATHER_FAILED
+#define TXT_WEATHER_FAILED "The weather could not be read. Check the Wi-Fi."
+#endif
+#ifndef TXT_WEATHER_NONE
+#define TXT_WEATHER_NONE "No town of that name"
+#endif
+#ifndef TXT_WEATHER_FELT
+#define TXT_WEATHER_FELT "Feels like"
+#endif
+#ifndef TXT_WEATHER_WIND
+#define TXT_WEATHER_WIND "Wind"
+#endif
+#ifndef TXT_WEATHER_HUMIDITY
+#define TXT_WEATHER_HUMIDITY "Humidity"
+#endif
+#ifndef TXT_WEATHER_TODAY
+#define TXT_WEATHER_TODAY "Today"
+#endif
+#ifndef TXT_WEATHER_RAIN
+#define TXT_WEATHER_RAIN "Rain"
+#endif
+#ifndef TXT_WEATHER_SOURCE
+#define TXT_WEATHER_SOURCE "Data:"
+#endif
+#ifndef TXT_WEATHER_LANGUAGE
+#define TXT_WEATHER_LANGUAGE "en"
+#endif
+#ifndef TXT_SKY_CLEAR
+#define TXT_SKY_CLEAR "Clear"
+#endif
+#ifndef TXT_SKY_PARTLY
+#define TXT_SKY_PARTLY "Partly cloudy"
+#endif
+#ifndef TXT_SKY_CLOUDY
+#define TXT_SKY_CLOUDY "Cloudy"
+#endif
+#ifndef TXT_SKY_FOG
+#define TXT_SKY_FOG "Fog"
+#endif
+#ifndef TXT_SKY_DRIZZLE
+#define TXT_SKY_DRIZZLE "Drizzle"
+#endif
+#ifndef TXT_SKY_RAIN
+#define TXT_SKY_RAIN "Rain"
+#endif
+#ifndef TXT_SKY_SNOW
+#define TXT_SKY_SNOW "Snow"
+#endif
+#ifndef TXT_SKY_STORM
+#define TXT_SKY_STORM "Thunderstorm"
+#endif
+
+/* Home: the machine */
+#ifndef TXT_SYSTEM_MB
+#define TXT_SYSTEM_MB "%u MB"
+#endif
+#ifndef TXT_SYSTEM_GB
+#define TXT_SYSTEM_GB "%u GB"
+#endif
+#ifndef TXT_SYSTEM_FREE_KB
+#define TXT_SYSTEM_FREE_KB "%u / %u KB free"
+#endif
+#ifndef TXT_SYSTEM_FREE_MB
+#define TXT_SYSTEM_FREE_MB "%u / %u MB free"
+#endif
+#ifndef TXT_SYSTEM_FREE_GB
+#define TXT_SYSTEM_FREE_GB "%u.%u / %u.%u GB free"
+#endif
+#ifndef TXT_SYSTEM_DATA
+#define TXT_SYSTEM_DATA "Internal"
+#endif
+#ifndef TXT_SYSTEM_SD
+#define TXT_SYSTEM_SD "SD card"
+#endif
+
+/* Home: moving the icons */
+#ifndef TXT_PLACES_ALL
+#define TXT_PLACES_ALL "Show all"
+#endif
+#ifndef TXT_PLACES_BIN
+#define TXT_PLACES_BIN "Bin"
+#endif
+#ifndef TXT_PLACES_DONE
+#define TXT_PLACES_DONE "Done"
+#endif
+#ifndef TXT_PLACES_REMOVE
+#define TXT_PLACES_REMOVE "Uninstall %s?"
+#endif
+#ifndef TXT_PLACES_CANCEL
+#define TXT_PLACES_CANCEL "Cancel"
+#endif
+#ifndef TXT_PLACES_YES
+#define TXT_PLACES_YES "Uninstall"
+#endif
+
+/* Start */
+#ifndef TXT_BOOT_APPS
+#define TXT_BOOT_APPS "Apps"
+#endif
+#ifndef TXT_BOOT_WIFI
+#define TXT_BOOT_WIFI "Wi-Fi"
+#endif
+#ifndef TXT_BOOT_SERVICES
+#define TXT_BOOT_SERVICES "Network and web page"
+#endif
+#ifndef TXT_BOOT_INTERFACE
+#define TXT_BOOT_INTERFACE "Interface"
+#endif
+
 /* Podcasts */
 #ifndef TXT_PODCASTS
 #define TXT_PODCASTS "Podcasts"

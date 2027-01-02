@@ -1,6 +1,6 @@
 # EspOS
 
-A reusable base for ESP32, ESP32-S3 and ESP32-P4: a Unix-like shell over USB and on the screen, WiFi, a web page, a graphical interface, Bluetooth LE keyboards, mice and gamepads, and apps run from the flash or the SD card. Version 0.17.0.
+A reusable base for ESP32, ESP32-S3 and ESP32-P4: a Unix-like shell over USB and on the screen, WiFi, a web page, a graphical interface, Bluetooth LE keyboards, mice and gamepads, and apps run from the flash or the SD card. Version 0.18.0.
 
 *Français : [README.fr.md](README.fr.md). The interface is in English; see [Languages](#languages).*
 
@@ -199,7 +199,13 @@ MP3 is decoded by [minimp3](https://github.com/lieff/minimp3) (CC0), AAC by [FAA
 
 **Music.** In "Apps": the MP3 and WAV files of the SD card and of `/data`, with previous, play or pause, stop, next and the volume. It goes on when the app is left, and to the next file at the end of one. Opening such a file from "Files" plays it.
 
-**Audio.** "Audio" in "Apps" holds three tabs, the music of the card, the web radios and the podcasts, over one bar: what plays, previous, play and pause, stop, next, volume. It goes on when the app is left.
+**Alarm clock.** "Alarm" in "Apps" (boards with sound): a time, the days, and what to play, a station, a file of the card or beeps, louder little by little. It rings over whatever is shown, with stop and nine more minutes; a station that gives nothing is replaced by the beeps. In the shell: `alarm 7:30`, `alarm off`. The board has to stay on and to know the time.
+
+**Weather.** "Weather" in "Apps" (large displays): now, the next hours and six days for a town, Lyon until another is searched for, from [Open-Meteo](https://open-meteo.com).
+
+**Moving the icons.** On the large displays, a long press on an icon of the home screen starts the editing: drag it to any place, hold it at a side for the next page, or drop it in the bin, which uninstalls an app of the card and hides what is part of the system ("Show all" brings it back).
+
+**Audio.** "Audio" in "Apps" holds three tabs, the music of the card, the web radios and the podcasts, over one bar: what plays, previous, play and pause, stop, next, volume. It goes on when the app is left. A spectrum moves with the sound above the bar: touch it for a large view, and touch again for the VU meter, flying stars and the halo, then the list comes back.
 
 **Web radios.** In the "Radio" tab: MP3 streams, with stop and a volume slider. It goes on when the app is left. The stations are those of `radios.txt` on the SD card (or in `/data`), one `name | address | icon` a line (the icon is optional: an address or a file, JPEG, PNG or GIF); without it, a few public ones from Radio France and from the Slovak radio. MP3 and AAC streams; HLS and playlists are not followed. In the shell, `sound play http://...` does the same.
 

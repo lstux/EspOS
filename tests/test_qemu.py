@@ -739,6 +739,14 @@ def test_huge(b):
     icons, menu, entry = (400, 50, 1000, 400), (0, 40, 350, 540), (370, 40, 1024, 540)
     b.run("rm /data/h.txt")
     b.run("ntp off")
+    b.run("rm /data/home.txt")
+    touch(512, 575)
+    first = look(*icons)
+    touch(449, 95, 1200)                                # held: the icons can be moved
+    touch(449, 95, 770, 285, 1500)                      # Files, to an empty place
+    check("huge: an icon stays where it is dropped", b.run("cat /data/home.txt"), has("6 files", "1 bluetooth"))
+    touch(900, 495)                                     # done
+    b.run("rm /data/home.txt")
     touch(512, 575)
     first = look(*icons)
     s = b.screen()
@@ -771,7 +779,7 @@ def test_huge(b):
     touch(205, 575)                                     # back: the list is already there
     check("huge: back to the home screen", look(*icons) == first, True)
 
-    touch(449, 285)                                     # Calculator
+    touch(929, 95)                                      # Calculator
     display, grid = (400, 40, 1024, 125), (0, 100, 1024, 540)
     for x, y in ((100, 285), (900, 390), (500, 490), (300, 390)):        # 4-(2
         touch(x, y, wait=0.5)
@@ -780,7 +788,7 @@ def test_huge(b):
     b.run("keys send delete 4 - ( 2 enter")
     check("huge: calculation with a finger", look(*display) == result, True)
     touch(512, 575)
-    touch(610, 285)                                     # Mines
+    touch(449, 285)                                     # Mines
     closed = look(*grid)
     touch(500, 300, 900)
     flagged = look(*grid)

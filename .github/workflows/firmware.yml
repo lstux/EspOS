@@ -46,6 +46,7 @@ jobs:
           tools/build.sh elf ${{ matrix.board }} apps/keys
           tools/build.sh elf ${{ matrix.board }} apps/snake
           if [ "${{ matrix.board }}" = jc1060p470_rev3 ]; then tools/build.sh elf ${{ matrix.board }} apps/lvgl; fi     # LVGL lent to apps
+          if [ "${{ matrix.board }}" = jc1060p470_rev3 ]; then tools/build.sh elf ${{ matrix.board }} apps/orol; fi
           tools/build.sh standalone ${{ matrix.board }} apps/hello
       - name: Prépare les fichiers à flasher
         env:
@@ -113,6 +114,12 @@ jobs:
               tests/test_rss.c components/eos_ui/eos_rss.c -o /tmp/test_rss && /tmp/test_rss
           cc -Wall -Wextra -fsanitize=address,undefined -I components/eos_ui -isystem third_party/stb \
               tests/test_art.c components/eos_ui/eos_art.c -lm -o /tmp/test_art && /tmp/test_art
+          cc -Wall -Wextra -fsanitize=address,undefined -I components/eos_ui \
+              tests/test_slots.c components/eos_ui/eos_slots.c -o /tmp/test_slots && /tmp/test_slots
+          cc -Wall -Wextra -fsanitize=address,undefined -I components/eos_ui \
+              tests/test_alarm.c components/eos_ui/eos_alarm.c -o /tmp/test_alarm && /tmp/test_alarm
+          cc -Wall -Wextra -fsanitize=address,undefined -I components/eos_audio/include \
+              tests/test_spectrum.c components/eos_audio/eos_spectrum.c -lm -o /tmp/test_spectrum && /tmp/test_spectrum
           cc -Wall -Wextra -fsanitize=address,undefined -I components/eos_audio \
               tests/test_mp4.c components/eos_audio/eos_mp4.c -o /tmp/test_mp4 && /tmp/test_mp4
           SLOW=2 python tests/test_qemu.py parallel

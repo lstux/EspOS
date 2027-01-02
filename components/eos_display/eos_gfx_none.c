@@ -14,3 +14,4 @@ int eos_gfx_text(int x, int y, const char *text, eos_font_t font, eos_color_t co
 int eos_gfx_text_width(const char *text, eos_font_t font) { return 0; }
 int eos_gfx_text_height(eos_font_t font) { return 0; }
 void eos_gfx_bitmap(int x, int y, int width, int height, const eos_color_t *pixels) {}
+esp_err_t eos_gfx_frame(const eos_color_t *pixels, int columns, int rows) { return ESP_ERR_NOT_SUPPORTED; }

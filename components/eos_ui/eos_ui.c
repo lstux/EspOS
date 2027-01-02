@@ -163,8 +163,16 @@ static void refresh_status(void)
     refresh_battery();
 }
 
+static void start_mouse(void);
+
 static void every_second(lv_timer_t *timer)
 {
+    /* Bluetooth starts after the interface, as it can take seconds */
+    if (!s_mouse) {
+        eos_bt_status_t bt;
+        eos_bt_status(&bt);
+        if (bt.running) start_mouse();
+    }
     refresh_status();
     if (s_menu) eos_ui_settings_list_refresh();
     if (s_screen->refresh) s_screen->refresh();
@@ -556,6 +564,10 @@ esp_err_t eos_ui_start(void)
     eos_ui_navigation(true);
     eos_ui_home();
     lv_timer_create(every_second, 1000, NULL);
+#if CONFIG_EOS_AUDIO
+    eos_ui_alarm_start();
+#endif
+    eos_ui_boot_end();
     eos_display_unlock();
     return eos_ui_calibrate_start();
 }

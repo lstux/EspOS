@@ -2,7 +2,7 @@
 
 *Cette documentation en français correspond à une compilation en français : `EOS_LANG=fr tools/build.sh os …` (voir [README.md](README.md), section « Languages »). Les versions publiées sur GitHub sont en anglais.*
 
-Socle réutilisable pour ESP32, ESP32-S3 et ESP32-P4 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.17.0.
+Socle réutilisable pour ESP32, ESP32-S3 et ESP32-P4 : shell de type Unix sur USB et à l'écran, WiFi, page web, interface graphique, et apps lancées depuis la flash ou la carte SD. Version 0.18.0.
 
 ![L'interface dans l'émulateur](docs/ecran.png)
 
@@ -197,7 +197,13 @@ Le MP3 est décodé par [minimp3](https://github.com/lieff/minimp3) (CC0), l'AAC
 
 **Musique.** Dans « Apps » : les fichiers MP3 et WAV de la carte SD et de `/data`, avec précédent, lecture ou pause, arrêt, suivant et le volume. La lecture continue quand on quitte l'app, et passe au fichier suivant à la fin. Ouvrir un tel fichier depuis « Fichiers » le joue.
 
-**Audio.** « Audio » dans « Apps » réunit trois onglets, la musique de la carte, les webradios et les podcasts, au-dessus d'une seule barre : ce qui est lu, précédent, lecture et pause, arrêt, suivant, volume. La lecture continue quand on quitte l'app.
+**Réveil.** « Réveil » dans « Apps » (cartes avec son) : une heure, les jours, et ce qu'il faut jouer, une station, un fichier de la carte ou des bips, de plus en plus fort. Il sonne par-dessus ce qui est affiché, avec arrêt et neuf minutes de plus ; une station qui ne donne rien est remplacée par les bips. Dans le shell : `alarm 7:30`, `alarm off`. La carte doit rester allumée et connaître l'heure.
+
+**Météo.** « Météo » dans « Apps » (grands écrans) : maintenant, les prochaines heures et six jours pour une ville, Lyon tant qu'on n'en a pas cherché une autre, avec [Open-Meteo](https://open-meteo.com).
+
+**Ranger les icônes.** Sur les grands écrans, un appui long sur une icône du bureau passe en édition : la glisser à la place voulue, la tenir au bord pour la page suivante, ou la lâcher dans la corbeille, qui désinstalle une app de la carte et masque ce qui fait partie du système (« Tout réafficher » la ramène).
+
+**Audio.** « Audio » dans « Apps » réunit trois onglets, la musique de la carte, les webradios et les podcasts, au-dessus d'une seule barre : ce qui est lu, précédent, lecture et pause, arrêt, suivant, volume. La lecture continue quand on quitte l'app. Un spectre bouge avec le son au-dessus de la barre : le toucher l'affiche en grand, toucher encore passe au vumètre, aux étoiles puis au halo, et la liste revient ensuite.
 
 **Webradios.** Dans l'onglet « Radio » : des flux MP3, avec arrêt et un curseur de volume. La lecture continue quand on quitte l'app. Les stations sont celles de `radios.txt` sur la carte SD (ou dans `/data`), une ligne `nom | adresse | icône` chacune (l'icône est facultative : une adresse ou un fichier, JPEG, PNG ou GIF) ; sans ce fichier, quelques stations publiques de Radio France et de la radio slovaque. Flux MP3 et AAC ; le HLS et les listes de lecture ne sont pas suivis. Dans le shell, `sound play http://...` fait de même.
 

@@ -67,8 +67,34 @@ bool eos_ui_touching(void);
 #define EOS_ICON_PODCASTS "\xEF\x8B\x8E"
 #define EOS_ICON_MUSIC "\xEF\x80\x81"
 #define EOS_ICON_IMAGES "\xEF\x80\xBE"
+#define EOS_ICON_ALARM "\xEF\x83\xB3"
+#define EOS_ICON_WEATHER "\xEF\x9B\x84"
 #define EOS_ICON_BLUETOOTH "\xEF\x8A\x93"
 #define EOS_ICON_COLOURS "\xEF\x94\xBF"
+
+/* ---- The alarm clock (boards with sound) ---- */
+
+void eos_ui_alarm(void);
+/** Starts watching the time, and adds the "alarm" command. Call with the display locked. */
+void eos_ui_alarm_start(void);
+bool eos_ui_radio_station(int index, const char **name, const char **url);
+void eos_ui_music_each(void (*visit)(const char *path, void *context), void *context);
+
+/* The weather (huge displays) */
+void eos_ui_weather(void);
+
+/* ---- The places of the huge home screen's icons (eos_ui_places.c) ---- */
+
+void eos_ui_places_start(void);
+/** An icon to be placed: @a id is kept with its place; a removable one is the file of an app */
+void eos_ui_places_add(const char *id, bool removable);
+/**
+ * Fills the pager with pages of icons, each at its place. @param make creates the icon of the index, in the order of
+ * eos_ui_places_add() @param again rebuilds the screen after a change
+ */
+void eos_ui_places_build(lv_obj_t *content, lv_obj_t *pager, lv_obj_t *dock, int width, int height, lv_obj_t *(*make)(lv_obj_t *grid, int index), void (*again)(void));
+bool eos_ui_places_editing(void);
+void eos_ui_places_leave(void);
 
 /* ---- Screens ---- */
 
@@ -142,6 +168,10 @@ typedef struct {
 /** The tabs and the bar of what plays. @return the list between them */
 lv_obj_t *eos_ui_media_page(lv_obj_t *content, eos_media_t tab);
 void eos_ui_media_leave(void);
+/** A picture that moves with the sound (eos_ui_visual.c): 0 the spectrum, then the others */
+lv_obj_t *eos_ui_visual(lv_obj_t *parent, int width, int height, int style);
+void eos_ui_visual_style(lv_obj_t *visual, int style);
+#define EOS_VISUAL_STYLES 4
 /** Says what was just started */
 void eos_ui_media_playing(const eos_media_source_t *source, const char *path);
 

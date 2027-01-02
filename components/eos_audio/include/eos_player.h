@@ -46,6 +46,11 @@ void eos_player_stop(void);
 
 void eos_player_pause(bool paused);
 void eos_player_status(eos_player_status_t *out);
+/**
+ * The last EOS_SPECTRUM_SAMPLES pairs of samples that were given to the codec, before the volume, for the pictures
+ * that move with the sound. @return false while nothing is heard
+ */
+bool eos_player_samples(int16_t *stereo);
 
 #ifdef __cplusplus
 }

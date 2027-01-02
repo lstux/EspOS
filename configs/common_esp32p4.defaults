@@ -40,3 +40,9 @@ CONFIG_SPIRAM_PRE_CONFIGURE_MEMORY_PROTECTION=n
 
 # The ES8311 codec and the speaker
 CONFIG_EOS_AUDIO=y
+
+# The test of the 32 MB of PSRAM took about a second at each start
+CONFIG_SPIRAM_MEMTEST=n
+
+# The load of each core, shown on the home screen
+CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y

@@ -29,6 +29,8 @@ static size_t s_buffer_size;
 eos_panel_write_t eos_panel_write;
 void (*eos_panel_wait)(void);
 bool eos_panel_swapped;
+esp_err_t (*eos_panel_frame)(const uint16_t *pixels, int columns, int rows);
+void (*eos_panel_frame_wait)(void);
 static int s_brightness = DEFAULT_BRIGHTNESS;
 
 void eos_display_lock(void) { xSemaphoreTakeRecursive(s_lock, portMAX_DELAY); }

@@ -78,6 +78,21 @@ static const char *name_of(const char *path)
     return slash ? slash + 1 : path;
 }
 
+/* For the alarm clock: each file, without touching the list of the screen */
+void eos_ui_music_each(void (*visit)(const char *path, void *context), void *context)
+{
+    char **tracks = s_tracks;
+    const int count = s_count, index = s_index;
+    s_tracks = NULL;
+    s_count = 0;
+    make_list(NULL, DEPTH);
+    for (int i = 0; i < s_count; i++) visit(s_tracks[i], context);
+    forget();
+    s_tracks = tracks;
+    s_count = count;
+    s_index = index;
+}
+
 /* ---- Playing ---- */
 
 static void play(int index);

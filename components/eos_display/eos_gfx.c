@@ -43,6 +43,7 @@ esp_err_t eos_gfx_begin(void)
 void eos_gfx_end(void)
 {
     if (!allowed()) return;
+    if (eos_panel_frame_wait) eos_panel_frame_wait();      /* the app may free the picture next */
     s_owner = NULL;
     eos_key_grab(false);
     lv_obj_invalidate(lv_screen_active());
@@ -91,6 +92,12 @@ void eos_gfx_bitmap(int x, int y, int width, int height, const eos_color_t *pixe
         }
         eos_panel_write(&band, (const uint8_t *)s_band);
     }
+}
+
+esp_err_t eos_gfx_frame(const eos_color_t *pixels, int columns, int rows)
+{
+    if (!allowed() || !eos_panel_frame) return ESP_ERR_NOT_SUPPORTED;
+    return eos_panel_frame(pixels, columns, rows);
 }
 
 /* ---- Shapes ---- */

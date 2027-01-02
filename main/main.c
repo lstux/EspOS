@@ -16,14 +16,23 @@ static void start(const char *name, esp_err_t err)
     if (err != ESP_OK) printf("%s failed: %s\n", name, esp_err_to_name(err));
 }
 
+/* Says on the display what comes next, on the boards that have one */
+#if CONFIG_EOS_DISPLAY
+#define BOOT(step) eos_ui_boot(step)
+#else
+#define BOOT(step) ((void)0)
+#endif
+
 void app_main(void)
 {
     start("Storage", eos_init());
+    BOOT(EOS_BOOT_APPS);
     start("Apps", eos_apps_init());
     start("Keys", eos_input_start());
+    BOOT(EOS_BOOT_WIFI);
     start("WiFi", eos_wifi_start());
+    BOOT(EOS_BOOT_SERVICES);
     start("Network name and time", eos_net_start());
-    start("Bluetooth", eos_bt_start());
     start("Web", eos_web_start());
 
     char password[EOS_WIFI_PASSWORD_SIZE];
@@ -35,6 +44,10 @@ void app_main(void)
     }
     start("Shell", eos_shell_start());
 #if CONFIG_EOS_DISPLAY
+    BOOT(EOS_BOOT_INTERFACE);
     start("Display", eos_ui_start());
+    eos_ui_boot_end();          /* if the interface failed */
 #endif
+    /* Last: on some boards it waits seconds for the radio, and the rest needn't wait with it */
+    start("Bluetooth", eos_bt_start());
 }

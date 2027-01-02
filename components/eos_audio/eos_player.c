@@ -7,6 +7,7 @@
 #include "eos_player.h"
 #include "eos_audio.h"
 #include "eos_mp4.h"
+#include "eos_spectrum.h"
 #include "neaacdec.h"
 #include "esp_crt_bundle.h"
 #include "esp_heap_caps.h"
@@ -48,6 +49,8 @@ static volatile int s_base;             /* seconds skipped: where s_played count
 static int s_from;                      /* asked for, until the decoder has gone there */
 static volatile bool s_ended;
 static uint64_t s_offset;               /* the byte a stream is asked from */
+/* What is heard, for eos_player_samples(). Read without a lock: a torn picture of a sound can't be told */
+static int16_t s_heard[2 * EOS_SPECTRUM_SAMPLES];
 static char s_path[512];     /* the addresses of podcasts can be long */
 static FILE *s_file;                    /* opened by the caller, closed by the task */
 /* A stream: a second task receives it, so that a slow moment of the network isn't heard */
@@ -64,13 +67,33 @@ bool eos_player_accepts(const char *path)
     return dot && (strcasecmp(dot, ".mp3") == 0 || strcasecmp(dot, ".wav") == 0 || strcasecmp(dot, ".m4a") == 0 || strcasecmp(dot, ".aac") == 0);
 }
 
+static void hear(const int16_t *stereo, size_t frames)
+{
+    if (frames >= EOS_SPECTRUM_SAMPLES) {
+        memcpy(s_heard, stereo + 2 * (frames - EOS_SPECTRUM_SAMPLES), sizeof(s_heard));
+    } else {
+        memmove(s_heard, s_heard + 2 * frames, sizeof(s_heard) - 4 * frames);
+        memcpy(s_heard + 2 * (EOS_SPECTRUM_SAMPLES - frames), stereo, 4 * frames);
+    }
+}
+
+bool eos_player_samples(int16_t *stereo)
+{
+    if (!s_task || s_paused || s_buffering || !s_rate) return false;
+    memcpy(stereo, s_heard, sizeof(s_heard));
+    return true;
+}
+
 /* Waits while paused, then plays. Opens the codec again when the rate changes. */
 static esp_err_t output(const int16_t *stereo, size_t frames, uint32_t rate)
 {
     while (s_paused && !s_stop) vTaskDelay(pdMS_TO_TICKS(50));
     if (s_stop) return ESP_OK;
     esp_err_t err = eos_audio_open(rate);
-    if (err == ESP_OK) err = eos_audio_write(stereo, frames, 1000);
+    if (err == ESP_OK) {
+        hear(stereo, frames);
+        err = eos_audio_write(stereo, frames, 1000);
+    }
     if (err == ESP_OK) {
         s_rate = rate;
         s_played += frames;

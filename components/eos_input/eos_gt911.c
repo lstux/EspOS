@@ -64,23 +64,37 @@ static bool find(void)
     return false;
 }
 
+static struct { int x, y; bool down; } s_second;
+
+bool eos_gt911_second(int *x, int *y)
+{
+    *x = s_second.x;
+    *y = s_second.y;
+    return s_second.down;
+}
+
 bool eos_gt911_read(int *x, int *y)
 {
     static struct { int x, y; bool down; int64_t at; } last;
     static const uint8_t status[] = { STATUS >> 8, STATUS & 0xFF };
     static const uint8_t taken[] = { STATUS >> 8, STATUS & 0xFF, 0 };
     if (!find()) return false;
-    uint8_t data[6];            /* status, number of the finger, X then Y, low byte first */
+    uint8_t data[14];           /* status, then 8 bytes a finger: its number, X then Y, low byte first */
     if (i2c_master_transmit_receive(s_device, status, sizeof(status), data, sizeof(data), TIMEOUT_MS) == ESP_OK && (data[0] & 0x80)) {
         last.down = (data[0] & 0x0F) != 0;
         if (last.down) {
             last.x = data[3] << 8 | data[2];
             last.y = data[5] << 8 | data[4];
         }
+        s_second.down = (data[0] & 0x0F) > 1;
+        if (s_second.down) {
+            s_second.x = data[11] << 8 | data[10];
+            s_second.y = data[13] << 8 | data[12];
+        }
         last.at = esp_timer_get_time();
         i2c_master_transmit(s_device, taken, sizeof(taken), TIMEOUT_MS);
     } else if (esp_timer_get_time() - last.at > SILENCE_US) {
-        last.down = false;
+        last.down = s_second.down = false;
     }
     *x = last.x;
     *y = last.y;

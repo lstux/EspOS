@@ -152,6 +152,65 @@
 #define TXT_AUDIO "Audio"
 #define TXT_MEDIA_NOTHING "Choisissez quoi écouter"
 
+/* Alarm clock */
+#define TXT_ALARM "Réveil"
+#define TXT_ALARM_ON "Réveil activé"
+#define TXT_ALARM_OFF "Réveil désactivé"
+#define TXT_ALARM_SNOOZE "Encore 9 minutes"
+#define TXT_ALARM_STOP "Arrêter"
+#define TXT_ALARM_TRY "Essayer"
+#define TXT_ALARM_SOUND "Sonnerie du réveil"
+#define TXT_ALARM_BEEPS "Bips"
+#define TXT_ALARM_NO_CLOCK "L'heure n'est pas connue"
+#define TXT_ALARM_IN "Sonne dans %d j %d h %d min"
+#define TXT_ALARM_DAYS { "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim" }
+
+/* Weather */
+#define TXT_WEATHER "Météo"
+#define TXT_WEATHER_TOWN "Changer de ville"
+#define TXT_WEATHER_TYPE "Nom de la ville"
+#define TXT_WEATHER_LOADING "Chargement..."
+#define TXT_WEATHER_FAILED "La météo n'a pas pu être lue. Vérifiez le Wi-Fi."
+#define TXT_WEATHER_NONE "Aucune ville de ce nom"
+#define TXT_WEATHER_FELT "Ressenti"
+#define TXT_WEATHER_WIND "Vent"
+#define TXT_WEATHER_HUMIDITY "Humidité"
+#define TXT_WEATHER_TODAY "Auj."
+#define TXT_WEATHER_RAIN "Pluie"
+#define TXT_WEATHER_SOURCE "Données :"
+#define TXT_WEATHER_LANGUAGE "fr"
+#define TXT_SKY_CLEAR "Dégagé"
+#define TXT_SKY_PARTLY "Quelques nuages"
+#define TXT_SKY_CLOUDY "Couvert"
+#define TXT_SKY_FOG "Brouillard"
+#define TXT_SKY_DRIZZLE "Bruine"
+#define TXT_SKY_RAIN "Pluie"
+#define TXT_SKY_SNOW "Neige"
+#define TXT_SKY_STORM "Orage"
+
+/* Home: the machine */
+#define TXT_SYSTEM_MB "%u Mo"
+#define TXT_SYSTEM_GB "%u Go"
+#define TXT_SYSTEM_FREE_KB "%u / %u Ko libres"
+#define TXT_SYSTEM_FREE_MB "%u / %u Mo libres"
+#define TXT_SYSTEM_FREE_GB "%u,%u / %u,%u Go libres"
+#define TXT_SYSTEM_DATA "Interne"
+#define TXT_SYSTEM_SD "Carte SD"
+
+/* Home: moving the icons */
+#define TXT_PLACES_ALL "Tout réafficher"
+#define TXT_PLACES_BIN "Corbeille"
+#define TXT_PLACES_DONE "Terminé"
+#define TXT_PLACES_REMOVE "Désinstaller %s ?"
+#define TXT_PLACES_CANCEL "Annuler"
+#define TXT_PLACES_YES "Désinstaller"
+
+/* Start */
+#define TXT_BOOT_APPS "Applications"
+#define TXT_BOOT_WIFI "Wi-Fi"
+#define TXT_BOOT_SERVICES "Réseau et page web"
+#define TXT_BOOT_INTERFACE "Interface"
+
 /* Podcasts */
 #define TXT_PODCASTS "Podcasts"
 #define TXT_PODCASTS_RESUME "reprise à"
