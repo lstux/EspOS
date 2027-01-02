@@ -227,6 +227,26 @@
 #define TXT_SYSTEM_SD "SD card"
 #endif
 
+/* Home: moving the icons */
+#ifndef TXT_PLACES_ALL
+#define TXT_PLACES_ALL "Show all"
+#endif
+#ifndef TXT_PLACES_BIN
+#define TXT_PLACES_BIN "Bin"
+#endif
+#ifndef TXT_PLACES_DONE
+#define TXT_PLACES_DONE "Done"
+#endif
+#ifndef TXT_PLACES_REMOVE
+#define TXT_PLACES_REMOVE "Uninstall %s?"
+#endif
+#ifndef TXT_PLACES_CANCEL
+#define TXT_PLACES_CANCEL "Cancel"
+#endif
+#ifndef TXT_PLACES_YES
+#define TXT_PLACES_YES "Uninstall"
+#endif
+
 /* Start */
 #ifndef TXT_BOOT_APPS
 #define TXT_BOOT_APPS "Apps"

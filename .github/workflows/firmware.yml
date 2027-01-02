@@ -115,6 +115,8 @@ jobs:
           cc -Wall -Wextra -fsanitize=address,undefined -I components/eos_ui -isystem third_party/stb \
               tests/test_art.c components/eos_ui/eos_art.c -lm -o /tmp/test_art && /tmp/test_art
           cc -Wall -Wextra -fsanitize=address,undefined -I components/eos_ui \
+              tests/test_slots.c components/eos_ui/eos_slots.c -o /tmp/test_slots && /tmp/test_slots
+          cc -Wall -Wextra -fsanitize=address,undefined -I components/eos_ui \
               tests/test_alarm.c components/eos_ui/eos_alarm.c -o /tmp/test_alarm && /tmp/test_alarm
           cc -Wall -Wextra -fsanitize=address,undefined -I components/eos_audio/include \
               tests/test_spectrum.c components/eos_audio/eos_spectrum.c -lm -o /tmp/test_spectrum && /tmp/test_spectrum

@@ -82,11 +82,22 @@ static void open_app(lv_event_t *event)
 
 static void free_path(lv_event_t *event) { free(lv_event_get_user_data(event)); }
 
-static void add_app(lv_obj_t *grid, const char *path)
+/* On the huge home a long press moves an icon: these open it on a short one, and not while editing */
+static void short_open_screen(lv_event_t *event)
+{
+    if (!eos_ui_places_editing()) open_screen(event);
+}
+
+static void short_open_app(lv_event_t *event)
+{
+    if (!eos_ui_places_editing()) open_app(event);
+}
+
+static lv_obj_t *add_app(lv_obj_t *grid, const char *path)
 {
     static const uint32_t colors[] = { 0x3E7BD6, 0xC2553D, 0x8A5CC9, 0xB57A1C, 0x2C8F9E, 0xB8437A };
     char *copy = strdup(path);
-    if (!copy) return;
+    if (!copy) return NULL;
     char name[40];
     strlcpy(name, strrchr(path, '/') + 1, sizeof(name));
     char *dot = strrchr(name, '.');
@@ -98,6 +109,7 @@ static void add_app(lv_obj_t *grid, const char *path)
     lv_obj_t *icon = eos_ui_icon(grid, letter, eos_ui_layout()->big, lv_color_hex(colors[sum % 6]), is_standalone(path) ? LV_SYMBOL_REFRESH : NULL,
                                  name, open_app, copy);
     lv_obj_add_event_cb(icon, free_path, LV_EVENT_DELETE, copy);
+    return icon;
 }
 
 /* The apps that are part of the system */
@@ -230,6 +242,8 @@ static void storage_row(row_t row, const char *path)
         /* In tenths */
         const unsigned room = (unsigned)(left * 10 >> 30), all = (unsigned)(total[which] * 10 >> 30);
         snprintf(text, sizeof(text), TXT_SYSTEM_FREE_GB, room / 10, room % 10, all / 10, all % 10);
+    } else if (total[which] >= 4 << 20) {
+        snprintf(text, sizeof(text), TXT_SYSTEM_FREE_MB, (unsigned)(left >> 20), (unsigned)(total[which] >> 20));
     } else {
         snprintf(text, sizeof(text), TXT_SYSTEM_FREE_KB, (unsigned)(left >> 10), (unsigned)(total[which] >> 10));
     }
@@ -404,27 +418,6 @@ static void build_large_home(lv_obj_t *content)
 
 /* ---- Home of a huge display ---- */
 
-typedef struct {
-    lv_obj_t *pager, *grid;
-    int width, height, per_page, count;
-} pages_t;
-
-/* @return the grid for the next icon, on a new page when the last one is full */
-static lv_obj_t *next_place(pages_t *pages)
-{
-    if (pages->count++ % pages->per_page == 0) {
-        const int rows = pages->height / eos_ui_icon_height();
-        pages->grid = eos_ui_icon_grid(pages->pager, pages->width);
-        lv_obj_set_height(pages->grid, pages->height);
-        lv_obj_set_scrollable(pages->grid, false);
-        /* The rows share the height */
-        lv_obj_set_style_pad_row(pages->grid, (pages->height - rows * eos_ui_icon_height()) / rows, 0);
-    }
-    return pages->grid;
-}
-
-static void visit_page_app(const char *path, bool standalone, void *pages) { add_app(next_place(pages), path); }
-
 static void show_page(int page)
 {
     s_page = page;
@@ -440,15 +433,79 @@ static void pager_scrolled(lv_event_t *event)
     if (page != s_page && page >= 0 && page < (int)lv_obj_get_child_count(s_dots)) show_page(page);
 }
 
+/* The icons of the pages: the tools, the apps of the system, then those of /data and /sd */
+static const struct { const char *id, *icon, *name; uint32_t color; void (*show)(void); } s_tools[] = {
+    { "files", EOS_ICON_FILES, TXT_FILES, 0xD9902E, eos_ui_files },
+    { "bluetooth", EOS_ICON_BLUETOOTH, "Bluetooth", 0x3E7BD6, eos_ui_bluetooth },
+    { "gpio", EOS_ICON_CHIP, "GPIO", 0x3A9A62, eos_ui_gpio },
+};
+#define TOOL_COUNT (int)(sizeof(s_tools) / sizeof(s_tools[0]))
+#define MOST_APPS 48
+
+static char s_app_paths[MOST_APPS][EOS_PATH_MAX];
+static int s_app_count, s_shown_built_in[BUILT_IN_COUNT], s_shown_count;
+
+static void list_app(const char *path, bool standalone, void *unused)
+{
+    if (s_app_count >= MOST_APPS) return;
+    strlcpy(s_app_paths[s_app_count++], path, EOS_PATH_MAX);
+    eos_ui_places_add(path, true);
+}
+
+static void list_icons(void)
+{
+    static const char *const ids[] = { "calculator", "mines", "paint",
+#if CONFIG_EOS_AUDIO
+        "audio", "alarm",
+#endif
+#if CONFIG_EOS_UI_HUGE
+        "pictures", "weather",
+#endif
+    };
+    _Static_assert(sizeof(ids) / sizeof(ids[0]) == BUILT_IN_COUNT, "a name for each app of the system");
+    eos_ui_places_start();
+    for (int i = 0; i < TOOL_COUNT; i++) eos_ui_places_add(s_tools[i].id, false);
+    s_shown_count = s_app_count = 0;
+    for (int i = 0; i < BUILT_IN_COUNT; i++) {
+        if (!built_in_shown(i)) continue;
+        s_shown_built_in[s_shown_count++] = i;
+        eos_ui_places_add(ids[i], false);
+    }
+    eos_apps_list(list_app, NULL);
+}
+
+static lv_obj_t *make_icon(lv_obj_t *grid, int index)
+{
+    if (index < TOOL_COUNT) {
+        lv_obj_t *icon = eos_ui_icon(grid, s_tools[index].icon, eos_ui_layout()->icons, lv_color_hex(s_tools[index].color), NULL, s_tools[index].name, open_screen, s_tools[index].show);
+        lv_obj_remove_event_cb(icon, open_screen);
+        lv_obj_add_event_cb(icon, short_open_screen, LV_EVENT_SHORT_CLICKED, s_tools[index].show);
+        return icon;
+    }
+    index -= TOOL_COUNT;
+    if (index < s_shown_count) {
+        const int i = s_shown_built_in[index];
+        lv_obj_t *icon = eos_ui_icon(grid, s_built_in[i].icon, eos_ui_layout()->icons, lv_color_hex(s_built_in[i].color), NULL, s_built_in[i].name, open_screen, s_built_in[i].show);
+        lv_obj_remove_event_cb(icon, open_screen);
+        lv_obj_add_event_cb(icon, short_open_screen, LV_EVENT_SHORT_CLICKED, s_built_in[i].show);
+        return icon;
+    }
+    const char *path = s_app_paths[index - s_shown_count];
+    lv_obj_t *icon = add_app(grid, path);
+    if (!icon) return eos_ui_icon(grid, "?", eos_ui_layout()->big, lv_color_hex(0x808080), NULL, "", open_screen, eos_ui_home);
+    void *copy = NULL;
+    for (uint32_t i = 0; i < lv_obj_get_event_count(icon); i++) {
+        lv_event_dsc_t *event = lv_obj_get_event_dsc(icon, i);
+        if (lv_event_dsc_get_cb(event) == open_app) copy = lv_event_dsc_get_user_data(event);
+    }
+    lv_obj_remove_event_cb(icon, open_app);
+    lv_obj_add_event_cb(icon, short_open_app, LV_EVENT_SHORT_CLICKED, copy);
+    return icon;
+}
+
 /* The clock and the state of the board, pages of icons, and the main icons in a bar at the bottom */
 static void build_huge_home(lv_obj_t *content)
 {
-    static const struct { const char *icon, *name; uint32_t color; void (*show)(void); } tools[] = {
-        { EOS_ICON_FILES, TXT_FILES, 0xD9902E, eos_ui_files },
-        { EOS_ICON_BLUETOOTH, "Bluetooth", 0x3E7BD6, eos_ui_bluetooth },
-        { EOS_ICON_CHIP, "GPIO", 0x3A9A62, eos_ui_gpio },
-        { EOS_ICON_COLOURS, TXT_COLOURS, 0xB8437A, eos_ui_theme },
-    };
     static const struct { const char *icon; void (*show)(void); } main_icons[] = {
         { EOS_ICON_TERMINAL, eos_ui_terminal }, { EOS_ICON_APPS, show_apps }, { EOS_ICON_WIFI, eos_ui_wifi }, { EOS_ICON_SETTINGS, eos_ui_settings },
     };
@@ -487,31 +544,27 @@ static void build_huge_home(lv_obj_t *content)
     lv_obj_update_layout(content);
     const int top = wide ? margin : lv_obj_get_height(widgets);
 
-    pages_t pages = { .width = wide ? eos_ui_width() - side : side, .height = height - top - dock_height - dots };
-    pages.per_page = eos_ui_icon_columns(pages.width) * LV_MAX(pages.height / eos_ui_icon_height(), 1);
-    pages.pager = lv_obj_create(content);
-    lv_obj_remove_style_all(pages.pager);
-    lv_obj_set_pos(pages.pager, wide ? side : 0, top);
-    lv_obj_set_size(pages.pager, pages.width, pages.height);
-    lv_obj_set_flex_flow(pages.pager, LV_FLEX_FLOW_ROW);
-    lv_obj_set_scroll_dir(pages.pager, LV_DIR_HOR);
-    lv_obj_set_scroll_snap_x(pages.pager, LV_SCROLL_SNAP_START);
-    lv_obj_set_scroll_one(pages.pager, true);
-    lv_obj_set_scrollbar_mode(pages.pager, LV_SCROLLBAR_MODE_OFF);
-    for (size_t i = 0; i < sizeof(tools) / sizeof(tools[0]); i++) {
-        eos_ui_icon(next_place(&pages), tools[i].icon, eos_ui_layout()->icons, lv_color_hex(tools[i].color), NULL, tools[i].name, open_screen, tools[i].show);
-    }
-    for (int i = 0; i < BUILT_IN_COUNT; i++) if (built_in_shown(i)) add_built_in(next_place(&pages), i);
-    eos_apps_list(visit_page_app, &pages);
+    const int pages_width = wide ? eos_ui_width() - side : side, pages_height = height - top - dock_height - dots;
+    lv_obj_t *pager = lv_obj_create(content);
+    lv_obj_remove_style_all(pager);
+    lv_obj_set_pos(pager, wide ? side : 0, top);
+    lv_obj_set_size(pager, pages_width, pages_height);
+    lv_obj_set_flex_flow(pager, LV_FLEX_FLOW_ROW);
+    lv_obj_set_scroll_dir(pager, LV_DIR_HOR);
+    lv_obj_set_scroll_snap_x(pager, LV_SCROLL_SNAP_START);
+    lv_obj_set_scroll_one(pager, true);
+    lv_obj_set_scrollbar_mode(pager, LV_SCROLLBAR_MODE_OFF);
+    list_icons();
+    eos_ui_places_build(content, pager, dock, pages_width, pages_height, make_icon, eos_ui_home);
 
     s_dots = lv_obj_create(content);
     lv_obj_remove_style_all(s_dots);
-    lv_obj_set_size(s_dots, pages.width, dots);
-    lv_obj_set_pos(s_dots, wide ? side : 0, top + pages.height);
+    lv_obj_set_size(s_dots, pages_width, dots);
+    lv_obj_set_pos(s_dots, wide ? side : 0, top + pages_height);
     lv_obj_set_flex_flow(s_dots, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(s_dots, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(s_dots, 10, 0);
-    const int count = lv_obj_get_child_count(pages.pager);
+    const int count = lv_obj_get_child_count(pager);
     for (int i = 0; count > 1 && i < count; i++) {
         lv_obj_t *dot = lv_obj_create(s_dots);
         lv_obj_remove_style_all(dot);
@@ -521,9 +574,9 @@ static void build_huge_home(lv_obj_t *content)
     }
     show_page(s_page < count ? s_page : 0);
     /* Back to the page that was left */
-    lv_obj_update_layout(pages.pager);
-    lv_obj_scroll_to_x(pages.pager, s_page * pages.width, LV_ANIM_OFF);
-    lv_obj_add_event_cb(pages.pager, pager_scrolled, LV_EVENT_SCROLL, NULL);
+    lv_obj_update_layout(pager);
+    lv_obj_scroll_to_x(pager, s_page * pages_width, LV_ANIM_OFF);
+    lv_obj_add_event_cb(pager, pager_scrolled, LV_EVENT_SCROLL, NULL);
 }
 
 static void build_home(lv_obj_t *content)
@@ -547,7 +600,7 @@ static void build_home(lv_obj_t *content)
 
 void eos_ui_home(void)
 {
-    static const eos_screen_t screen = { .wallpaper = true, .build = build_home, .refresh = refresh_home };
+    static const eos_screen_t screen = { .wallpaper = true, .build = build_home, .refresh = refresh_home, .leave = eos_ui_places_leave };
     eos_ui_show(&screen);
 }
 

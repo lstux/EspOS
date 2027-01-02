@@ -83,6 +83,19 @@ void eos_ui_music_each(void (*visit)(const char *path, void *context), void *con
 /* The weather (huge displays) */
 void eos_ui_weather(void);
 
+/* ---- The places of the huge home screen's icons (eos_ui_places.c) ---- */
+
+void eos_ui_places_start(void);
+/** An icon to be placed: @a id is kept with its place; a removable one is the file of an app */
+void eos_ui_places_add(const char *id, bool removable);
+/**
+ * Fills the pager with pages of icons, each at its place. @param make creates the icon of the index, in the order of
+ * eos_ui_places_add() @param again rebuilds the screen after a change
+ */
+void eos_ui_places_build(lv_obj_t *content, lv_obj_t *pager, lv_obj_t *dock, int width, int height, lv_obj_t *(*make)(lv_obj_t *grid, int index), void (*again)(void));
+bool eos_ui_places_editing(void);
+void eos_ui_places_leave(void);
+
 /* ---- Screens ---- */
 
 /* The entries of the settings */

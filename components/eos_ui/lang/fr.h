@@ -197,6 +197,14 @@
 #define TXT_SYSTEM_DATA "Interne"
 #define TXT_SYSTEM_SD "Carte SD"
 
+/* Home: moving the icons */
+#define TXT_PLACES_ALL "Tout réafficher"
+#define TXT_PLACES_BIN "Corbeille"
+#define TXT_PLACES_DONE "Terminé"
+#define TXT_PLACES_REMOVE "Désinstaller %s ?"
+#define TXT_PLACES_CANCEL "Annuler"
+#define TXT_PLACES_YES "Désinstaller"
+
 /* Start */
 #define TXT_BOOT_APPS "Applications"
 #define TXT_BOOT_WIFI "Wi-Fi"
