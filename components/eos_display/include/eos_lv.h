@@ -21,6 +21,10 @@
 extern "C" {
 #endif
 
+typedef enum { EOS_LV_TEXT, EOS_LV_BIG } eos_lv_font_t;
+/** The fonts of the system: text with accents and symbols, and a big one without accents */
+const lv_font_t *eos_lv_font(eos_lv_font_t font);
+
 /** @return an empty screen, shown, or NULL */
 lv_obj_t *eos_lv_begin(void);
 /** Deletes it and shows what was there before. Done by the system if the app forgets to. */

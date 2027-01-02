@@ -119,6 +119,19 @@ static const struct esp_elfsym s_symbols[] = {
     ESP_ELFSYM_EXPORT(cJSON_GetArrayItem),
     ESP_ELFSYM_EXPORT(cJSON_IsTrue),
     ESP_ELFSYM_EXPORT(cJSON_IsArray),
+    ESP_ELFSYM_EXPORT(eos_lv_font),
+    ESP_ELFSYM_EXPORT(lv_draw_rect),
+    ESP_ELFSYM_EXPORT(lv_draw_rect_dsc_init),
+    ESP_ELFSYM_EXPORT(lv_draw_triangle),
+    ESP_ELFSYM_EXPORT(lv_draw_triangle_dsc_init),
+    ESP_ELFSYM_EXPORT(lv_draw_label),
+    ESP_ELFSYM_EXPORT(lv_draw_label_dsc_init),
+    ESP_ELFSYM_EXPORT(lv_obj_get_coords),
+    ESP_ELFSYM_EXPORT(lv_indev_active),
+    ESP_ELFSYM_EXPORT(lv_indev_get_point),
+    ESP_ELFSYM_EXPORT(lv_event_get_layer),
+    ESP_ELFSYM_EXPORT(lv_obj_set_y),
+    ESP_ELFSYM_EXPORT(lv_area_get_width),
     ESP_ELFSYM_END
 };
 

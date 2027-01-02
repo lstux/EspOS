@@ -203,7 +203,7 @@ Le MP3 est décodé par [minimp3](https://github.com/lieff/minimp3) (CC0), l'AAC
 
 **Ranger les icônes.** Sur les grands écrans, un appui long sur une icône du bureau passe en édition : la glisser à la place voulue, la tenir au bord pour la page suivante, ou la lâcher dans la corbeille, qui désinstalle une app de la carte et masque ce qui fait partie du système (« Tout réafficher » la ramène).
 
-**Store.** `store` liste les apps installables par le réseau, `store install snake` en installe une ou la met à jour, `store remove` la retire ; sur les grands écrans, « Store » dans « Apps » fait de même au doigt. Le catalogue de la carte est publié avec chaque release (`store/apps.json`, `tools/store.py`), en https, et chaque fichier est vérifié par son SHA-256. Les apps ont tous les droits sur le système : `store url` sert aux essais.
+**Store.** Le démineur des grands écrans en fait partie. `store` liste les apps installables par le réseau, `store install snake` en installe une ou la met à jour, `store remove` la retire ; sur les grands écrans, « Store » dans « Apps » fait de même au doigt. Le catalogue de la carte est publié avec chaque release (`store/apps.json`, `tools/store.py`), en https, et chaque fichier est vérifié par son SHA-256. Les apps ont tous les droits sur le système : `store url` sert aux essais.
 
 **Audio.** « Audio » dans « Apps » réunit trois onglets, la musique de la carte, les webradios et les podcasts, au-dessus d'une seule barre : ce qui est lu, précédent, lecture et pause, arrêt, suivant, volume. La lecture continue quand on quitte l'app. Un spectre bouge avec le son au-dessus de la barre : le toucher l'affiche en grand, toucher encore passe au vumètre, aux étoiles puis au halo, et la liste revient ensuite.
 

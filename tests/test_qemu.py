@@ -788,20 +788,6 @@ def test_huge(b):
     b.run("keys send delete 4 - ( 2 enter")
     check("huge: calculation with a finger", look(*display) == result, True)
     touch(512, 575)
-    touch(449, 285)                                     # Mines
-    closed = look(*grid)
-    touch(500, 300, 900)
-    flagged = look(*grid)
-    check("huge: a long touch puts a flag", flagged != closed, True)
-    touch(500, 300)
-    check("huge: a flag stops a touch", look(*grid) == flagged, True)
-    touch(785, 70)                                      # the flags
-    touch(500, 300)
-    touch(785, 70)
-    check("huge: the flag removed with the other touch", look(*grid) == closed, True)
-    touch(500, 300)
-    check("huge: a touch digs", look(*grid) != closed, True)
-    touch(512, 575)
 
     touch(500, 485)                                     # Terminal
     b.run('keys send "echo typed > /data/h.txt" enter')

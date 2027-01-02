@@ -1,5 +1,6 @@
 #include "eos_lv.h"
 #include "eos_input.h"
+#include "eos_fonts.h"
 
 static lv_obj_t *s_screen, *s_before;
 
@@ -30,3 +31,5 @@ void eos_lv_end(void)
     eos_key_grab(false);
     eos_touch_keep_pointer(false);
 }
+
+const lv_font_t *eos_lv_font(eos_lv_font_t font) { return font == EOS_LV_BIG ? &eos_font_big_huge : &eos_font_text_huge; }

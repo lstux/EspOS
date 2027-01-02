@@ -117,7 +117,9 @@ static lv_obj_t *add_app(lv_obj_t *grid, const char *path)
 /* The apps that are part of the system */
 static const struct { const char *icon, *name; uint32_t color; void (*show)(void); bool (*available)(void); } s_built_in[] = {
     { EOS_ICON_CALCULATOR, TXT_CALCULATOR, 0x5B6B8C, eos_ui_calc, NULL },
+#if !CONFIG_EOS_UI_HUGE          /* on the large displays, an app of the store */
     { EOS_ICON_MINES, TXT_MINES, 0xC2553D, eos_ui_mines, NULL },
+#endif
     { EOS_ICON_PAINT, TXT_PAINT, 0x3D8F7A, eos_ui_paint, eos_ui_paint_available },
 #if CONFIG_EOS_AUDIO
     { EOS_ICON_MUSIC, TXT_AUDIO, 0xB8702A, eos_ui_music, eos_audio_present },
@@ -457,7 +459,11 @@ static void list_app(const char *path, bool standalone, void *unused)
 
 static void list_icons(void)
 {
-    static const char *const ids[] = { "calculator", "mines", "paint",
+    static const char *const ids[] = { "calculator",
+#if !CONFIG_EOS_UI_HUGE
+        "mines",
+#endif
+        "paint",
 #if CONFIG_EOS_AUDIO
         "audio", "alarm",
 #endif
