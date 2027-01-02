@@ -1,5 +1,5 @@
 if(CONFIG_EOS_DISPLAY)
-    set(sources "eos_ui.c" "eos_ui_home.c" "eos_ui_theme.c" "eos_ui_wallpaper.c" "eos_ui_widgets.c" "eos_ui_screens.c" "eos_ui_keyboard.c" "eos_ui_bluetooth.c" "eos_ui_calibrate.c" "eos_ui_files.c" "eos_ui_gpio.c" "eos_ui_edit.c" "eos_ui_calc.c" "eos_calc.c" "eos_ui_mines.c" "eos_mines.c" "eos_ui_paint.c" "eos_paint.c" "eos_term.c" "eos_term_shell.c")
+    set(sources "eos_ui.c" "eos_ui_boot.c" "eos_ui_home.c" "eos_ui_theme.c" "eos_ui_wallpaper.c" "eos_ui_widgets.c" "eos_ui_screens.c" "eos_ui_keyboard.c" "eos_ui_bluetooth.c" "eos_ui_calibrate.c" "eos_ui_files.c" "eos_ui_gpio.c" "eos_ui_edit.c" "eos_ui_calc.c" "eos_calc.c" "eos_ui_mines.c" "eos_mines.c" "eos_ui_paint.c" "eos_paint.c" "eos_term.c" "eos_term_shell.c")
     if(CONFIG_EOS_AUDIO)
         list(APPEND sources "eos_ui_media.c" "eos_ui_alarm.c" "eos_alarm.c" "eos_ui_visual.c" "eos_ui_music.c" "eos_ui_radio.c" "eos_stations.c" "eos_ui_podcasts.c" "eos_rss.c" "eos_ui_art.c" "eos_art.c")
     endif()

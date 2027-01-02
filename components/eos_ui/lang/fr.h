@@ -188,6 +188,12 @@
 #define TXT_SKY_SNOW "Neige"
 #define TXT_SKY_STORM "Orage"
 
+/* Start */
+#define TXT_BOOT_APPS "Applications"
+#define TXT_BOOT_WIFI "Wi-Fi"
+#define TXT_BOOT_SERVICES "Réseau et page web"
+#define TXT_BOOT_INTERFACE "Interface"
+
 /* Podcasts */
 #define TXT_PODCASTS "Podcasts"
 #define TXT_PODCASTS_RESUME "reprise à"

@@ -204,6 +204,20 @@
 #define TXT_SKY_STORM "Thunderstorm"
 #endif
 
+/* Start */
+#ifndef TXT_BOOT_APPS
+#define TXT_BOOT_APPS "Apps"
+#endif
+#ifndef TXT_BOOT_WIFI
+#define TXT_BOOT_WIFI "Wi-Fi"
+#endif
+#ifndef TXT_BOOT_SERVICES
+#define TXT_BOOT_SERVICES "Network and web page"
+#endif
+#ifndef TXT_BOOT_INTERFACE
+#define TXT_BOOT_INTERFACE "Interface"
+#endif
+
 /* Podcasts */
 #ifndef TXT_PODCASTS
 #define TXT_PODCASTS "Podcasts"
